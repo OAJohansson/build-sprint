@@ -9,6 +9,7 @@ import { SchoolSections, StepInside, ThinkerSections, ThreadSections } from "./c
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
 import { FieldSwitch, MenuBar } from "./menu-bar";
+import { MenuButton, SideMenu, useMenuVariant } from "./side-menu";
 import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
 import { useGlobeMode } from "@/lib/globe-proto";
@@ -31,6 +32,8 @@ export function PhoneView({ nav }: { nav: Nav }) {
   const [moreFor, setMoreFor] = useState<string | null>(null);
   // Phase 5 prototype (L62): a spin globe on top of the overview; B (pure spin) drops the list under it.
   const [gmode, setGmode] = useGlobeMode();
+  const menuV = useMenuVariant();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // A new screen starts at the top, with keyboard focus on its heading.
   const first = useRef(true);
@@ -196,13 +199,15 @@ export function PhoneView({ nav }: { nav: Nav }) {
 
   return (
     <div className="phone">
-      <header>
+      <header className={menuV ? "withmenu" : undefined}>
+        {menuV && <MenuButton open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />}
         <button type="button" className="wm" translate="no" title="Back to the whole field" aria-label="Meander, back to the whole field" onClick={nav.overview}>
           <Mark size={22} />Meander
         </button>
-        <FieldSwitch nav={nav} />
+        {menuV ? <span className="fcur">{field.words.field}</span> : <FieldSwitch nav={nav} />}
       </header>
-      <MenuBar nav={nav} phone />
+      <MenuBar nav={nav} phone noThread={!!menuV} />
+      {menuV && <SideMenu nav={nav} variant={menuV} open={menuOpen} onClose={() => setMenuOpen(false)} />}
       {gmode !== "flat" && !threadOpen && !school && nav.view !== "timeline" ? (
         <main>
           <div className={gmode[0] === "b" ? "spin-phone big" : "spin-phone"}>

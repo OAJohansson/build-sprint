@@ -11,6 +11,7 @@ import {
 import { SchoolSections, ThinkerSections, ThreadSections } from "./card-parts";
 import { Mark } from "./mark";
 import { FieldSwitch, MenuBar } from "./menu-bar";
+import { MenuButton, SideMenu, useMenuVariant } from "./side-menu";
 import { TimelineView } from "./timeline-view";
 import { FirstPage, Knot } from "./skeleton";
 import { stateLabel } from "@/lib/progress";
@@ -87,6 +88,8 @@ function useLayout(field: Field, focus: string | null, hasCard: boolean) {
 
 export function GlobeView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, pick, states, view, field } = nav;
+  const menuV = useMenuVariant();
+  const [menuOpen, setMenuOpen] = useState(false);
   const { getSchool, getThinker, links, metaLine, words } = field;
   const { ORDER } = sphereOf(field);
   const timeline = view === "timeline";
@@ -373,12 +376,14 @@ export function GlobeView({ nav }: { nav: Nav }) {
         <TimelineView nav={nav} hasCard={hasCard} tick={tick} />
 
         <header ref={headerRef}>
+          {menuV && <MenuButton open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />}
           <button type="button" className="wm" translate="no" title="Back to the whole field" aria-label="Meander, back to the whole field" onClick={nav.overview}>
             <Mark />Meander
           </button>
-          <FieldSwitch nav={nav} />
-          <MenuBar nav={nav} />
+          {menuV ? <span className="fcur">{field.words.field}</span> : <FieldSwitch nav={nav} />}
+          <MenuBar nav={nav} noThread={!!menuV} />
         </header>
+        {menuV && <SideMenu nav={nav} variant={menuV} open={menuOpen} onClose={() => setMenuOpen(false)} />}
 
         {school && !showThinker && school.themes.length > 0 && (
           <div className="skel" inert={!inside}>

@@ -29,8 +29,8 @@ gate and the design brief. Evidence strength comes from `research.md`.
 | **Pause or archive without penalty** | Finch, P11 | **MVP** | Cheap; avoids the "delete and lose history" trap (A11) |
 | **Gentle limit of ~3 new habits** | P4 (weak) | **MVP**, soft | Finch users report overwhelm; one line in onboarding |
 | **Mood check-in / short reflection** | Finch | Later | Nice, but #6 covers the learning that matters |
-| **Graduate a habit once it's automatic** | P9, owner (29 Nov) | Design now, build after the closed test (proposed) | Owner: mark a habit as changed, celebrate, stop tracking, focus on the next one; check back in the monthly review and bring it back if it slipped. Research: automaticity takes ~2 months (P8), so nobody graduates during a 2-week closed test; a 4-item automaticity check (SRBAI, P9) can back the "ready to graduate?" moment. A big Wonty moment, and the app's real goal (A13) |
-| **Monthly review** | Owner (29 Nov) | With graduation (proposed) | Looks back over the month, checks graduated habits still hold, considers a new habit. No direct evidence beyond P2; keep it short |
+| **Graduate a habit once it's automatic** | P9, owner (29 Nov) | **Design now, build right after the closed test (L41)** | Owner: mark a habit as changed, celebrate, stop tracking, focus on the next one; check back in the monthly review and bring it back if it slipped. Research: automaticity takes ~2 months (P8), so nobody graduates during a 2-week closed test; a 4-item automaticity check (SRBAI, P9) can back the "ready to graduate?" moment. A big Wonty moment, and the app's real goal (A13) |
+| **Monthly review** | Owner (29 Nov) | **With graduation, right after the closed test (L41)** | Looks back over the month, checks graduated habits still hold, considers a new habit. No direct evidence beyond P2; keep it short |
 | **Home-screen widget** | Finch | Later | Useful, not core; Finch's "4x" claim is correlation |
 | **Accountability partner / friends** | P18, Finch | Later | Moderate evidence; needs social features |
 | **Shop, currency, quests, seasons, party damage** | Finch, Habitica | **No** | The bloat; A5; shared punishment |

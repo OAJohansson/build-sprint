@@ -240,3 +240,4 @@ For the shared pages (knowledge bank, problems, learnings, process changes), wri
 - **Gate Q3–Q4 decided (L38):** thin slice of each, per `mvp-v2.md`; one daily notification.
 - **Gate Q5 decided (L39, L40):** accounts from the start (Google or email code, at the end of onboarding); code in its own repo `wonty`, docs stay here. Rest of the setup table accepted.
 - **29 Nov, ideas logged (backlog):** personal-development habits grounded in philosophy, meditation and Buddhism for the suggestions (link to 11 Meander); mine the owner's saved Instagram posts once exported.
+- **29 Nov, owner's review ideas:** Sunday weekly reflection (went well, better, bring into next week, room for a new habit) folded into the MVP's weekly look-back; monthly review and graduating a changed habit (celebrate, stop tracking, re-check monthly, bring back if it slips) proposed for right after the closed test, since habits take ~2 months to become automatic.

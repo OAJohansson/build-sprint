@@ -24,12 +24,13 @@ gate and the design brief. Evidence strength comes from `research.md`.
 
 | Idea | From | Call | Why |
 | --- | --- | --- | --- |
-| **Weekly look-back**: keep, shrink or re-anchor each habit | Research P2 (strong) | **MVP** | The strongest-evidence piece we don't have; it's where the learning from #6 turns into change |
+| **Weekly look-back**: keep, shrink or re-anchor each habit | Research P2 (strong) | **MVP** | The strongest-evidence piece we don't have; it's where the learning from #6 turns into change. Owner (29 Nov): on Sunday, Wonty's check-in becomes the review (counts as the day's one notification): what went well, what could be better, what to bring into next week, and whether there's room for a new habit (soft limit, P4) |
 | **Starter suggestions by area** | Finch (39–53) | **MVP**, small | Feeds #1; keep ~6 areas, not 10 tabs |
 | **Pause or archive without penalty** | Finch, P11 | **MVP** | Cheap; avoids the "delete and lose history" trap (A11) |
 | **Gentle limit of ~3 new habits** | P4 (weak) | **MVP**, soft | Finch users report overwhelm; one line in onboarding |
 | **Mood check-in / short reflection** | Finch | Later | Nice, but #6 covers the learning that matters |
-| **Graduate a habit once it's automatic** | P9 | Later | Fits "Wonty grows" well: a habit that no longer needs tracking is a win (A13) |
+| **Graduate a habit once it's automatic** | P9, owner (29 Nov) | Design now, build after the closed test (proposed) | Owner: mark a habit as changed, celebrate, stop tracking, focus on the next one; check back in the monthly review and bring it back if it slipped. Research: automaticity takes ~2 months (P8), so nobody graduates during a 2-week closed test; a 4-item automaticity check (SRBAI, P9) can back the "ready to graduate?" moment. A big Wonty moment, and the app's real goal (A13) |
+| **Monthly review** | Owner (29 Nov) | With graduation (proposed) | Looks back over the month, checks graduated habits still hold, considers a new habit. No direct evidence beyond P2; keep it short |
 | **Home-screen widget** | Finch | Later | Useful, not core; Finch's "4x" claim is correlation |
 | **Accountability partner / friends** | P18, Finch | Later | Moderate evidence; needs social features |
 | **Shop, currency, quests, seasons, party damage** | Finch, Habitica | **No** | The bloat; A5; shared punishment |

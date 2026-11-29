@@ -93,7 +93,11 @@ export type SpinLabel = { left: number; top: number; text: "left" | "right" | "c
  * otherwise no label (the dot stays and shows its name on hover). Stable from frame to frame, unlike the flat
  * globe's cost search. Nodes come in priority order.
  */
-export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number): Record<string, SpinLabel> {
+export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number, R = Infinity): Record<string, SpinLabel> {
+  // canvas comment 3 (owner, 29 Nov): every name sits inside the globe; a box is in when all four corners are
+  const corners = (b: Box) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
+  const inGlobe = (b: Box) => corners(b).every(([x, y]) => Math.hypot(x - C[0], y - C[1]) <= R - 4);
+  const outside = (b: Box) => corners(b).filter(([x, y]) => Math.hypot(x - C[0], y - C[1]) > R - 4).length * (b.w * b.h) / 4;
   const out: Record<string, SpinLabel> = {};
   const taken: Box[] = [];
   const hit = (a: Box, b: Box, pad: number) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
@@ -101,7 +105,7 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
   const over = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   const leastBad = (ts: SpinLabel[]) => ts.map((t) => ({ t, c:
     2 * fixed.reduce((s, b) => s + over(t.rect, b), 0) + taken.reduce((s, b) => s + over(t.rect, b), 0) +
-    2 * (t.rect.w * t.rect.h - over(t.rect, { x: 4, y: 4, w: W - 8, h: H - 8 })) })).sort((p, q) => p.c - q.c)[0].t;
+    2 * (t.rect.w * t.rect.h - over(t.rect, { x: 4, y: 4, w: W - 8, h: H - 8 })) + (R < Infinity ? 3 * outside(t.rect) : 0) })).sort((p, q) => p.c - q.c)[0].t;
   for (const n of nodes) {
     const g = n.r + 7;
     const right: SpinLabel = { left: g, top: -n.h / 2, text: "left", rect: { x: n.x + g, y: n.y - n.h / 2, w: n.w, h: n.h } };
@@ -112,7 +116,7 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
     const vert = n.out && n.out[1] > 0 ? [below, above] : [above, below];
     const tries = n.out && Math.abs(n.out[1]) > Math.abs(n.out[0]) * 0.9 ? [vert[0], side[0], side[1], vert[1]] : [...side, ...vert];
     const ok = tries.find((t) =>
-      t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 &&
+      t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
       !taken.some((b) => hit(t.rect, b, 4)) &&
       !fixed.some((b) => hit(t.rect, b, 6)) &&
       !nodes.some((m) => m !== n && m.x > t.rect.x - 4 && m.x < t.rect.x + t.rect.w + 4 && m.y > t.rect.y - 4 && m.y < t.rect.y + t.rect.h + 4),

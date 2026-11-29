@@ -661,3 +661,5 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .gindex .gt { margin: 0 0 10px 10px; }
 .gindex .gt h2 { margin: 0; font: 400 19px/1.2 var(--serif); color: var(--bone); }
 .gindex .gt p { margin: 3px 0 0; font-size: 12px; color: var(--quiet); }
+/* canvas comment 3: long ring names wrap so they stay inside the globe */
+.globe.spin .n.t1 b.wrap { max-width: 170px; white-space: normal; }

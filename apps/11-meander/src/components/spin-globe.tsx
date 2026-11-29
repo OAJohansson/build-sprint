@@ -223,6 +223,8 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
   }, [field, focus, fonts]);
 
   const label = (id: string) => splitName(field.getSchool(id)!.name).short;
+  // canvas comment 3: a long name pulled into the ring wraps to two lines, so it fits inside the globe without the title
+  const wrapIt = (id: string) => pulled(id) && label(id).length > 16;
   const sizeKey = (id: string) => `${id}|${near.has(id) ? 1 : 0}`;
   const sizeOf = (id: string) => sizes.get(sizeKey(id)) ?? { w: label(id).length * (near.has(id) ? 11 : 7.6), h: near.has(id) ? 44 : 19 };
   // Labels: neighbours first, then the nearest the front; none for the rim band, where names would squash.
@@ -234,16 +236,17 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
   const title: Box[] = focus ? [{ x: C[0] - 200, y: C[1] - 30, w: 400, h: 120 }] : [];
   // the title's text only (the dot sits at C, the name and date line under it), so threads run up to it unbroken
   const titleKo = focus ? { x: C[0] - 175, y: C[1] - 26, w: 350, h: 82 } : null;
-  const placed = placeSpinLabels(wanted, [...fixed, ...title], C, W, H);
+  const placed = placeSpinLabels(wanted, [...fixed, ...title], C, W, H, R);
 
   // A, focus: neighbours round the back, pinned to the rim in their direction, so the card's neighbours are all on screen.
   const rim = fam === "a" && !compact && (hoverNb || (focus && !pullOn))
     ? back.filter((s) => near.has(s.id) || (hoverNb?.has(s.id) && s.id !== hoverId)).map((s) => {
       const p = P[s.id], dx = p.x - C[0], dy = p.y - C[1], l = Math.hypot(dx, dy) || 1;
-      const x = C[0] + (dx / l) * (R + 10), w = sizeOf(s.id).w;
-      // the label points away from the globe, unless that runs off the screen; then it tucks inside the rim
-      const right = dx >= 0 ? x + 12 + w < W - 8 : x - 12 - w < 8;
-      return { s, x, y: C[1] + (dy / l) * (R + 10), right };
+      // canvas comment 3: pinned just inside the rim, the name pointing in, so nothing sits outside the globe
+      const x = C[0] + (dx / l) * (R - 10);
+      // near the top or bottom the name goes under or over the dot, so it stays in too
+      const v = Math.abs(dy) > Math.abs(dx) * 1.4 ? (dy < 0 ? "below" : "above") : null;
+      return { s, x, y: C[1] + (dy / l) * (R - 10), right: dx < 0, v };
     })
     : [];
 
@@ -301,6 +304,7 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
     <div
       ref={wrap}
       className={["globe", "spin", mode, compact && "compact", lit && "hovering", familyLit && "fam-lit"].filter(Boolean).join(" ")}
+      data-gx={C[0]} data-gy={C[1]} data-gr={R}
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}
       onKeyDown={onKeyDown}
@@ -352,13 +356,13 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
               <span className={pl ? "lb placed" : "lb"} aria-hidden="true"
                 style={pl ? { left: pl.left, top: pl.top, textAlign: pl.text, alignItems: pl.text === "right" ? "flex-end" : pl.text === "center" ? "center" : "flex-start" } : undefined}
               >
-                <b>{label(s.id)}</b>
+                <b className={wrapIt(s.id) ? "wrap" : undefined}>{label(s.id)}</b>
                 {n && <em>{n.verb}</em>}
               </span>
             </button>
           );
         })}
-        {rim.map(({ s, x, y, right }) => focus ? (
+        {rim.map(({ s, x, y, right, v }) => focus ? (
           <button key={s.id} type="button" className="n t1 rimn" style={{ left: x, top: y }} onClick={() => onOpen(s.id)} aria-label={`${s.name}, round the back`}>
             <i className="dot" style={{ width: 8, height: 8 }} />
             <span className="lb placed" aria-hidden="true" style={right ? { left: 12, top: -10 } : { right: 12, left: "auto", top: -10, textAlign: "right", alignItems: "flex-end" }}>
@@ -370,7 +374,7 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
           // hover: a linked school round the back, named at the rim while the hover lasts
           <span key={s.id} className="n rimn hov" style={{ left: x, top: y }} aria-hidden="true">
             <i className="dot" style={{ width: 6, height: 6 }} />
-            <span className="lb placed" style={right ? { left: 10, top: -9 } : { right: 10, left: "auto", top: -9, textAlign: "right", alignItems: "flex-end" }}>
+            <span className="lb placed" style={v ? { left: 0, top: v === "below" ? 8 : -28, transform: "translateX(-50%)", textAlign: "center", alignItems: "center" } : right ? { left: 10, top: -9 } : { right: 10, left: "auto", top: -9, textAlign: "right", alignItems: "flex-end" }}>
               <b>{label(s.id)}</b>
             </span>
           </span>
@@ -391,7 +395,7 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
       <div className="measure" ref={measure} aria-hidden="true">
         {field.schools.map((s) => (
           <span key={s.id} className={near.has(s.id) ? "n t1" : "n"}>
-            <span className="lb" data-k={sizeKey(s.id)}><b>{label(s.id)}</b>{near.has(s.id) && <em>{near.get(s.id)!.verb}</em>}</span>
+            <span className="lb" data-k={sizeKey(s.id)}><b className={wrapIt(s.id) ? "wrap" : undefined}>{label(s.id)}</b>{near.has(s.id) && <em>{near.get(s.id)!.verb}</em>}</span>
           </span>
         ))}
       </div>

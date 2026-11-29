@@ -405,9 +405,26 @@ export function GlobeIndex({ field, onLight, onTurn, onOpen, states }: {
 }) {
   const groups = groupsOf(field);
   const [open, setOpen] = useState<string | null>(null);
+  // Canvas comment (owner, 29 Nov): the list needs a title. Two mockups behind `?listtitle=`: t1 "The whole map"
+  // (A1's eyebrow), t2 the field's own word with a count and a one-line how-to. shortcut: prototype switch, keep one.
+  const [tv, setTv] = useState<"t1" | "t2" | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("listtitle");
+    const id = requestAnimationFrame(() => setTv(q === "t1" || q === "t2" ? q : null));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  const n = groups.filter((g) => g.schools.length).length;
+  const kind = field.families.length ? "families" : "eras";
   const setOf = (id: string | null) => { const g = groups.find((x) => x.id === id); return g ? new Set(g.schools.map((s) => s.id)) : null; };
   return (
     <nav className="gindex" aria-label="The whole map" onPointerDown={(e) => e.stopPropagation()} onMouseLeave={() => onLight(setOf(open))}>
+      {tv === "t1" && <p className="gk">The whole map</p>}
+      {tv === "t2" && (
+        <div className="gt">
+          <h2>{n} {kind}</h2>
+          <p>Pick one to find it on the globe</p>
+        </div>
+      )}
       <ul>
         {groups.filter((g) => g.schools.length).map((g) => (
           <li key={g.id} className={open === g.id ? "open" : undefined}>

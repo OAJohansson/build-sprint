@@ -38,3 +38,17 @@
 - "Send as" `hello@wonty.app` in the Wonty Gmail once replying to testers regularly; paid mailbox later.
 - iOS build and Sign in with Apple.
 - Payments: Play Billing via RevenueCat, sole-trader check.
+
+## Ideas to explore (owner, 29 Nov)
+
+- **Personal development as a core part of Wonty: habits grounded in philosophy and contemplative
+  practice.** Suggested habits drawn from philosophy, meditation and Buddhism (gratitude, journaling,
+  creating over consuming, and similar), offered as practices, not as philosophy lessons, so the app
+  stays focused. Explore when building the starter suggestions (mvp-v2 #1 and the suggestion areas).
+  Links to 11 Meander, the owner's philosophy-map app (practical insights for daily life). Grade
+  the evidence per practice as `research.md` does: e.g. mindfulness meditation and gratitude
+  journaling have peer-reviewed trials (modest effects), Stoic exercises mostly don't. Say so in-app
+  (A14).
+- **Mine the owner's saved Instagram content** for habit ideas, lesson topics and content formats.
+  Needs the owner to share it: Instagram → Your activity → Download your information → Saved items
+  (JSON with links), or a list of links. Claude can't open Instagram directly.

@@ -239,3 +239,4 @@ For the shared pages (knowledge bank, problems, learnings, process changes), wri
   1 Jan only as a thin slice of each.
 - **Gate Q3–Q4 decided (L38):** thin slice of each, per `mvp-v2.md`; one daily notification.
 - **Gate Q5 decided (L39, L40):** accounts from the start (Google or email code, at the end of onboarding); code in its own repo `wonty`, docs stay here. Rest of the setup table accepted.
+- **29 Nov, ideas logged (backlog):** personal-development habits grounded in philosophy, meditation and Buddhism for the suggestions (link to 11 Meander); mine the owner's saved Instagram posts once exported.

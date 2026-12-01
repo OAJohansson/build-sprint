@@ -22,7 +22,7 @@ export function FieldSwitch({ nav }: { nav: Nav }) {
   );
 }
 
-export function MenuBar({ nav, phone = false }: { nav: Nav; phone?: boolean }) {
+export function MenuBar({ nav, phone = false, noThread = false }: { nav: Nav; phone?: boolean; noThread?: boolean }) {
   // Desktop: switch the view and keep the open school. Phone: one screen at a time, so go to that view's list.
   const go = (v: View) => () => {
     if (phone) nav.overview();
@@ -34,8 +34,8 @@ export function MenuBar({ nav, phone = false }: { nav: Nav; phone?: boolean }) {
         <button type="button" className="mi" aria-pressed={nav.view === "globe"} onClick={go("globe")}>{phone ? nav.field.words.listMenu : "Globe"}</button>
         <button type="button" className="mi" aria-pressed={nav.view === "timeline"} onClick={go("timeline")}>Timeline</button>
       </div>
-      <i className="sep" aria-hidden="true" />
-      <button
+      {!noThread && <i className="sep" aria-hidden="true" />}
+      {!noThread && <button
         type="button"
         className="mi yt"
         aria-expanded={nav.threadOpen}
@@ -43,7 +43,7 @@ export function MenuBar({ nav, phone = false }: { nav: Nav; phone?: boolean }) {
         onClick={nav.toggleThread}
       >
         <i aria-hidden="true" />Your thread
-      </button>
+      </button>}
     </nav>
   );
 }

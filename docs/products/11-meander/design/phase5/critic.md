@@ -31,3 +31,17 @@ together. So I built **A4 = A1's list + A3's front family names**, with the r2 f
 the list anchored from its top (family names never move), a fade at the end of a long member list, no eyebrow, the
 list using the globe's short names, and other families' names hidden while one family is open.
 Rounds stop here (the score reached the 9 target); the final pick is the owner's.
+
+## Slice 1 build, round 1 (10 Dec): 6/10
+
+Fresh critic, 14 build shots (`design/phase5/build/`). Clutter 1/2, hierarchy 1/2, legibility 1/2, feel 2/2, copy 1/2.
+Gaps, in order:
+1. Region labels read as untrue where the region's dots mix with other groups (ANCIENT among Renaissance, CARIBBEAN AND LATIN beside Techno).
+2. Laptop overview: the globe is off-centre with a dead right third; the list is about 12 px grey; music threads turn into texture.
+3. Hover: the whole rim turns brass (philosophy); threads run off the edge and cut through names; dimmed names near illegible.
+4. Phone overview: a thumbnail globe, labels colliding, the two fields' lists designed differently, tab name differs from the laptop.
+5. Open state: threads look broken mid-line; dotted "provoked it" unexplained; "gave rise to it" repeated; the panel's top and bottom edges; few neighbours bunch low; "Step inside" twice.
+6. Menu: 5 of 7 rows are "soon"; Your thread dressed as a boxed radio card; the drawer clips "Globe" and "House" behind it.
+
+Keep: the open state's thin display title with serif neighbour names and plain relations; the phone's "One thread away" list.
+Owner-approved on the canvas (L64, L65, L67), so not changed on the critic's word alone: region names on the globe (A3) and the M1 shelves with "soon" topics.

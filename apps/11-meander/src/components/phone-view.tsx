@@ -17,7 +17,7 @@ import { SpinGlobe, groupsOf } from "./spin-globe";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
-  const { getSchool, getThinker, hereLine, neighbours, schools, whenOf, words } = field;
+  const { getSchool, getThinker, metaLine, neighbours, schools, whenOf, words } = field;
   const label = (id: string) => stateLabel(states.get(id), words.allSeen);
   /** "v" for started, "v xp" for explored: a brass ring, or filled brass. */
   const mark = (id: string) => {
@@ -65,9 +65,9 @@ export function PhoneView({ nav }: { nav: Nav }) {
     const near = moreFor === school.id ? all : all.slice(0, 3);
     body = (
       <>
-        <i className="here" aria-hidden="true" />
-        <h1 tabIndex={-1} ref={heading} aria-label={school.name}>{splitName(school.name).short}</h1>
-        <p className="meta">{hereLine(school)}</p>
+        {/* critic r2: no brass dot and no "you are here" on the phone; the screen is the school */}
+        <h1 tabIndex={-1} ref={heading} aria-label={school.name} className="ph1">{splitName(school.name).short}</h1>
+        <p className="meta">{metaLine(school)}</p>
         {ledeOf(school) && <p className="plede">{ledeOf(school)}</p>}
         {school.themes.length > 0 && <StepInside school={school} nav={nav} />}
         {near.length > 0 && (
@@ -160,7 +160,8 @@ export function PhoneView({ nav }: { nav: Nav }) {
                       <button type="button" onClick={() => nav.openSchool(s.id)}>
                         <i className={st === "new" || !st ? "new" : st} aria-hidden="true" />
                         <span className="nm">{nameOf(s)}{st && st !== "new" && <span className="sr-only">, {label(s.id)}</span>}</span>
-                        <span className="ct">{whenOf(s)}</span>
+                        {/* a long date goes on its own line under the name, so the name is never squeezed (critic r2) */}
+                        <span className={whenOf(s).length > 22 ? "ct long" : "ct"}>{whenOf(s)}</span>
                       </button>
                     </li>
                   );

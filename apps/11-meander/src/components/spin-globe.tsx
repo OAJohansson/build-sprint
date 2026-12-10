@@ -227,6 +227,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   const back = field.schools.filter((s) => s.id !== focus && P[s.id].z <= 0 && !pulled(s.id));
   // hover (owner, 28 Nov): every school linked to the hovered one gets its name, wherever it sits on the front
   const hoverNb = hoverId && !familyLit && lit ? lit : null;
+  // A hovered school whose links all run round the back draws no thread at all; it says how many instead (critic r2).
+  const hoverLinks = hoverNb ? [...hoverNb].filter((id) => id !== hoverId) : [];
+  const roundBack = hoverLinks.length && hoverLinks.every((id) => P[id].z <= 0.02) ? hoverLinks.length : 0;
   const rOf = (id: string) => (near.has(id) ? 6 : focus ? 2.5 : (compact ? 2.2 : 2.6) + 1.6 * P[id].z);
 
   // Label sizes are measured once per school and look, then reused while the globe turns.
@@ -286,7 +289,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     .filter((s) => !crowd.has(s.id))
     .filter((s) => near.has(s.id) || hoverNb?.has(s.id) || (!focus && P[s.id].z > minZ))
     .sort((a, b) => (near.has(a.id) || hoverNb?.has(a.id) ? 0 : 1) - (near.has(b.id) || hoverNb?.has(b.id) ? 0 : 1) || (a.id === hoverId ? -1 : b.id === hoverId ? 1 : 0) || P[b.id].z - P[a.id].z)
-    .map((s) => { const q = Q(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), ...sizeOf(s.id), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15), out: pulled(s.id) ? ring[s.id].out : undefined }; });
+    // the phone shows at most 8 names at a time, the ones nearest the front (critic r2)
+    .filter((s, i) => !compact || i < 8)
+    .map((s) => { const q = Q(s.id), z = sizeOf(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), w: s.id === hoverId && roundBack ? Math.max(z.w, 150) : z.w, h: z.h + (s.id === hoverId && roundBack ? 18 : 0), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15), out: pulled(s.id) ? ring[s.id].out : undefined }; });
   // Hover: a linked school round the back is named just inside the rim in its direction (canvas comment 3), so
   // nothing sits outside the globe. Laptop only; the phone has no hover.
   const rim = !compact && hoverNb
@@ -323,7 +328,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(id)] as const) : []);
   const wantedIds = new Set(wanted.map((w) => w.id));
   const plain = front.filter((s) => !wantedIds.has(s.id) && !crowd.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
-  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []));
+  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []), compact ? { sidesOnly: true, dotPad: 12 } : {});
   // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does.
   const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - 3 && d.x < b.x + b.w + 3 && d.y > b.y - 3 && d.y < b.y + b.h + 3)).map((d) => d.id));
 
@@ -345,7 +350,8 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   // Region names (critic r1): a group's name sits at the middle of its members on the front, only when two or more
   // are there, and gives way to any school's label or dot it would touch; never for the back half.
   const regions: { id: string; name: string; x: number; y: number; w: number; h: number; ids: Set<string>; vs: Vec3[] }[] = [];
-  if (!focus) {
+  // While a school is hovered its threads are the story, so the group names step aside (critic r2).
+  if (!focus && !hoverNb) {
     const taken = Object.values(placed).map((p) => p.rect);
     const groupList = groups
       .filter((g) => !familyLit || (g.schools.length > 0 && g.schools.every((m) => familyLit.has(m.id))))
@@ -353,8 +359,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
       .filter((x) => x.on.length >= 2)
       .sort((a, b) => b.on.length - a.on.length)
       .slice(0, compact ? 3 : 8);
-    // every front school someone could read as a region's member
-    const visible = front;
+    // every school someone can see on the front (not the ones stepped aside)
+    const visible = front.filter((s) => !crowd.has(s.id) && !under.has(s.id));
+    const maxD = compact ? 40 : 70;
     for (const { g, on } of groupList) {
       const cx = on.reduce((t, s) => t + P[s.id].x, 0) / on.length, cy = on.reduce((t, s) => t + P[s.id].y, 0) / on.length;
       const w = g.name.length * (compact ? 7.5 : 9.6) + 8, h = compact ? 12 : 16;
@@ -366,8 +373,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
         if (Math.hypot(x - C[0], y - C[1]) >= R - w / 2 || taken.some(hits) || fixed.some(hits) || front.some((s) => hits({ x: P[s.id].x - 6, y: P[s.id].y - 6, w: 12, h: 12 }))) return false;
         // F1 (slice 1): a name only tells the truth where its own schools are what sits round it, so the nearest few
         // visible schools must all be its members
-        const nearest = visible.map((s) => ({ s, d: Math.hypot(P[s.id].x - x, P[s.id].y - y) })).sort((p, q) => p.d - q.d).slice(0, Math.min(3, on.length));
-        return nearest.every(({ s }) => ids.has(s.id));
+        // (measured from the name's box, so a long name's far end counts too), and the nearest of them close by
+        const nearest = visible.map((s) => ({ s, d: Math.hypot(Math.max(box.x - P[s.id].x, 0, P[s.id].x - box.x - box.w), Math.max(box.y - P[s.id].y, 0, P[s.id].y - box.y - box.h)) })).sort((p, q) => p.d - q.d).slice(0, Math.min(3, on.length));
+        return nearest.length > 0 && nearest[0].d <= maxD && nearest.every(({ s }) => ids.has(s.id));
       });
       if (!spot) continue;
       taken.push({ x: spot.x - w / 2, y: spot.y - h / 2, w, h });
@@ -414,13 +422,13 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
           </radialGradient>
           {/* critic 3: threads fade out towards the rim instead of running along it */}
           <radialGradient id={`${idPrefix}-edge`} gradientUnits="userSpaceOnUse" cx={C[0]} cy={C[1]} r={r1(R)}>
-            <stop offset=".84" stopColor="#fff" />
-            <stop offset="1" stopColor="#000" />
+            <stop offset=".72" stopColor="#fff" />
+            <stop offset=".96" stopColor="#000" />
           </radialGradient>
           {/* …and stop short of every name, including the hover's rim names and the group names */}
           <mask id={`${idPrefix}-ko`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
             <rect width={W} height={H} fill={`url(#${idPrefix}-edge)`} />
-            {knock.map((b, i) => <rect key={i} x={r1(b.x - 4)} y={r1(b.y - 2)} width={r1(b.w + 8)} height={r1(b.h + 4)} rx="5" fill="#000" />)}
+            {knock.map((b, i) => <rect key={i} x={r1(b.x - 9)} y={r1(b.y - 5)} width={r1(b.w + 18)} height={r1(b.h + 10)} rx="8" fill="#000" />)}
           </mask>
         </defs>
         <circle cx={C[0]} cy={C[1]} r={r1(R)} fill={`url(#${idPrefix}-lit)`} />
@@ -455,6 +463,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
               >
                 <b className={wrapIt(s.id) ? "wrap" : undefined}>{label(s.id)}</b>
                 {n && <em>{n.verb}</em>}
+                {s.id === hoverId && roundBack > 0 && <em className="rb">{roundBack === 1 ? "1 thread" : `${roundBack} threads`} round the back</em>}
               </span>
             </button>
           );

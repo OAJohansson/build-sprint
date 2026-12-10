@@ -159,10 +159,11 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .card {
   position: absolute;
   left: 1010px;
-  /* critic 5: the card's top lines up with the header row; a long card fades at its bottom edge while it scrolls */
-  top: 26px;
+  /* critic 5 and r2: the card's top lines up with the top of the header's wordmark; a long card fades at its bottom
+     edge while it scrolls */
+  top: 36px;
   width: 386px;
-  max-height: 848px;
+  max-height: 840px;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--lift);
@@ -250,6 +251,7 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .phone .wm { font-size: 22px; gap: 9px; }
 .phone .menu { margin: 2px -10px 0; min-height: 44px; flex-wrap: wrap; }
 .phone .mi { margin: 0; padding: 0 10px; min-height: 44px; }
+.phone .ph1 { margin-top: 30px; }
 .phone .here { width: 13px; height: 13px; box-shadow: 0 0 0 6px rgba(211, 166, 108, 0.16); margin: 30px 0 14px 6px; }
 .phone h1 { font: 300 42px/1.02 var(--serif); letter-spacing: -0.025em; font-variation-settings: "opsz" 144; overflow-wrap: anywhere; }
 .phone .meta { font-size: 14px; color: rgba(233, 226, 212, 0.84); margin-top: 8px; }
@@ -422,6 +424,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .prog i.explored, .legend i.explored { background: var(--brass); }
 .prog .nm { font: 400 16px/1.3 var(--serif); overflow-wrap: anywhere; }
 .prog .ct { font-size: 13px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prog .ct.long { grid-column: 2 / -1; white-space: normal; text-wrap: pretty; margin-top: 2px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; font-size: 13px; color: var(--quiet); }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
 .phone .prog button { min-height: 48px; }
@@ -573,6 +576,10 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin .bk.lit { fill-opacity: 0.55; }
 .globe.spin .bk.near { fill: var(--brass); fill-opacity: 0.5; }
 .globe.spin .n b { color: rgba(233, 226, 212, 0.68); }
+/* critic r2: the relation under a ring name is quieter, so the names carry the ring */
+.globe.spin .n.t1 em { font-size: 12.5px; color: rgba(233, 226, 212, 0.62); }
+/* a hovered school whose threads all run round the back says how many */
+.globe.spin .n em.rb { font-size: 12.5px; color: rgba(233, 226, 212, 0.72); }
 /* a front school without room for its name: a dimmer dot, its name on hover or keyboard focus */
 .globe.spin .n.nolabel .lb { visibility: hidden; }
 .globe.spin .n.nolabel .dot { opacity: 0.45; }

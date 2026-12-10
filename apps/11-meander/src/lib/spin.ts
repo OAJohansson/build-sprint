@@ -94,7 +94,10 @@ export type SpinLabel = { left: number; top: number; text: "left" | "right" | "c
  * order; `dots` are the other visible dots (unlabelled ones), which a label keeps off too, and `lines` are points along
  * threads that must not run through a name (an open school's threads to its ring).
  */
-export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number, R = Infinity, dots: { id: string; x: number; y: number }[] = [], lines: { x: number; y: number }[] = []): Record<string, SpinLabel> {
+export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number, R = Infinity, dots: { id: string; x: number; y: number }[] = [], lines: { x: number; y: number }[] = [], opts: { sidesOnly?: boolean; dotPad?: number } = {}): Record<string, SpinLabel> {
+  // sidesOnly (the phone, critic r2): a name sits right of its dot, or left only where the right side would leave the
+  // globe or the screen; if that one place collides it is hidden, never moved above, below or away from its dot.
+  const dp = opts.dotPad ?? 4;
   // canvas comment 3 (owner, 29 Nov): every name sits inside the globe; a box is in when all four corners are
   const corners = (b: Box) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
   const inGlobe = (b: Box) => corners(b).every(([x, y]) => Math.hypot(x - C[0], y - C[1]) <= R - 4);
@@ -105,7 +108,7 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
   // a name that must show but fits nowhere goes where it covers least (the card and the screen edge count double, and
   // covering another name is worse than crossing a thread or a dot)
   const all = [...nodes, ...dots];
-  const onDot = (n: SpinLabelIn, b: Box) => all.filter((m) => m.id !== n.id && m.x > b.x - 4 && m.x < b.x + b.w + 4 && m.y > b.y - 4 && m.y < b.y + b.h + 4).length;
+  const onDot = (n: SpinLabelIn, b: Box) => all.filter((m) => m.id !== n.id && m.x > b.x - dp && m.x < b.x + b.w + dp && m.y > b.y - dp && m.y < b.y + b.h + dp).length;
   const onLine = (b: Box) => lines.filter((p) => p.x > b.x - 3 && p.x < b.x + b.w + 3 && p.y > b.y - 3 && p.y < b.y + b.h + 3).length;
   const over = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
   const leastBad = (n: SpinLabelIn, ts: SpinLabel[]) => ts.map((t) => ({ t, c: 200 * onDot(n, t.rect) + 40 * onLine(t.rect) +
@@ -126,7 +129,8 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
       return { left: x - n.x, top: y - n.y, text: sx > 0 ? "left" : "right", rect: { x, y, w: n.w, h: n.h } };
     };
     const diags = [[1, 1], [1, -1], [-1, 1], [-1, -1]].sort((p, q) => (q[0] * ox + q[1] * oy) - (p[0] * ox + p[1] * oy)).map(([sx, sy]) => diag(sx, sy));
-    const tries = [...(n.out && Math.abs(n.out[1]) > Math.abs(n.out[0]) * 0.9 ? [vert[0], side[0], side[1], vert[1]] : [...side, ...vert]), ...diags];
+    const fits = (t: SpinLabel) => t.rect.x >= 4 && t.rect.x + t.rect.w <= W - 4 && inGlobe(t.rect);
+    const tries = opts.sidesOnly ? [fits(right) || !fits(left) ? right : left] : [...(n.out && Math.abs(n.out[1]) > Math.abs(n.out[0]) * 0.9 ? [vert[0], side[0], side[1], vert[1]] : [...side, ...vert]), ...diags];
     const ok = tries.find((t) =>
       t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
       !taken.some((b) => hit(t.rect, b, 4)) &&

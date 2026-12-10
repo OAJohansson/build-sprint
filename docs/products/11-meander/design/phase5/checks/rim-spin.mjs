@@ -4,8 +4,10 @@
 //   overlap  two labels whose boxes overlap
 //   dot      a label over another school's dot
 //   ui       a label over the title, the card, the header or the groups list
-// Views per field: the overview, 8 rotations (yaw in 42° steps, every other one tilted 28°), two open schools and
-// one hover. Turns run with reduced motion, so each lands at once.
+//   region   a group name (.region) whose nearest visible school belongs to another group (F1, slice 1)
+// Views per field: the overview, 8 rotations (yaw in 42° steps, every other one tilted 28°), two open schools, one
+// hover, and a topic switch from the other field after a spin (through the header's topic button and the menu).
+// Turns run with reduced motion, so each lands at once.
 // Usage: node rim-spin.mjs http://localhost:3011 <folder for screenshots>
 import { chromium } from "/Users/ante/Workplace/build-sprint/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/index.mjs";
 const [BASE, OUT] = process.argv.slice(2);
@@ -30,7 +32,16 @@ const check = (p) => p.evaluate(() => {
   const stage = document.querySelector(".desk .stage");
   const fixed = [...stage.querySelectorAll(".title .here, .title h1, .title p, .card, header .mbtn, header .wm, header .fcur, header .menu, .gindex .gt, .gindex li")].filter((e) => e.offsetParent).map((e) => ({ e, b: box(e) }));
   for (const l of labels) for (const f of fixed) if (over(l.b, f.b, 0.5)) ui.push(`${name(l.e)} over ${f.e.className || f.e.tagName.toLowerCase()}`);
-  return { labels: labels.length, rim, overlap, dot, ui };
+  const region = [];
+  const schools = [...g.querySelectorAll("main > button.n")].filter((e) => getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > 0.05)
+    .map((e) => ({ e, b: box(e.querySelector(".dot")) }));
+  for (const r of g.querySelectorAll(".region")) {
+    if (!seen(r)) continue;
+    const c = box(r), x = c.x + c.w / 2, y = c.y + c.h / 2;
+    const nearest = schools.map((s) => ({ s, d: Math.hypot(s.b.x + s.b.w / 2 - x, s.b.y + s.b.h / 2 - y) })).sort((p, q) => p.d - q.d)[0];
+    if (nearest && nearest.s.e.dataset.group !== r.dataset.group) region.push(`${name(r)} nearest ${nearest.s.e.dataset.id} (${nearest.s.e.dataset.group})`);
+  }
+  return { labels: labels.length, rim, overlap, dot, ui, region };
 });
 
 const press = async (p, key, n) => { for (let i = 0; i < n; i++) { await p.keyboard.press(key); await p.waitForTimeout(60); } };
@@ -48,6 +59,7 @@ for (const field of ["music", "philosophy"]) {
 views.push({ field: "music", name: "music-open-house-music", open: "house-music" }, { field: "music", name: "music-open-techno", open: "techno" });
 views.push({ field: "philosophy", name: "philosophy-open-analytic", open: "analytic" }, { field: "philosophy", name: "philosophy-open-existentialism", open: "existentialism" });
 views.push({ field: "music", name: "music-hover-techno", hover: "techno" }, { field: "philosophy", name: "philosophy-hover-pragmatism", hover: "pragmatism" });
+views.push({ field: "music", name: "switch-music-to-philosophy", yaw: 6, to: "Philosophy" }, { field: "philosophy", name: "switch-philosophy-to-music", yaw: 6, to: "Music" });
 
 const res = {};
 for (const v of views) {
@@ -58,6 +70,7 @@ for (const v of views) {
   await p.waitForSelector(".desk .globe.spin .lb.placed");
   await p.waitForTimeout(800);
   if (v.yaw) { await p.focus(".desk .globe.spin"); await press(p, "ArrowRight", v.yaw); await press(p, "ArrowDown", v.tilt); await p.waitForTimeout(300); }
+  if (v.to) { await p.click(".desk header .fcur"); await p.locator("#side-menu .smt", { hasText: v.to }).click(); await p.waitForTimeout(800); }
   if (v.open) { const sel = await turnTo(p, v.open); await p.locator(sel).first().dispatchEvent("click"); await p.waitForTimeout(900); }
   if (v.hover) { const sel = await turnTo(p, v.hover); const bb = await p.locator(sel + " .dot").first().boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(400); }
   else await p.mouse.move(1430, 890);
@@ -67,12 +80,12 @@ for (const v of views) {
 }
 await b.close();
 
-console.log("| View | Labels | Past rim | Overlaps | Over dots | Over title/card/UI |");
-console.log("| --- | --- | --- | --- | --- | --- |");
+console.log("| View | Labels | Past rim | Overlaps | Over dots | Over title/card/UI | Region beside another group |");
+console.log("| --- | --- | --- | --- | --- | --- | --- |");
 let total = 0;
 for (const [k, r] of Object.entries(res)) {
-  total += r.rim.length + r.overlap.length + r.dot.length + r.ui.length;
-  console.log(`| ${k} | ${r.labels} | ${r.rim.length} | ${r.overlap.length} | ${r.dot.length} | ${r.ui.length} |`);
+  total += r.rim.length + r.overlap.length + r.dot.length + r.ui.length + r.region.length;
+  console.log(`| ${k} | ${r.labels} | ${r.rim.length} | ${r.overlap.length} | ${r.dot.length} | ${r.ui.length} | ${r.region.length} |`);
 }
 console.log(`\nProblems: ${total}`);
-for (const [k, r] of Object.entries(res)) for (const kind of ["rim", "overlap", "dot", "ui"]) for (const x of r[kind]) console.log(`  ${k} ${kind}: ${x}`);
+for (const [k, r] of Object.entries(res)) for (const kind of ["rim", "overlap", "dot", "ui", "region"]) for (const x of r[kind]) console.log(`  ${k} ${kind}: ${x}`);

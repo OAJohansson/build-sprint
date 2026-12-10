@@ -45,3 +45,10 @@ Gaps, in order:
 
 Keep: the open state's thin display title with serif neighbour names and plain relations; the phone's "One thread away" list.
 Owner-approved on the canvas (L64, L65, L67), so not changed on the critic's word alone: region names on the globe (A3) and the M1 shelves with "soon" topics.
+
+## Slice 1 build, round 2 (10 Dec): 7/10
+
+Clutter 1/2, hierarchy 2/2 (+1), legibility 1/2, feel 2/2, copy 1/2. Fixed: globe leads, list readable, no brass hover rim, unbroken open-state threads, even small rings, plain Your thread row, darker scrim, full-width phone globe, one tab name.
+Gaps: 1. phone philosophy list broken (regression: names one letter per line, dates off the edge); 2. region names still untrue on hover and phone; 3. hover threads run off the globe and through names, none shown when all neighbours are round the back; 4. phone globe names collide; 5. topic switching doubled (header chevron + menu) and 5 "soon" rows; 6. open-state leftovers (dotted "provoked it", panel top, phone "you are here", repeated captions).
+Keep: the laptop open state, now the strongest screen; the plain Your thread row.
+Left for the owner's final review: the "soon" rows, chevron and menu both switching topic, the dotted line style.

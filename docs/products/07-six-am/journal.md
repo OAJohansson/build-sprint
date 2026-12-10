@@ -972,3 +972,12 @@ the owner downloaded the multitracks by hand into `apps/07-six-am/Music files/` 
 congas, crash, 15 percussion) and Tgheer (kick, 2 claps, 3 snares, hat, shaker, bass, synths, SFX)
 give per-sound drum truth; the Chardonnay remix has kick and snare on one track, so it grades hats,
 percussion and the Melody & FX views (synths, pianos, SFX, vox).
+
+### 10 Dec: drum-split spike, grade and browser gate
+
+Spike on 5 loops of the 3 multitracks (`evals-runs/2026-12-10-drum-split-spike.md`), graded by
+data-evals (`-grade.md`): MDX23C DrumSep is the only candidate passing kick and clap bars anywhere
+(one song each); Timbrica passes none; no method gives the hi-hat alone, so the top part is "Hats &
+shakers"; quiet snares under dense percussion fail everywhere (L304). Browser gate
+(`-drumsep-webgpu-gate.md`): runs on WebGPU in Chrome on this Mac, fp16 219 MB, ~10 s per 30 s
+loop, output matches the reference (L305). Open: where to host the model file for the live app.

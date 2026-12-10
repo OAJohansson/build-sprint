@@ -1,19 +1,19 @@
 "use client";
 
-// Phone (under 1024 wide): no globe, one school at a time (handoff "Phone", T8). The school screen
-// follows phone.png; the overview, thinker and "Your thread" screens reuse the card's contents.
+// Phone (under 1024 wide): one school at a time (handoff "Phone", T8). The overview is the spin globe (L67, compact:
+// no pull-in) above the list of schools; the school screen follows phone.png and is unchanged by the globe (L65); the
+// thinker and "Your thread" screens reuse the card's contents. Topics and Your thread sit in the side menu.
 import { useEffect, useRef, useState } from "react";
 import { ledeOf, splitName, traditionOf } from "@/lib/content";
 import { timelineRows } from "@/lib/timeline";
 import { SchoolSections, StepInside, ThinkerSections, ThreadSections } from "./card-parts";
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
-import { FieldSwitch, MenuBar } from "./menu-bar";
-import { MenuButton, SideMenu, useMenuVariant } from "./side-menu";
+import { MenuBar } from "./menu-bar";
+import { MenuButton, SideMenu } from "./side-menu";
 import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
-import { useGlobeMode } from "@/lib/globe-proto";
-import { GlobeSwitch, SpinGlobe, type SpinVariant } from "./spin-globe";
+import { SpinGlobe } from "./spin-globe";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
@@ -30,10 +30,8 @@ export function PhoneView({ nav }: { nav: Nav }) {
   const { nameOf } = field;
   // Phone card (L56): the first three neighbours, then "N more"; opening another school folds them again.
   const [moreFor, setMoreFor] = useState<string | null>(null);
-  // Phase 5 prototype (L62): a spin globe on top of the overview; B (pure spin) drops the list under it.
-  const [gmode, setGmode] = useGlobeMode();
-  const menuV = useMenuVariant();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuBtn = useRef<HTMLButtonElement>(null);
 
   // A new screen starts at the top, with keyboard focus on its heading.
   const first = useRef(true);
@@ -171,7 +169,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
       </>
     );
   } else {
-    // Overview on the phone: every school as a plain list (the globe is a laptop job).
+    // Overview on the phone: the globe above, then every school as a plain list.
     body = (
       <>
         <h1 tabIndex={-1} ref={heading} className="sr-only">{words.listTitle}</h1>
@@ -197,29 +195,27 @@ export function PhoneView({ nav }: { nav: Nav }) {
     );
   }
 
+  const globe = !threadOpen && !school && nav.view !== "timeline";
   return (
     <div className="phone">
-      <header className={menuV ? "withmenu" : undefined}>
-        {menuV && <MenuButton open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />}
+      <header>
+        <MenuButton ref={menuBtn} open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
         <button type="button" className="wm" translate="no" title="Back to the whole field" aria-label="Meander, back to the whole field" onClick={nav.overview}>
           <Mark size={22} />Meander
         </button>
-        {menuV ? <span className="fcur">{field.words.field}</span> : <FieldSwitch nav={nav} />}
+        <span className="fcur">{field.words.field}</span>
       </header>
-      <MenuBar nav={nav} phone noThread={!!menuV} />
-      {menuV && <SideMenu nav={nav} variant={menuV} open={menuOpen} onClose={() => setMenuOpen(false)} />}
-      {gmode !== "flat" && !threadOpen && !school && nav.view !== "timeline" ? (
-        <main>
-          <div className={gmode[0] === "b" ? "spin-phone big" : "spin-phone"}>
-            <SpinGlobe key={`${field.id}-${gmode}`} field={field} mode={gmode as SpinVariant} focus={null} states={states} onOpen={nav.openSchool} compact idPrefix="ph"
-              C={gmode[0] === "b" ? [180, 220] : [180, 180]} R={gmode[0] === "b" ? 172 : 160} W={360} H={gmode[0] === "b" ? 440 : 360} fixed={[]} />
+      <MenuBar nav={nav} phone />
+      <main>
+        {globe && (
+          <div className="spin-phone">
+            <SpinGlobe key={field.id} field={field} focus={null} states={states} onOpen={nav.openSchool} compact idPrefix="ph"
+              C={[180, 180]} R={160} W={360} H={360} fixed={[]} />
           </div>
-          {gmode[0] === "a" ? body : <p className="spin-hint">Drag to turn the globe. Tap a name to open it.</p>}
-        </main>
-      ) : (
-        <main>{body}</main>
-      )}
-      <GlobeSwitch mode={gmode} setMode={setGmode} />
+        )}
+        {body}
+      </main>
+      <SideMenu nav={nav} open={menuOpen} onClose={() => setMenuOpen(false)} returnTo={menuBtn} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
-// Phase 5 prototype (L62): a real globe you spin. Orthographic: turn the sphere by yaw (round the vertical axis) and
-// pitch (tilt towards you), then drop z; the front half (z > 0) shows. Pure functions, no DOM.
+// The globe you spin (L62, L65): orthographic. Turn the sphere by yaw (round the vertical axis) and pitch (tilt
+// towards you), then drop z; the front half (z > 0) shows. Pure functions, no DOM.
 import type { Vec3 } from "./globe";
 
 export type Rot = { yaw: number; pitch: number };
@@ -90,10 +90,10 @@ export type SpinLabel = { left: number; top: number; text: "left" | "right" | "c
 
 /**
  * Calm labels for a turning globe: four places round the dot (outward side first), first one that hits nothing wins,
- * otherwise no label (the dot stays and shows its name on hover). Stable from frame to frame, unlike the flat
- * globe's cost search. Nodes come in priority order.
+ * otherwise no label (the dot stays and shows its name on hover). Stable from frame to frame. Nodes come in priority
+ * order; `dots` are the other visible dots (unlabelled ones), which a label keeps off too.
  */
-export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number, R = Infinity): Record<string, SpinLabel> {
+export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number, R = Infinity, dots: { id: string; x: number; y: number }[] = []): Record<string, SpinLabel> {
   // canvas comment 3 (owner, 29 Nov): every name sits inside the globe; a box is in when all four corners are
   const corners = (b: Box) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
   const inGlobe = (b: Box) => corners(b).every(([x, y]) => Math.hypot(x - C[0], y - C[1]) <= R - 4);
@@ -102,8 +102,10 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
   const taken: Box[] = [];
   const hit = (a: Box, b: Box, pad: number) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
   // a name that must show but fits nowhere goes where it covers least (the card and the screen edge count double)
+  const all = [...nodes, ...dots];
+  const onDot = (n: SpinLabelIn, b: Box) => all.filter((m) => m.id !== n.id && m.x > b.x - 4 && m.x < b.x + b.w + 4 && m.y > b.y - 4 && m.y < b.y + b.h + 4).length;
   const over = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  const leastBad = (ts: SpinLabel[]) => ts.map((t) => ({ t, c:
+  const leastBad = (n: SpinLabelIn, ts: SpinLabel[]) => ts.map((t) => ({ t, c: 200 * onDot(n, t.rect) +
     2 * fixed.reduce((s, b) => s + over(t.rect, b), 0) + taken.reduce((s, b) => s + over(t.rect, b), 0) +
     2 * (t.rect.w * t.rect.h - over(t.rect, { x: 4, y: 4, w: W - 8, h: H - 8 })) + (R < Infinity ? 3 * outside(t.rect) : 0) })).sort((p, q) => p.c - q.c)[0].t;
   for (const n of nodes) {
@@ -119,18 +121,11 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
       t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
       !taken.some((b) => hit(t.rect, b, 4)) &&
       !fixed.some((b) => hit(t.rect, b, 6)) &&
-      !nodes.some((m) => m !== n && m.x > t.rect.x - 4 && m.x < t.rect.x + t.rect.w + 4 && m.y > t.rect.y - 4 && m.y < t.rect.y + t.rect.h + 4),
-    ) ?? (n.must ? leastBad(tries) : undefined);
+      !onDot(n, t.rect),
+    ) ?? (n.must ? leastBad(n, tries) : undefined);
     if (ok) { out[n.id] = ok; taken.push(ok.rect); }
   }
   return out;
-}
-
-/** The point on the sphere now facing the viewer (the inverse of `rotate` applied to the front). */
-export function frontOf({ yaw, pitch }: Rot): Vec3 {
-  // undo pitch on [0, 0, 1], then undo yaw
-  const y = Math.sin(pitch), z1 = Math.cos(pitch);
-  return [-z1 * Math.sin(yaw), y, z1 * Math.cos(yaw)];
 }
 
 /**

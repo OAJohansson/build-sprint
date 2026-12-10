@@ -52,3 +52,9 @@ Clutter 1/2, hierarchy 2/2 (+1), legibility 1/2, feel 2/2, copy 1/2. Fixed: glob
 Gaps: 1. phone philosophy list broken (regression: names one letter per line, dates off the edge); 2. region names still untrue on hover and phone; 3. hover threads run off the globe and through names, none shown when all neighbours are round the back; 4. phone globe names collide; 5. topic switching doubled (header chevron + menu) and 5 "soon" rows; 6. open-state leftovers (dotted "provoked it", panel top, phone "you are here", repeated captions).
 Keep: the laptop open state, now the strongest screen; the plain Your thread row.
 Left for the owner's final review: the "soon" rows, chevron and menu both switching topic, the dotted line style.
+
+## Slice 1 build, round 3 (10 Dec): 8/10
+
+Clutter 2/2 (+1), hierarchy 2/2, legibility 1/2, feel 2/2, copy 1/2. Fixed: the phone list, phone names, the phone open screen, region names hide on hover, card top.
+Gaps: 1. region names at rest still claim groupings the screen contradicts ("ANCIENT" among Renaissance and Phenomenology; the 3-nearest rule passes but other groups sit just as close) → to the owner; 2. ring captions now too faint; 3. hover still uneven (unlit reached labels, threads with no end, a rim school shows nothing); 4. phone dates jump between right and below; 5. phone reason lines read as fragments; 6. laptop overview balance.
+Keep: the laptop open state; the cleaned phone open screen.

@@ -6,8 +6,8 @@
 // projection (it must not touch the globe code while another session builds it).
 import { useEffect, useRef, useState } from "react";
 import type { Nav } from "../meander";
-import { topicName, type Thread, type ThreadVariant } from "@/lib/thread-proto";
-import { Recall } from "./parts";
+import { openedWhen, topicName, type Thread, type ThreadVariant } from "@/lib/thread-proto";
+import { Recall, standing } from "./parts";
 
 type S = { t: Thread; nav: Nav; v: ThreadVariant };
 
@@ -52,7 +52,7 @@ function Rings({ t, nav }: { t: Thread; nav: Nav }) {
   const [open, setOpen] = useState<string | null>(null);
   const mine = t.entries.filter((e) => e.field === nav.field.id);
   const other = t.entries.filter((e) => e.field !== nav.field.id && t.shown.some((s) => s.q.school === e.id && !t.marked.has(s.q.id)));
-  const key = mine.map((e) => `${e.id}:${e.due}:${e.kept}`).join("|") + t.marked.size;
+  const key = mine.map((e) => `${e.id}:${standing(t, e)}`).join("|") + t.marked.size;
   useEffect(() => {
     let raf = 0, last = "";
     const tick = () => {
@@ -64,8 +64,7 @@ function Rings({ t, nav }: { t: Thread; nav: Nav }) {
           const dot = [...stage.querySelectorAll<HTMLElement>(`button.n[data-id="${e.id}"] .dot`)].find((d) => d.getClientRects().length && +getComputedStyle(d.closest("button")!).opacity > 0.3);
           if (!dot) continue;
           const r = dot.getBoundingClientRect();
-          const fading = t.shown.some((s) => s.q.school === e.id && !t.marked.has(s.q.id));
-          out.push({ id: e.id, x: Math.round((r.left + r.width / 2 - sr.left) / k), y: Math.round((r.top + r.height / 2 - sr.top) / k), st: fading ? "fading" : e.kept ? "kept" : "new" });
+          out.push({ id: e.id, x: Math.round((r.left + r.width / 2 - sr.left) / k), y: Math.round((r.top + r.height / 2 - sr.top) / k), st: standing(t, e) });
         }
         const s = JSON.stringify(out);
         if (s !== last) { last = s; setSpots(out); }
@@ -75,25 +74,34 @@ function Rings({ t, nav }: { t: Thread; nav: Nav }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps -- re-measures every frame; restarts when the rings' states change
+  const pop = useRef<HTMLDivElement>(null);
+  const ringBtns = useRef(new Map<string, HTMLButtonElement>());
+  // keyboard: the question takes focus when it opens; Escape or Close hands focus back to its ring
+  useEffect(() => { if (open) pop.current?.querySelector<HTMLElement>(".tp-q")?.focus(); }, [open]);
+  const close = () => { const id = open; setOpen(null); if (id) requestAnimationFrame(() => ringBtns.current.get(id)?.focus()); };
   const sOpen = open ? t.shown.find((s) => s.q.school === open) : undefined;
   const spot = spots.find((p) => p.id === open);
-  const fadingHere = spots.filter((p) => p.st === "fading").length;
+  const fadingHere = spots.filter((p) => p.st === "fading" && t.shown.some((s) => s.q.school === p.id && !t.marked.has(s.q.id))).length;
   return (
     <div ref={ref} className="tp-rings-layer">
-      {spots.map((p) => (
-        p.st === "fading" ? (
-          <button key={p.id} type="button" className="tp-gring fading" style={{ left: p.x, top: p.y }} aria-label={`${mine.find((e) => e.id === p.id)?.name}: fading, recall it`} onClick={() => setOpen(open === p.id ? null : p.id)} />
+      {spots.filter((p) => p.st !== "new").map((p) => (
+        p.st === "fading" && t.shown.some((s) => s.q.school === p.id) ? (
+          <button key={p.id} type="button" className="tp-gring fading" style={{ left: p.x, top: p.y }} aria-label={`${mine.find((e) => e.id === p.id)?.name}: fading, recall it`}
+            aria-expanded={open === p.id} ref={(b) => { if (b) ringBtns.current.set(p.id, b); else ringBtns.current.delete(p.id); }}
+            onClick={() => setOpen(open === p.id ? null : p.id)} />
         ) : <i key={p.id} className={`tp-gring ${p.st}`} style={{ left: p.x, top: p.y }} aria-hidden="true" />
       ))}
       {sOpen && spot && (
-        <div className="tp-pop" onClick={(e) => e.stopPropagation()} style={{ left: Math.min(spot.x + 26, 1440 - 380), top: Math.max(100, Math.min(spot.y - 40, 900 - 380)) }}>
-          <button type="button" className="tp-skip tp-pop-x" aria-label="Close" onClick={() => setOpen(null)}>Close</button>
-          <Recall s={sOpen} t={t} typed={false} />
+        <div className="tp-pop" role="dialog" aria-label={sOpen.q.schoolName} ref={pop}
+          onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}
+          style={{ left: Math.min(spot.x + 26, 1440 - 380), top: Math.max(100, Math.min(spot.y - 40, 900 - 380)) }}>
+          <button type="button" className="tp-skip tp-pop-x" onClick={close}>Close</button>
+          <Recall s={sOpen} t={t} typed={false} kickerText={`You opened it ${openedWhen(sOpen.q.opened)}`} />
         </div>
       )}
       {!nav.focus && !nav.threadOpen && (fadingHere > 0 || other.length > 0) && (
         <p className="tp-ringhint">
-          {fadingHere > 0 ? "A broken ring is fading. Pick it to bring it back." : "Nothing fading here."}
+          {fadingHere > 0 && "A broken ring is fading. Pick it to recall it."}
           {other.length > 0 && (
             <> <button type="button" onClick={() => nav.showField(other[0].field)}>{other.length} fading in {topicName(other[0].field)}</button></>
           )}

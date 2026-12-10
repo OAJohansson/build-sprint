@@ -11,7 +11,7 @@ recalled, and today's two due questions are "What grew out of Disco?" and "What 
 push against?". What varies is where and when it asks, how progress and recall show together, and
 how the reveal feels.
 
-Live: `pnpm -F 11-meander dev --port 3111`, then `/?menu=m1&thread=t1` … `t10` (add `&globe=a4` for
+Live: `pnpm -F 11-meander dev --port 3111`, then `/?menu=m1&thread=t1` … `t10` (and `t11`, round 2) (add `&globe=a4` for
 the signed-off globe). Open Your thread from the side menu. The picker at the bottom flips
 directions (keys 1–9, 0; Shift+←/→). `&tdata=empty` or `&tdata=one` shows the empty and one-school
 states. Seeds (design-session step 1) pushed four of them: a two-layer seed → T3, an "E" for
@@ -97,3 +97,87 @@ Shots: `t10-laptop-ask.png`, `t10-laptop-reveal.png`, `t10-phone.png`.
 Contact sheets: `contact-sheet-1.png` (T1–T5), `contact-sheet-2.png` (T6–T10). Scripts:
 `checks/shots.mjs` (laptop 1440 × 900, phone 390 × 844, `?globe=a4&menu=m1&thread=tN`) and
 `checks/sheet.mjs`.
+
+## Round 2 (10 Dec): the owner's three, T2, T4 and T11
+
+The owner picked **T2 Quiet line**, **T4 Rings** and **T10 Ledger drawn as T6's strand** (L74). The third
+is built as a new direction, T11, behind `?thread=t11`; T6 and T10 stay as they were so they can be
+compared. Before this round: `emil-design-eng`, `web-design-guidelines` and `break-ui` were run on all
+three. break-ui got a worst-case fixture, `&tdata=many` (every school in both topics opened over six
+weeks, a third of them kept, the longest names included), next to `empty` and `one`.
+
+**T11 · Strand ledger.** T10's three honest groups, drawn as one continuous strand down the panel's
+left edge. Fading, Still with you and Not asked yet are stretches of the same thread, and each
+stretch looks different: a frayed dotted brass line where things are fading, a solid brass line where
+they stayed, and a faint plain line where nothing has been asked yet. Each school is a knot on it:
+tied (filled brass) when kept, loose (a dashed loop) when fading, a small plain dot when not asked
+yet. The group labels say it in plain words, so you never need to learn the word "knot" (none of the
+copy uses it). A fading row carries its question in italics under the name; the first one is open
+with Show the answer / Not now, the sourced answer reveals in place, and **Got it** moves the school
+up into Still with you, where its knot pulls tight once (280 ms, a dashed loop cinching into the
+filled knot; a plain fade under reduced motion; at most twice a visit and never while typing). The
+row's own line then reads "recalled today, back in 5 days", and the next question opens and takes
+focus. Partly or Not yet keep the school under Fading ("not yet, back in 2 days"). Empty: the loose
+end of a thread beside "Wander a bit…". One school: "Nothing recalled yet · The thread asks about
+Techno tomorrow." *Asks:* in the panel, inside the fading row. *Progress:* the top line counts what
+you recalled; where each school sits on the strand shows the rest. *Bets on* T10's honest sorting
+plus the product's own metaphor, the thread, carried by the drawing instead of the words. *Risk:*
+the list is long once many schools are open (80 rows in the worst case, 50 under Not asked yet), and
+a line of knots down the side can still read as a scorecard if the stretches look like a bar chart.
+Shots: `round2/t11-laptop-ask.png`, `t11-laptop-reveal.png`, `t11-laptop-kept.png` (after Got it),
+`t11-phone.png`, `t11-laptop-empty.png`, `t11-phone-empty.png`, `t11-laptop-one.png`, `t11-phone-one.png`.
+
+### What changed, removed before added
+
+**Shared by all three**
+- Removed: nothing.
+- Added: phone recall controls (Show the answer, Not now, Got it / Partly / Not yet) at least 44 px
+  tall, because they were 36–40 px, under a thumb's target. One rule for where a school stands
+  (fading / kept / not asked yet), shared by T4's rings, T4's list and T11's strand, because after
+  "Not yet" T10's rule wrongly moved a school to "Not asked yet".
+
+**T2 Quiet line**
+- Removed: the separate "1 of 2" line (merged into the line above the question: "1 of 2 · Music · you
+  opened Disco a week ago"); the "In the middle of" heading that stacked on top of the "Philosophy"
+  heading.
+- Added: after you mark the first question, one line above the second ("Disco: kept. Back on
+  Tuesday."), because the first question used to vanish the moment you marked it, so you never saw
+  the mark land. Focus moves to the next question, because the buttons you just pressed are gone.
+  "That's it for today" instead of "That's both" when only one was asked.
+
+**T4 Rings**
+- Removed: the faint ring round schools you opened but haven't been asked about (the globe's own dot
+  is enough; two kinds of ring are left on the globe, kept and fading). The rings are 2 px smaller, so
+  they crowd the globe's labels less. The pop-up's "Philosophy · you opened Existentialism 8 days ago"
+  became "You opened it 8 days ago" (the school is right there on the globe). The list's dates
+  ("Monday", "yesterday") in the column that otherwise said kept / fading. "Nothing fading here."
+  when the only fading school is in the other topic.
+- Added: "not asked yet" in that column, so every row says where it stands in the same words. On the
+  phone, the first fading school opens where the thread opens, because the phone's globe has no rings
+  to pick. Keyboard: the question takes focus when a ring opens it, Escape or Close hands focus back to
+  the ring, and a ring with nothing to ask today is no longer a button.
+
+**T11 Strand ledger** (against T10 and T6, what it's made from)
+- Removed: T10's three per-question pips at the right of each row (the knot carries the state); T10's
+  count line "3 still with you · 2 fading · 3 not asked yet", replaced by the recalled line, since the
+  group labels and their rows already show those counts; T6's "knots tied / working loose" line and
+  its "Pull a loose knot to tie it again" (the knot words); T6's typing line (the question sits in the
+  row and is answered in your head, as in T10); the separate "Kept. Back on…" line after a mark (it is
+  now the row's own second line).
+- Added: the strand and its three looks, because the owner asked for T6's thread on T10; the knot
+  pulling tight on Got it, because the school jumps to another group and the eye needs to find where it
+  went (the one motion, rare, under 300 ms); a screen-reader line ("Disco moved to Still with you."),
+  because the move is otherwise silent; "The thread asks about Techno tomorrow." when nothing is due,
+  because an all-plain strand otherwise gives no hint that questions are coming.
+
+### break-ui, what held and what's left
+
+Held at 1440, 390 and 320 wide with `&tdata=many`: no text overflows, long names wrap ("Critical
+Theory (Frankfurt School)"), counts read "1 thing … 1 place", the strand stays one line across 80
+rows, no errors. Left as decisions for the critic and the owner: (1) T11 and T4 lists run long when
+many schools are open; fold Not asked yet after a few rows? (2) T4's rings still touch the globe's
+labels when a label sits right of its dot ("Indie rock", "Grime"); the labels are the globe's, not
+moved here. (3) T4 can draw a ring on a dot at the globe's rim whose label is hidden.
+
+Contact sheet: `round2/contact-sheet.png` (T2, T4, T11: laptop, reveal, phone). Scripts:
+`checks/shots.mjs` (now also t11 with its kept, empty and one-school shots) and `checks/sheet.mjs <dir> round2`.

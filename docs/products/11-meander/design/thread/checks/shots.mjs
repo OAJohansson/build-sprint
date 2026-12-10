@@ -2,7 +2,7 @@
 // node shots.mjs http://localhost:3111 <outdir> [t1,t2,...]
 import { chromium } from "/Users/ante/Workplace/build-sprint/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/index.mjs";
 const [BASE, OUT, ONLY] = process.argv.slice(2);
-const ALL = ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10"];
+const ALL = ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11"];
 const list = ONLY ? ONLY.split(",") : ALL;
 const HIDE = ".proto-picker, nextjs-portal, .gswitch { display: none !important; }";
 const b = await chromium.launch({ channel: "chrome" });
@@ -45,7 +45,17 @@ for (const t of list) {
   await p.locator(`${D} .tp-go`).first().click(); await p.waitForTimeout(500);
   if (t === "t5") await p.evaluate(() => { const w = document.querySelector(".desk .tp-pagewrap"); const r = document.querySelector(".desk .tp-marks"); if (w && r) w.scrollTop = r.getBoundingClientRect().top / (w.getBoundingClientRect().width / 1440) - 520; });
   await shot(p, `${t}-laptop-reveal`);
+  // t11: after "Got it" the school sits under Still with you and its knot is tied
+  if (t === "t11") { await p.locator(`${D} .tp-mark.got`).first().click(); await p.waitForTimeout(500); await shot(p, `${t}-laptop-kept`); }
   await ctx.close();
+  // t11: the empty and one-school states, laptop and phone
+  if (t === "t11") for (const data of ["empty", "one"]) {
+    for (const [w, h, where] of [[1440, 900, D], [390, 844, ".phone"]]) {
+      const c = await ctxFor(w, h); const r = await c.newPage();
+      await r.goto(`${BASE}/?globe=a4&menu=m1&thread=${t}&tdata=${data}`); await r.waitForTimeout(1500);
+      await open(r, where); await shot(r, `${t}-${w > 500 ? "laptop" : "phone"}-${data}`); await c.close();
+    }
+  }
   // ---- phone
   const pc = await ctxFor(390, 844);
   const q = await pc.newPage();

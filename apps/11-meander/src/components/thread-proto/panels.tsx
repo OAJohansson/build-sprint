@@ -1,13 +1,14 @@
 "use client";
 
-// The ten Your thread directions' panels (what opens from the menu's "Your thread"), each usable on the laptop card
+// The Your thread directions' panels (what opens from the menu's "Your thread"; t11 is in strand-ledger.tsx), each usable on the laptop card
 // and the phone screen. Where a direction also asks outside the panel, that part is in stage.tsx.
 // shortcut: prototype only, see thread-proto.ts.
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Nav } from "../meander";
 import type { FieldId } from "@/lib/content";
-import { NOW, ago, dayName, shortDay, topicName, whenBack, type Entry, type Sched, type Thread } from "@/lib/thread-proto";
-import { AnswerBody, EntryList, Marked, Marks, NextList, Pips, Recall, goTo, keptLine, pipText, startedLine } from "./parts";
+import { NOW, ago, dayName, openedWhen, shortDay, topicName, whenBack, type Entry, type Sched, type Thread } from "@/lib/thread-proto";
+import { AnswerBody, EntryList, Marked, Marks, NextList, Pips, Recall, goTo, keptLine, pipText, standing, startedLine, type Standing } from "./parts";
+import { T11 } from "./strand-ledger";
 
 type P = { t: Thread; nav: Nav; phone?: boolean; headingRef?: React.Ref<HTMLHeadingElement> };
 
@@ -52,19 +53,27 @@ export function T2({ t, nav, headingRef }: P) {
   const cur = t.shown.find((s) => !t.marked.has(s.q.id)) ?? t.shown[t.shown.length - 1];
   const idx = cur ? t.shown.indexOf(cur) : -1;
   const allDone = t.shown.every((s) => t.marked.has(s.q.id));
+  // the one you just marked stays in view as a line above the next, so the mark visibly lands
+  const prev = idx > 0 && t.marked.has(t.shown[idx - 1].q.id) ? t.shown[idx - 1] : undefined;
+  const one = useRef<HTMLElement>(null);
+  const last = useRef(cur?.q.id);
+  useEffect(() => {
+    // the buttons you pressed are gone once the next question takes their place: focus goes to that question
+    if (last.current !== cur?.q.id) { last.current = cur?.q.id; one.current?.querySelector<HTMLElement>(".tp-q")?.focus(); }
+  }, [cur?.q.id]);
   return (
     <>
       <Head nav={nav} headingRef={headingRef} />
       {cur ? (
-        <section className="tp-one" aria-label="To recall">
-          <p className="tp-count">{idx + 1} of {t.shown.length}</p>
-          <Recall key={cur.q.id} s={cur} t={t} big />
-          {allDone && <p className="tp-quiet">That’s both. Next one {t.nextDue ? whenBack(t.nextDue.due) : "later"}.</p>}
+        <section className="tp-one" aria-label="To recall" ref={one}>
+          {prev && <Marked s={prev} t={t} who={prev.q.schoolName} />}
+          <Recall key={cur.q.id} s={cur} t={t} big
+            kickerText={`${t.shown.length > 1 ? `${idx + 1} of ${t.shown.length} · ` : ""}${topicName(cur.q.field)} · you opened ${cur.q.schoolName} ${openedWhen(cur.q.opened)}`} />
+          {allDone && <p className="tp-quiet">{t.shown.length > 1 ? "That’s both." : "That’s it for today."} Next one {t.nextDue ? whenBack(t.nextDue.due) : "later"}.</p>}
         </section>
       ) : <AllDone t={t} />}
       <hr />
       <p className="tsum">{keptLine(t)}</p>
-      <h3 className="tkick">In the middle of</h3>
       <EntryList t={t} nav={nav} show="ideas" />
     </>
   );
@@ -84,9 +93,10 @@ export function T3({ t, nav, headingRef }: P) {
 }
 
 // ---------- t4 Rings: the list mirrors the rings on the globe ----------
-export function T4({ t, nav, headingRef }: P) {
-  const [open, setOpen] = useState<string | null>(null);
-  const groups = (["philosophy", "music"] as FieldId[]).map((f) => ({ f, es: t.entries.filter((e) => e.field === f) }));
+export function T4({ t, nav, headingRef, phone }: P) {
+  // phone has no rings on its globe to pick, so the first fading school opens where the thread opens
+  const [open, setOpen] = useState<string | null>(phone ? (t.shown.find((s) => !t.marked.has(s.q.id))?.q.school ?? null) : null);
+  const groups = (["philosophy", "music"] as FieldId[]).map((f) => ({ f, es: t.entries.filter((e) => e.field === f) })).filter((g) => g.es.length);
   return (
     <>
       <Head nav={nav} headingRef={headingRef} />
@@ -101,9 +111,9 @@ export function T4({ t, nav, headingRef }: P) {
               return (
                 <li key={e.id}>
                   <button type="button" onClick={() => (due ? setOpen(open === e.id ? null : e.id) : goTo(nav, e.field, e.id))} aria-expanded={due ? open === e.id : undefined}>
-                    <Ring e={e} now={t.now} />
+                    <Ring st={standing(t, e)} />
                     <span className="nm">{e.name}</span>
-                    <span className="ct">{due ? "fading" : e.kept ? "kept" : ago(e.at)}</span>
+                    <span className="ct">{{ fading: "fading", kept: "kept", new: "not asked yet" }[standing(t, e)]}</span>
                   </button>
                   {due && open === e.id && <Recall s={due} t={t} kicker={false} typed={false} className="inrow" />}
                 </li>
@@ -115,8 +125,7 @@ export function T4({ t, nav, headingRef }: P) {
     </>
   );
 }
-export function Ring({ e }: { e: Entry; now?: Date }) {
-  const st = e.due ? "fading" : e.kept ? "kept" : "new";
+export function Ring({ st }: { st: Standing }) {
   return <i className={`tp-ring ${st}`} aria-hidden="true" />;
 }
 
@@ -468,4 +477,4 @@ function RecallNoAsk({ s, t }: { s: Sched; t: Thread }) {
   );
 }
 
-export const PANELS = { t1: T1, t2: T2, t3: T3, t4: T4, t5: T5, t6: T6, t7: T7, t8: T8Keyed, t9: T9, t10: T10 } as const;
+export const PANELS = { t1: T1, t2: T2, t3: T3, t4: T4, t5: T5, t6: T6, t7: T7, t8: T8Keyed, t9: T9, t10: T10, t11: T11 } as const;

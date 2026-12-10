@@ -1,6 +1,6 @@
 "use client";
 
-// Your thread design directions (L70–L73): the data behind `?thread=t1..t10`. A fake week of exploring across
+// Your thread design directions (L70–L74): the data behind `?thread=t1..t11`. A fake week of exploring across
 // philosophy and music, recall questions made only from graded content (links, ideas, thinkers of schools you opened),
 // and the spacing ladder (2 → 5 → 14 → 30 days, "not yet" back in 2).
 // shortcut: prototype only, a fixed "now" and a hard-coded week so a fresh install shows a realistic thread; the real
@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { firstSentence, getField, splitName, type FieldId, type Source } from "./content";
 import { useLocalStorage } from "./use-local-storage";
 
-export type ThreadVariant = "t1" | "t2" | "t3" | "t4" | "t5" | "t6" | "t7" | "t8" | "t9" | "t10";
+export type ThreadVariant = "t1" | "t2" | "t3" | "t4" | "t5" | "t6" | "t7" | "t8" | "t9" | "t10" | "t11";
 export const VARIANTS: { id: ThreadVariant; name: string }[] = [
   { id: "t1", name: "Panel" },
   { id: "t2", name: "Quiet line" },
@@ -21,10 +21,11 @@ export const VARIANTS: { id: ThreadVariant; name: string }[] = [
   { id: "t8", name: "Deck" },
   { id: "t9", name: "Talk" },
   { id: "t10", name: "Ledger" },
+  { id: "t11", name: "Strand ledger" },
 ];
 const isVariant = (v: unknown): v is ThreadVariant => VARIANTS.some((x) => x.id === v);
 
-/** `?thread=t1..t10` turns the prototype on; otherwise today's panel. */
+/** `?thread=t1..t11` turns the prototype on; otherwise today's panel. */
 export function useThreadVariant(): [ThreadVariant | null, (v: ThreadVariant) => void] {
   const [v, setV] = useState<ThreadVariant | null>(null);
   useEffect(() => {
@@ -65,9 +66,14 @@ const FULL_WEEK: Opened[] = [
   { field: "music", id: "techno", at: "2026-12-09T23:10:00", seen: 1 },
 ];
 
-/** break-ui check: `?tdata=empty` (nothing opened yet) or `?tdata=one` (one school, opened yesterday, nothing due). */
+/** break-ui check: `?tdata=empty` (nothing opened yet), `?tdata=one` (one school, opened yesterday, nothing due), or
+ * `?tdata=many` (the worst case: every school in both topics opened over six weeks, longest names included, a third
+ * of them kept, so the strand and lists run long and many questions are due at once). */
 const DATA = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tdata");
-export const WEEK: Opened[] = DATA === "empty" ? [] : DATA === "one" ? [{ ...FULL_WEEK[7] }] : FULL_WEEK;
+const MANY: Opened[] = (["philosophy", "music"] as FieldId[]).flatMap((f) => getField(f).schools.map((s) => ({ field: f, id: s.id })))
+  .map((o, i) => ({ ...o, at: new Date(NOW.getTime() - (i * 0.8 + 2.5) * DAY).toISOString(), seen: 1 + (i % 5) }))
+  .reverse();
+export const WEEK: Opened[] = DATA === "empty" ? [] : DATA === "one" ? [{ ...FULL_WEEK[7] }] : DATA === "many" ? MANY : FULL_WEEK;
 
 /** What happened before "now": four things kept, one partly, one slipped. */
 const FULL_HISTORY: Answer[] = [
@@ -79,7 +85,9 @@ const FULL_HISTORY: Answer[] = [
   { q: "link:phenomenology", at: "2026-12-08T21:05:00", mark: "got" },
   { q: "link:house-music", at: "2026-12-08T21:10:00", mark: "got" },
 ];
-const HISTORY: Answer[] = DATA ? [] : FULL_HISTORY;
+const HISTORY: Answer[] = DATA === "many"
+  ? MANY.filter((_, i) => i % 3 === 0).map((o) => ({ q: `link:${o.id}`, at: new Date(new Date(o.at).getTime() + 2 * DAY).toISOString(), mark: "got" as Mark }))
+  : DATA ? [] : FULL_HISTORY;
 
 // ---------- questions, made from graded content only (L72) ----------
 

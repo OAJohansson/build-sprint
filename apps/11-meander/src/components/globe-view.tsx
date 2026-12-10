@@ -18,7 +18,7 @@ import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
 import { useGlobeMode } from "@/lib/globe-proto";
 import { GlobeIndex, GlobeSwitch, SpinGlobe, type SpinVariant } from "./spin-globe";
-// shortcut: prototype only, Your thread directions behind ?thread=t1..t10; remove with the thread-proto folder.
+// shortcut: prototype only, Your thread directions behind ?thread=t1..t11; remove with the thread-proto folder.
 import { ThreadProtoPanel, ThreadProtoPicker, ThreadProtoStage, useThreadVariant } from "./thread-proto";
 
 const W = 1440, H = 900;

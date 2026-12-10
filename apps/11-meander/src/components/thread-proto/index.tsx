@@ -1,6 +1,6 @@
 "use client";
 
-// Your thread design directions behind `?thread=t1..t10` (L70–L73). globe-view and phone-view render these instead of
+// Your thread design directions behind `?thread=t1..t11` (L70–L74). globe-view and phone-view render these instead of
 // ThreadSections when the param is set; nothing here changes the globe.
 // shortcut: prototype only; delete this folder, src/lib/thread-proto.ts and the hooks in globe-view/phone-view once the
 // owner has picked a direction and it is built properly.
@@ -18,7 +18,7 @@ type Props = { nav: Nav; v: ThreadVariant };
 export function ThreadProtoPanel({ nav, v, cardRef, headingRef }: Props & { cardRef: React.Ref<HTMLElement>; headingRef: React.Ref<HTMLHeadingElement> }) {
   const t = useThread(v);
   const Panel = PANELS[v];
-  if (!t.entries.length) return <EmptyCard nav={nav} cardRef={cardRef} headingRef={headingRef} />;
+  if (!t.entries.length && v !== "t11") return <EmptyCard nav={nav} cardRef={cardRef} headingRef={headingRef} />;
   if (v === "t7") return <Panel t={t} nav={nav} headingRef={headingRef} />;
   if (v === "t5") {
     return (
@@ -55,7 +55,7 @@ export function ThreadProtoPhone({ nav, v, headingRef }: Props & { headingRef: R
   const Panel = PANELS[v];
   return (
     <section className={`pcard tp-pcard tp-${v}`} style={{ position: "relative" }} aria-label="Your thread">
-      {t.entries.length ? <Panel t={t} nav={nav} headingRef={headingRef} phone /> : <EmptyBody nav={nav} headingRef={headingRef} />}
+      {t.entries.length || v === "t11" ? <Panel t={t} nav={nav} headingRef={headingRef} phone /> : <EmptyBody nav={nav} headingRef={headingRef} />}
     </section>
   );
 }

@@ -52,20 +52,20 @@ export function Marks({ s, t, className = "" }: { s: Sched; t: Thread; className
 }
 
 /** After a mark: when it comes back. */
-export function Marked({ s, t }: { s: Sched; t: Thread }) {
+export function Marked({ s, t, who }: { s: Sched; t: Thread; who?: string }) {
   const m = t.marked.get(s.q.id);
   const now = t.schedOf(s.q.id) ?? s;
   return (
     <p className="tp-done" aria-live="polite">
       <i className={m} aria-hidden="true" />
-      {m === "got" ? "Kept." : m === "partly" ? "Partly." : "Not yet."} Back {whenBack(now.due)}.
+      {who ? `${who}: ` : ""}{m === "got" ? (who ? "kept." : "Kept.") : m === "partly" ? (who ? "partly." : "Partly.") : (who ? "not yet." : "Not yet.")} Back {whenBack(now.due)}.
     </p>
   );
 }
 
 /** One recall, start to end. `typed` shows a line to type on; `kicker` names where it's from. */
-export function Recall({ s, t, typed = true, kicker = true, big = false, revealLabel = "Show the answer", skipLabel = "Not now", className = "" }: {
-  s: Sched; t: Thread; typed?: boolean; kicker?: boolean; big?: boolean; revealLabel?: string; skipLabel?: string; className?: string;
+export function Recall({ s, t, typed = true, kicker = true, kickerText, big = false, revealLabel = "Show the answer", skipLabel = "Not now", className = "" }: {
+  s: Sched; t: Thread; typed?: boolean; kicker?: boolean; kickerText?: string; big?: boolean; revealLabel?: string; skipLabel?: string; className?: string;
 }) {
   const [shown, setShown] = useState(false);
   const [said, setSaid] = useState("");
@@ -74,8 +74,8 @@ export function Recall({ s, t, typed = true, kicker = true, big = false, revealL
   const reveal = () => { setSaid(input.current?.value.trim() ?? ""); setShown(true); };
   return (
     <div className={`tp-recall ${big ? "tp-big" : ""} ${className}`}>
-      {kicker && <p className="tp-kick">{topicName(s.q.field)} · you opened {s.q.schoolName} {openedWhen(s.q.opened)}</p>}
-      <p className="tp-q">{s.q.ask}</p>
+      {kicker && <p className="tp-kick">{kickerText ?? `${topicName(s.q.field)} · you opened ${s.q.schoolName} ${openedWhen(s.q.opened)}`}</p>}
+      <p className="tp-q" tabIndex={-1}>{s.q.ask}</p>
       {!shown && !done && (
         <>
           {typed && (
@@ -111,6 +111,18 @@ export function pipText(e: Entry, _now?: Date) { // eslint-disable-line @typescr
   const kept = e.qs.filter((x) => x.last?.mark === "got").length;
   const due = e.due ? 1 : 0;
   return [kept && `${kept} kept`, due && `${due} to recall`].filter(Boolean).join(", ") || "not asked yet";
+}
+
+/** Where a school stands, shared by t4's rings and t11's strand: fading while today's question about it isn't kept
+ * (answered "partly" or "not yet" still counts as fading), or when it was asked before and never kept; kept once
+ * anything about it was recalled; otherwise not asked yet. */
+export type Standing = "fading" | "kept" | "new";
+export function standing(t: Thread, e: Entry): Standing {
+  const s = t.visit.find((x) => x.q.school === e.id);
+  if (s && t.marked.get(s.q.id) !== "got") return "fading";
+  if (e.kept) return "kept";
+  if (e.qs.some((x) => x.asks.length)) return "fading";
+  return "new";
 }
 
 /** What you're in the middle of, grouped by topic (L71). */

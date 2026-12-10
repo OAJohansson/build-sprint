@@ -61,9 +61,9 @@ export function GlobeView({ nav }: { nav: Nav }) {
   const threadH = useRef<HTMLHeadingElement>(null);
   // the list's hovered or open group lights its schools; a click on it turns the globe there. Both belong to one topic
   // (F8: a topic always opens at its own starting view, not turned to the last topic's group).
-  const [lit, setLit] = useState<{ field: string; ids: Set<string> | null }>({ field: field.id, ids: null });
-  const litIds = lit.field === field.id ? lit.ids : null;
-  const setLitIds = (ids: Set<string> | null) => setLit({ field: field.id, ids });
+  const [grp, setPickState] = useState<{ field: string; id: string | null }>({ field: field.id, id: null });
+  const picked = grp.field === field.id ? grp.id : null;
+  const setPicked = (id: string | null) => setPickState({ field: field.id, id });
   const [turn, setTurnTo] = useState<{ v: Vec3; n: number; field: string } | null>(null);
   const turnTo = turn?.field === field.id ? turn : null;
 
@@ -153,7 +153,7 @@ export function GlobeView({ nav }: { nav: Nav }) {
     if ((e.target as Element).closest("button, .card, .title, .sat, .gindex")) return;
     if (focus || threadOpen) nav.overview();
   };
-  const openFromGlobe = (id: string) => { setStill(true); setHovered(null); setLitIds(null); nav.openSchool(id); };
+  const openFromGlobe = (id: string) => { setStill(true); setHovered(null); setPicked(null); nav.openSchool(id); };
 
   return (
     <div className="desk">
@@ -174,13 +174,13 @@ export function GlobeView({ nav }: { nav: Nav }) {
         </header>
 
         {showList && (
-          <GlobeIndex key={`list-${field.id}`} field={field} states={states} onLight={setLitIds} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1, field: field.id }))} />
+          <GlobeIndex key={`list-${field.id}`} field={field} states={states} onPick={setPicked} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1, field: field.id }))} />
         )}
 
         <SpinGlobe
           key={field.id}
           field={field} focus={focus} states={states} onOpen={openFromGlobe} onHover={setHovered}
-          C={C} R={R} overview={OVERVIEW} W={W} H={H} inert={inside || timeline} litIds={focus ? null : litIds} turnTo={turnTo} idPrefix="desk"
+          C={C} R={R} overview={OVERVIEW} W={W} H={H} inert={inside || timeline} picked={focus ? null : picked} turnTo={turnTo} idPrefix="desk"
           fixed={[HEADER, ...(hasCard ? [CARD] : []), ...(showList ? [LIST] : [])]}
         >
           {titleEl}

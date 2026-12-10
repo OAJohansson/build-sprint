@@ -436,6 +436,10 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .fam + .fam { margin-top: 4px; }
 .famh { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass); opacity: 0.85; margin: 26px 0 8px; }
 .fam:first-child .famh { margin-top: 18px; }
+.famh button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; padding-right: 16px; cursor: pointer; }
+.famh:has(button[aria-pressed="true"]) { opacity: 1; }
+.famh button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
+.famh button:focus-visible { outline: 1.5px dashed var(--brass); outline-offset: 2px; }
 .prog i.new { box-shadow: inset 0 0 0 1.5px rgba(233, 226, 212, 0.35); }
 .famlist .ct { font-size: 12.5px; }
 
@@ -563,7 +567,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 /* the phone's Close sits level with the "Your thread" heading, with a 44px target */
 .phone .pcard > .x { top: -9px; right: -10px; min-height: 44px; display: flex; align-items: center; }
 
-/* ---------- the globe you spin (L62–L67, A4): front half, faint back-side dots, group names over their regions */
+/* ---------- the globe you spin (L62–L67, A4): front half, faint back-side dots, the picked group's name (L68) */
 .globe.spin { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .globe.spin:active { cursor: grabbing; }
 .globe.spin svg.threads { position: absolute; left: 0; top: 0; overflow: visible; }
@@ -600,17 +604,14 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin.fam-lit .n:not(.lit) .lb { visibility: hidden; }
 .globe.spin.fam-lit .n:not(.lit) .dot { opacity: 0.22; }
 .globe.spin.fam-lit .n.lit b { opacity: 1; color: var(--bone); }
-.globe.spin.fam-lit .n.lit.nolabel .lb { visibility: visible; left: 10px !important; top: -10px !important; }
 .globe.spin.fam-lit .n.lit .dot { opacity: 1; }
 .globe.spin.fam-lit svg.threads path.th.lit { stroke-opacity: 0.32; stroke-width: 1; }
 /* hover (28 Nov): a linked school round the back, named just inside the rim while the hover lasts */
 .globe.spin .rimn { pointer-events: none; }
 .globe.spin .rimn b { font-size: 14px; color: var(--bone); }
 .globe.spin .rimn .dot { background: var(--bone); opacity: 0.7; }
-/* a group's name over its region (A3): brass small caps, a button that lights the group and turns the globe to it */
-.globe.spin .region { position: absolute; transform: translate(-50%, -50%); padding: 2px 4px; border-radius: 4px; font: 500 12.5px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); white-space: nowrap; cursor: pointer; }
-.globe.spin .region.on { text-decoration: underline; text-underline-offset: 4px; }
-.globe.spin .region::before { content: ""; position: absolute; inset: -8px -4px; }
+/* the picked group's name over its members (L68): brass small caps, a label only; the list is the control */
+.globe.spin .region { position: absolute; transform: translate(-50%, -50%); padding: 2px 4px; border-radius: 4px; font: 500 12.5px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); white-space: nowrap; pointer-events: none; }
 .globe.spin .measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
 
 /* the phone's globe: 360 square above the list; targets at least 44 px (S4), a drag never scrolls the page */
@@ -621,7 +622,6 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 /* a tap goes to the nearest school (onTap in spin-globe), so the buttons themselves take no taps */
 .globe.spin.compact .n { pointer-events: none; }
 .globe.spin.compact .region { font-size: 10px; letter-spacing: 0.12em; }
-.globe.spin.compact .region::before { inset: -17px -6px; }
 
 /* the groups list (A1, L66): "Genre groups" or "Eras", left of the globe on first open */
 .gindex { position: absolute; left: 44px; top: 300px; width: 230px; z-index: 2; }

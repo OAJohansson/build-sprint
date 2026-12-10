@@ -1,7 +1,7 @@
 "use client";
 
-// The globe you spin (L62–L67, direction A4): the front half shows, faint dots stand in for the back, and the groups'
-// names float over their regions. Drag spins it (with inertia), arrow keys turn it, and opening a school turns it to
+// The globe you spin (L62–L67, direction A4): the front half shows, faint dots stand in for the back, and a group
+// picked in the list lights its schools and shows its name over them (L68). Drag spins it (with inertia), arrow keys turn it, and opening a school turns it to
 // the front and pulls its neighbours into a ring round it (L65). Laptop and phone overview; the phone is `compact`.
 // Keyboard: the globe takes focus and turns with the arrow keys; Tab runs through the front schools from the centre
 // out (an open school's ring first, clockwise from the top), so the order follows what you see, not the content.
@@ -42,12 +42,12 @@ type Props = {
   H: number;
   /** Places labels must stay clear of (header, card, the list). */
   fixed: Box[];
-  /** Phone: smaller type, fewer region names, no pull-in and no rim names. */
+  /** Phone: smaller type, fewer names, no pull-in and no rim names. */
   compact?: boolean;
   /** Hides the globe's buttons from the keyboard (inside a school, on the timeline). */
   inert?: boolean;
-  /** Lit from outside (the list's hovered or open group). */
-  litIds?: Set<string> | null;
+  /** The group picked in the list (clicked, or its row hovered or focused; L68): its schools light and its name shows. */
+  picked?: string | null;
   /** Asks the globe to turn to this point (the list's group). */
   turnTo?: { v: Vec3; n: number } | null;
   idPrefix: string;
@@ -60,7 +60,7 @@ const TAU = 2 * Math.PI;
 // The server and the browser must print the same numbers, so everything drawn is rounded to 0.1 px.
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0, overview, W, H, fixed, compact, inert, litIds, turnTo, idPrefix, children }: Props) {
+export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0, overview, W, H, fixed, compact, inert, picked, turnTo, idPrefix, children }: Props) {
   const R = !focus && overview ? overview.R : R0;
   const C: [number, number] = !focus && overview ? overview.C : C0;
   const V = useMemo(() => Object.fromEntries(field.schools.map((s) => [s.id, vec(field.positions[s.id])])) as Record<string, Vec3>, [field]);
@@ -168,7 +168,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     const to = e.key === "ArrowLeft" ? { ...r, yaw: r.yaw - step } : e.key === "ArrowRight" ? { ...r, yaw: r.yaw + step }
       : e.key === "ArrowUp" ? { ...r, pitch: clampPitch(r.pitch - step) } : e.key === "ArrowDown" ? { ...r, pitch: clampPitch(r.pitch + step) } : null;
     if (!to || e.altKey || e.metaKey || e.ctrlKey) return;
-    const onSchool = (e.target as Element).closest?.("button.n, button.region");
+    const onSchool = (e.target as Element).closest?.("button.n");
     if (e.target !== e.currentTarget && !onSchool) return;
     e.preventDefault();
     if (onSchool) wrap.current?.focus({ preventScroll: true });
@@ -184,9 +184,8 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   const hover = (id: string | null) => { setHovered(id); onHover?.(id); };
   const unhover = (id: string) => { if (hovered === id) hover(null); };
   const hoverId = focus ? null : hovered;
-  // a clicked group name lights its members (and turns the globe to them)
-  const [famLit, setFamLit] = useState<{ id: string; ids: Set<string> } | null>(null);
-  const familyLit = focus ? null : litIds ?? famLit?.ids ?? null;
+  const pickedGroup = focus || !picked ? null : groups.find((g) => g.id === picked) ?? null;
+  const familyLit = useMemo(() => (pickedGroup ? new Set(pickedGroup.schools.map((m) => m.id)) : null), [pickedGroup]);
   const lit = useMemo(() => {
     if (familyLit) return familyLit;
     if (!hoverId) return null;
@@ -292,7 +291,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   }
   const wanted = front
     .filter((s) => !crowd.has(s.id))
-    .filter((s) => near.has(s.id) || hoverNb?.has(s.id) || (!focus && P[s.id].z > minZ))
+    .filter((s) => near.has(s.id) || hoverNb?.has(s.id) || (!focus && P[s.id].z > (familyLit ? 0.15 : minZ)))
+    // a picked group names only its own schools (the others' names are hidden), so only they take room (L68)
+    .filter((s) => !familyLit || familyLit.has(s.id))
     .sort((a, b) => (near.has(a.id) || hoverNb?.has(a.id) ? 0 : 1) - (near.has(b.id) || hoverNb?.has(b.id) ? 0 : 1) || (a.id === hoverId ? -1 : b.id === hoverId ? 1 : 0) || P[b.id].z - P[a.id].z)
     // the phone shows at most 8 names at a time, the ones nearest the front (critic r2)
     .filter((s, i) => !compact || i < 8)
@@ -353,40 +354,39 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
 
   const grat = graticule(rot, C, R);
 
-  // Region names (critic r1): a group's name sits at the middle of its members on the front, only when two or more
-  // are there, and gives way to any school's label or dot it would touch; never for the back half.
-  const regions: { id: string; name: string; x: number; y: number; w: number; h: number; ids: Set<string>; vs: Vec3[] }[] = [];
-  // While a school is hovered its threads are the story, so the group names step aside (critic r2).
-  if (!focus && !hoverNb) {
+  // The picked group's name (L68: only while a group is picked; at rest the list names the groups). It sits at the middle
+  // of its lit front members, or the nearest spot round it where it touches no name or dot and the schools nearest it
+  // are its own (F1); a group spread round the globe gets it beside its biggest cluster instead.
+  let region: { id: string; name: string; x: number; y: number; w: number; h: number } | null = null;
+  // A school under the pointer is the story while it lasts, so the name steps aside (L68: none on a school hover).
+  if (pickedGroup && !hoverId) {
+    const g = pickedGroup, ids = familyLit!;
+    const on = g.schools.filter((m) => P[m.id].z > 0.2);
+    const visible = front.filter((m) => !crowd.has(m.id) && !under.has(m.id));
     const taken = Object.values(placed).map((p) => p.rect);
-    const groupList = groups
-      .filter((g) => !familyLit || (g.schools.length > 0 && g.schools.every((m) => familyLit.has(m.id))))
-      .map((g) => ({ g, on: g.schools.filter((s) => P[s.id].z > 0.2) }))
-      .filter((x) => x.on.length >= 2)
-      .sort((a, b) => b.on.length - a.on.length)
-      .slice(0, compact ? 3 : 8);
-    // every school someone can see on the front (not the ones stepped aside)
-    const visible = front.filter((s) => !crowd.has(s.id) && !under.has(s.id));
-    const maxD = compact ? 40 : 70;
-    for (const { g, on } of groupList) {
-      const cx = on.reduce((t, s) => t + P[s.id].x, 0) / on.length, cy = on.reduce((t, s) => t + P[s.id].y, 0) / on.length;
-      const w = g.name.length * (compact ? 7.5 : 9.6) + 8, h = compact ? 12 : 16;
-      const ids = new Set(g.schools.map((s) => s.id));
-      // the middle of its members first, then a little above, below or to the side; the first place that touches nothing
-      const spot = [[0, 0], [0, -24], [0, 24], [-48, 0], [48, 0], [0, -46], [0, 46]].map(([dx, dy]) => ({ x: cx + dx, y: cy + dy })).find(({ x, y }) => {
-        const box = { x: x - w / 2, y: y - h / 2, w, h };
-        const hits = (b: Box) => box.x < b.x + b.w + 8 && b.x < box.x + box.w + 8 && box.y < b.y + b.h + 5 && b.y < box.y + box.h + 5;
-        if (Math.hypot(x - C[0], y - C[1]) >= R - w / 2 || taken.some(hits) || fixed.some(hits) || front.some((s) => hits({ x: P[s.id].x - 6, y: P[s.id].y - 6, w: 12, h: 12 }))) return false;
-        // F1 (slice 1): a name only tells the truth where its own schools are what sits round it, so the nearest few
-        // visible schools must all be its members
-        // (measured from the name's box, so a long name's far end counts too), and the nearest of them close by
-        const nearest = visible.map((s) => ({ s, d: Math.hypot(Math.max(box.x - P[s.id].x, 0, P[s.id].x - box.x - box.w), Math.max(box.y - P[s.id].y, 0, P[s.id].y - box.y - box.h)) })).sort((p, q) => p.d - q.d).slice(0, Math.min(3, on.length));
-        return nearest.length > 0 && nearest[0].d <= maxD && nearest.every(({ s }) => ids.has(s.id));
-      });
-      if (!spot) continue;
-      taken.push({ x: spot.x - w / 2, y: spot.y - h / 2, w, h });
-      regions.push({ id: g.id, name: g.name, x: spot.x, y: spot.y, w, h, ids, vs: g.schools.map((s) => V[s.id]) });
+    const w = g.name.length * (compact ? 7.5 : 9.6) + 8, h = compact ? 12 : 16, maxD = compact ? 40 : 70;
+    const offsets = [[0, 0], ...[24, 46, 70].flatMap((d) => Array.from({ length: 8 }, (_, i) => [Math.round(d * 1.6 * Math.cos((i * Math.PI) / 4)), Math.round(d * Math.sin((i * Math.PI) / 4))]))];
+    const mid = (ms: typeof on) => [ms.reduce((t, m) => t + P[m.id].x, 0) / ms.length, ms.reduce((t, m) => t + P[m.id].y, 0) / ms.length];
+    // the first spot round (cx, cy) that touches no name or dot and whose k nearest visible schools are all members
+    const around = ([cx, cy]: number[], k: number) => offsets.map(([dx, dy]) => ({ x: cx + dx, y: cy + dy })).find(({ x, y }) => {
+      const box = { x: x - w / 2, y: y - h / 2, w, h };
+      const hits = (b: Box) => box.x < b.x + b.w + 8 && b.x < box.x + box.w + 8 && box.y < b.y + b.h + 5 && b.y < box.y + box.h + 5;
+      if (Math.hypot(x - C[0], y - C[1]) >= R - w / 2 || taken.some(hits) || fixed.some(hits) || front.some((m) => hits({ x: P[m.id].x - 6, y: P[m.id].y - 6, w: 12, h: 12 }))) return false;
+      // measured from the name's box, so a long name's far end counts too
+      const nearest = visible.map((m) => ({ m, d: Math.hypot(Math.max(box.x - P[m.id].x, 0, P[m.id].x - box.x - box.w), Math.max(box.y - P[m.id].y, 0, P[m.id].y - box.y - box.h)) }))
+        .sort((p, q) => p.d - q.d).slice(0, k);
+      return nearest.length > 0 && nearest[0].d <= maxD && nearest.every(({ m }) => ids.has(m.id));
+    });
+    let spot = on.length ? around(mid(on), Math.min(3, on.length)) : undefined;
+    // A group spread round the globe (Modern) has other schools at its middle, so the name would lie there; it goes
+    // beside its biggest close cluster instead (members within 130 px of one another), nearest the middle first.
+    if (!spot && on.length > 1) {
+      const [mx, my] = mid(on);
+      const clusters = on.map((a) => on.filter((m) => Math.hypot(P[m.id].x - P[a.id].x, P[m.id].y - P[a.id].y) < 130))
+        .sort((p, q) => q.length - p.length || Math.hypot(...[mid(p)[0] - mx, mid(p)[1] - my]) - Math.hypot(...[mid(q)[0] - mx, mid(q)[1] - my]));
+      for (const c of clusters) if ((spot = around(mid(c), Math.min(3, c.length)))) break;
     }
+    if (spot) region = { id: g.id, name: g.name, x: spot.x, y: spot.y, w, h };
   }
 
   // Hover (critic r3): an unrelated name that a lit thread runs behind looked like the thread's end, so it steps aside
@@ -401,14 +401,14 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
       if (pts.some((p) => p.x > b.x - 2 && p.x < b.x + b.w + 2 && p.y > b.y - 2 && p.y < b.y + b.h + 2)) hushed.add(id);
     }
   }
-  const knock: Box[] = [...Object.entries(placed).filter(([id]) => !hushed.has(id)).map(([, p]) => p.rect), ...rim.map((r) => r.box), ...regions.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))];
+  const knock: Box[] = [...Object.entries(placed).filter(([id]) => !hushed.has(id)).map(([, p]) => p.rect), ...rim.map((r) => r.box), ...(region ? [{ x: region.x - region.w / 2, y: region.y - region.h / 2, w: region.w, h: region.h }] : [])];
 
   // Phone (S4, F5): the buttons take no taps; a tap is resolved here. Within 22 px of a dot it is that dot's (dots are
   // at least 44 px apart, see `crowd`, so each has a 44 px disc nobody shares); then a tap on a name is its school's;
   // then the nearest dot within 34 px.
   const onTap = (e: React.MouseEvent) => {
     // a keyboard Enter on a school's button arrives here too (detail 0); its own onClick has handled it
-    if (!compact || !wrap.current || e.detail === 0 || (e.target as Element).closest("button.region")) return;
+    if (!compact || !wrap.current || e.detail === 0) return;
     const r = wrap.current.getBoundingClientRect(), k = r.width / W || 1;
     const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
     const live = front.filter((s) => !under.has(s.id) && !crowd.has(s.id)).map((s) => { const q = Q(s.id); return { id: s.id, d: Math.hypot(q.x - x, q.y - y), b: placed[s.id]?.rect }; });
@@ -495,17 +495,8 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
             </span>
           </span>
         ))}
-        {regions.map((g) => (
-          <button key={g.id} type="button" className={famLit?.id === g.id ? "region on" : "region"} style={{ left: r1(g.x), top: r1(g.y) }} data-group={g.id}
-            onClick={() => {
-              if (famLit?.id === g.id) { setFamLit(null); return; }
-              setFamLit({ id: g.id, ids: g.ids });
-              const r = facingRot(centroid(g.vs));
-              turn({ yaw: r.yaw, pitch: clampPitch(r.pitch - 0.1) });
-            }}
-            aria-pressed={famLit?.id === g.id}
-          >{g.name}</button>
-        ))}
+        {/* the list (or the phone's heading) is the control and says which group is picked, so the name is a label */}
+        {region && <span className="region" style={{ left: r1(region.x), top: r1(region.y) }} data-group={region.id} aria-hidden="true">{region.name}</span>}
         {children}
       </main>
       <div className="measure" ref={measure} aria-hidden="true">
@@ -519,17 +510,18 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   );
 }
 
-/** The whole map as a list beside the globe, titled "Genre groups" or "Eras" (L66). Hover lights a group; a click
- * turns the globe to it and lists its schools. */
-export function GlobeIndex({ field, onLight, onTurn, onOpen, states }: {
-  field: Field; onLight: (ids: Set<string> | null) => void; onTurn: (v: Vec3) => void; onOpen: (id: string) => void; states: Map<string, SchoolState>;
+/** The whole map as a list beside the globe, titled "Genre groups" or "Eras" (L66); at rest it is what names the
+ * groups (L68). Hovering or focusing a row picks that group for as long as it lasts; a click keeps it picked, turns the
+ * globe to it and lists its schools. */
+export function GlobeIndex({ field, onPick, onTurn, onOpen, states }: {
+  field: Field; onPick: (id: string | null) => void; onTurn: (v: Vec3) => void; onOpen: (id: string) => void; states: Map<string, SchoolState>;
 }) {
   const groups = groupsOf(field);
   const [open, setOpen] = useState<string | null>(null);
   const heading = field.families.length ? "Genre groups" : "Eras";
-  const setOf = (id: string | null) => { const g = groups.find((x) => x.id === id); return g ? new Set(g.schools.map((s) => s.id)) : null; };
   return (
-    <nav className="gindex" aria-label={heading} onPointerDown={(e) => e.stopPropagation()} onMouseLeave={() => onLight(setOf(open))}>
+    <nav className="gindex" aria-label={heading} onPointerDown={(e) => e.stopPropagation()} onMouseLeave={() => onPick(open)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onPick(open); }}>
       <div className="gt">
         <h2>{heading}</h2>
         <p>Pick one to find it on the globe</p>
@@ -537,11 +529,11 @@ export function GlobeIndex({ field, onLight, onTurn, onOpen, states }: {
       <ul>
         {groups.filter((g) => g.schools.length).map((g) => (
           <li key={g.id} className={open === g.id ? "open" : undefined}>
-            <button type="button" className="gh" aria-expanded={open === g.id}
-              onMouseEnter={() => onLight(new Set(g.schools.map((s) => s.id)))}
+            <button type="button" className="gh" aria-expanded={open === g.id} data-group={g.id}
+              onMouseEnter={() => onPick(g.id)} onFocus={() => onPick(g.id)}
               onClick={() => {
                 const next = open === g.id ? null : g.id;
-                setOpen(next); onLight(setOf(next));
+                setOpen(next); onPick(next ?? g.id);
                 if (next) onTurn(centroid(g.schools.map((s) => vec(field.positions[s.id]))));
               }}
             >

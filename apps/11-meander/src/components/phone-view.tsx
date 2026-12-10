@@ -14,6 +14,8 @@ import { MenuButton, SideMenu, TopicButton } from "./side-menu";
 import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
 import { SpinGlobe, groupsOf } from "./spin-globe";
+import { centroid } from "@/lib/spin";
+import { vec, type Vec3 } from "@/lib/globe";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
@@ -34,6 +36,19 @@ export function PhoneView({ nav }: { nav: Nav }) {
   const menuBtn = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const toggleMenu = (e: React.MouseEvent<HTMLElement>) => { opener.current = e.currentTarget; setMenuOpen((o) => !o); };
+  // L68 on the phone: with no hover, a tap on a group's heading in the list picks it (lights its schools, shows its
+  // name, turns the globe to it and brings the globe into view); a second tap lets it go.
+  const [grp, setGrp] = useState<{ field: string; id: string | null; turn: { v: Vec3; n: number } | null }>({ field: field.id, id: null, turn: null });
+  const picked = grp.field === field.id ? grp.id : null;
+  const turnTo = grp.field === field.id ? grp.turn : null;
+  const globeBox = useRef<HTMLDivElement>(null);
+  const pickGroup = (id: string, ids: string[]) => {
+    if (picked === id) { setGrp({ field: field.id, id: null, turn: turnTo }); return; }
+    setGrp({ field: field.id, id, turn: { v: centroid(ids.map((x) => vec(field.positions[x]))), n: (turnTo?.n ?? 0) + 1 } });
+    const r = globeBox.current?.getBoundingClientRect();
+    if (r && r.bottom < r.height * 0.6) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const openSchool = (id: string) => { setGrp({ field: field.id, id: null, turn: null }); nav.openSchool(id); };
 
   // A new screen starts at the top, with keyboard focus on its heading.
   const first = useRef(true);
@@ -153,13 +168,17 @@ export function PhoneView({ nav }: { nav: Nav }) {
           if (!inGroup.length) return null;
           return (
             <section key={g.id} className="fam" aria-label={g.name}>
-              <h2 className="famh">{g.name}</h2>
+              <h2 className="famh">
+                <button type="button" aria-pressed={picked === g.id} data-group={g.id} onClick={() => pickGroup(g.id, g.schools.map((m) => m.id))}>
+                  {g.name}<span className="sr-only">, show on the globe</span>
+                </button>
+              </h2>
               <ul className="prog famlist">
                 {inGroup.map((s) => {
                   const st = states.get(s.id);
                   return (
                     <li key={s.id}>
-                      <button type="button" onClick={() => nav.openSchool(s.id)}>
+                      <button type="button" onClick={() => openSchool(s.id)}>
                         <i className={st === "new" || !st ? "new" : st} aria-hidden="true" />
                         <span className="nm">{nameOf(s)}{st && st !== "new" && <span className="sr-only">, {label(s.id)}</span>}</span>
                         {/* the short range, always on its own line under the name (critic r3); the card keeps the full text */}
@@ -189,9 +208,9 @@ export function PhoneView({ nav }: { nav: Nav }) {
       <MenuBar nav={nav} phone />
       <main>
         {globe && (
-          <div className="spin-phone">
+          <div className="spin-phone" ref={globeBox}>
             {/* critic 4: full width, straight under the tabs */}
-            <SpinGlobe key={field.id} field={field} focus={null} states={states} onOpen={nav.openSchool} compact idPrefix="ph"
+            <SpinGlobe key={field.id} field={field} focus={null} states={states} onOpen={openSchool} compact idPrefix="ph" picked={picked} turnTo={turnTo}
               C={[195, 186]} R={180} W={390} H={372} fixed={[]} />
           </div>
         )}

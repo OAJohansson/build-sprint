@@ -4,18 +4,22 @@
 //   overlap  two labels whose boxes overlap
 //   dot      a label over another school's dot
 //   ui       a label over the title, the card, the header or the groups list
-//   region   a group name (.region) whose nearest visible school (measured from the name's box) belongs to another
-//            group (F1, slice 1)
+//   region   L68: a group name shows only while its group is picked in the list. In a view with nothing picked, any
+//            group name on the globe is a problem. In a view with a group picked, its name must be there, and the
+//            schools nearest it (measured from the name's box; the nearest 3, or fewer if fewer of the group's schools
+//            are visible) must all be the group's own (F1)
 // Views per field: the overview, 8 rotations (yaw in 42° steps, every other one tilted 28°), two open schools, one
-// hover, and a topic switch from the other field after a spin (through the header's topic button and the menu).
-// Then the phone at 390 × 844 (the globe above the list): the overview and 8 rotations per field.
+// hover, a topic switch from the other field after a spin (through the header's topic button and the menu), and two
+// picked groups (one clicked in the list, which turns the globe to it; one with its row only hovered).
+// Then the phone at 390 × 844 (the globe above the list): the overview, 8 rotations and one picked group (a tap on
+// its heading in the list) per field.
 // Turns run with reduced motion, so each lands at once.
 // Usage: node rim-spin.mjs http://localhost:3011 <folder for screenshots>
 import { chromium } from "/Users/ante/Workplace/build-sprint/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/index.mjs";
 const [BASE, OUT] = process.argv.slice(2);
 const b = await chromium.launch({ channel: "chrome" });
 
-const check = (p, root = ".desk", W0 = 1440) => p.evaluate(([root, W0]) => {
+const check = (p, root = ".desk", W0 = 1440, pick = null) => p.evaluate(([root, W0, pick]) => {
   const g = document.querySelector(`${root} .globe.spin`), r0 = g.getBoundingClientRect();
   const k = r0.width / W0, cx = +g.dataset.gx, cy = +g.dataset.gy, R = +g.dataset.gr;
   const box = (e) => { const r = e.getBoundingClientRect(); return { x: (r.left - r0.left) / k, y: (r.top - r0.top) / k, w: r.width / k, h: r.height / k }; };
@@ -37,14 +41,20 @@ const check = (p, root = ".desk", W0 = 1440) => p.evaluate(([root, W0]) => {
   const region = [];
   const schools = [...g.querySelectorAll("main > button.n")].filter((e) => getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > 0.05)
     .map((e) => ({ e, b: box(e.querySelector(".dot")) }));
-  for (const r of g.querySelectorAll(".region")) {
-    if (!seen(r)) continue;
-    const c = box(r);
-    const nearest = schools.map((s) => { const x = s.b.x + s.b.w / 2, y = s.b.y + s.b.h / 2; return { s, d: Math.hypot(Math.max(c.x - x, 0, x - c.x - c.w), Math.max(c.y - y, 0, y - c.y - c.h)) }; }).sort((p, q) => p.d - q.d)[0];
-    if (nearest && nearest.s.e.dataset.group !== r.dataset.group) region.push(`${name(r)} nearest ${nearest.s.e.dataset.id} (${nearest.s.e.dataset.group})`);
+  const names = [...g.querySelectorAll(".region")].filter(seen);
+  if (!pick) for (const r of names) region.push(`${name(r)} shows with nothing picked`);
+  else {
+    if (!names.some((r) => r.dataset.group === pick)) region.push(`${pick} picked but its name is missing`);
+    for (const r of names) {
+      if (r.dataset.group !== pick) { region.push(`${name(r)} shows but ${pick} is picked`); continue; }
+      const c = box(r), own = schools.filter((s) => s.e.dataset.group === pick).length;
+      const nearest = schools.map((s) => { const x = s.b.x + s.b.w / 2, y = s.b.y + s.b.h / 2; return { s, d: Math.hypot(Math.max(c.x - x, 0, x - c.x - c.w), Math.max(c.y - y, 0, y - c.y - c.h)) }; })
+        .sort((p, q) => p.d - q.d).slice(0, Math.min(3, own));
+      for (const { s } of nearest) if (s.e.dataset.group !== pick) region.push(`${name(r)} near ${s.e.dataset.id} (${s.e.dataset.group})`);
+    }
   }
-  return { labels: labels.length, rim, overlap, dot, ui, region };
-}, [root, W0]);
+  return { labels: labels.length, names: names.map(name).join(", "), rim, overlap, dot, ui, region };
+}, [root, W0, pick]);
 
 const press = async (p, key, n) => { for (let i = 0; i < n; i++) { await p.keyboard.press(key); await p.waitForTimeout(60); } };
 const turnTo = async (p, id) => {
@@ -62,6 +72,8 @@ views.push({ field: "music", name: "music-open-house-music", open: "house-music"
 views.push({ field: "philosophy", name: "philosophy-open-analytic", open: "analytic" }, { field: "philosophy", name: "philosophy-open-existentialism", open: "existentialism" });
 views.push({ field: "music", name: "music-hover-techno", hover: "techno" }, { field: "philosophy", name: "philosophy-hover-pragmatism", hover: "pragmatism" });
 views.push({ field: "music", name: "switch-music-to-philosophy", yaw: 6, to: "Philosophy" }, { field: "philosophy", name: "switch-philosophy-to-music", yaw: 6, to: "Music" });
+views.push({ field: "music", name: "music-group-electronic", group: "Electronic", click: true }, { field: "music", name: "music-group-hover-rock", group: "Rock" });
+views.push({ field: "philosophy", name: "philosophy-group-modern", group: "Modern", click: true }, { field: "philosophy", name: "philosophy-group-hover-ancient", group: "Ancient" });
 
 const res = {};
 for (const v of views) {
@@ -75,33 +87,47 @@ for (const v of views) {
   if (v.to) { await p.click(".desk header .fcur"); await p.locator("#side-menu .smt", { hasText: v.to }).click(); await p.waitForTimeout(800); }
   if (v.open) { const sel = await turnTo(p, v.open); await p.locator(sel).first().dispatchEvent("click"); await p.waitForTimeout(900); }
   if (v.hover) { const sel = await turnTo(p, v.hover); const bb = await p.locator(sel + " .dot").first().boundingBox(); await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.waitForTimeout(400); }
-  else await p.mouse.move(1430, 890);
-  res[v.name] = await check(p);
+  else if (!v.group) await p.mouse.move(1430, 890);
+  let pick = null;
+  if (v.group) {
+    const row = p.locator(".desk .gindex .gh", { hasText: new RegExp(`^${v.group}$`, "i") }).first();
+    if (v.click) await row.click(); else await row.hover();
+    await p.waitForTimeout(900);
+    pick = await row.getAttribute("data-group");
+  }
+  res[v.name] = await check(p, ".desk", 1440, pick);
   if (OUT) await p.screenshot({ path: `${OUT}/${v.name}.png` });
   await ctx.close();
 }
 // the phone
-for (const field of ["music", "philosophy"]) for (let i = 0; i <= 8; i++) {
+for (const field of ["music", "philosophy"]) for (let i = 0; i <= 9; i++) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", hasTouch: true, isMobile: true });
   await ctx.addInitScript((f) => localStorage.setItem("11-meander:field", JSON.stringify(f)), field);
   const p = await ctx.newPage();
   await p.goto(BASE);
   await p.waitForSelector(".phone .globe.spin .lb.placed");
   await p.waitForTimeout(800);
-  if (i) { await p.focus(".phone .globe.spin"); await press(p, "ArrowRight", 3 * i); await press(p, "ArrowDown", i % 2 ? 0 : 2); await p.waitForTimeout(300); }
-  const name = `phone-${field}-${i ? `spin-${i}` : "overview"}`;
-  res[name] = await check(p, ".phone", 390);
+  if (i && i < 9) { await p.focus(".phone .globe.spin"); await press(p, "ArrowRight", 3 * i); await press(p, "ArrowDown", i % 2 ? 0 : 2); await p.waitForTimeout(300); }
+  const group = field === "music" ? "Electronic" : "Modern";
+  let pick = null;
+  if (i === 9) {
+    const h = p.locator(".phone .famh button", { hasText: new RegExp(`^${group}`, "i") }).first();
+    pick = await h.getAttribute("data-group");
+    await h.tap(); await p.waitForTimeout(1200);
+  }
+  const name = `phone-${field}-${i === 9 ? `group-${group.toLowerCase()}` : i ? `spin-${i}` : "overview"}`;
+  res[name] = await check(p, ".phone", 390, pick);
   if (OUT) await p.locator(".phone .spin-phone").screenshot({ path: `${OUT}/${name}.png` });
   await ctx.close();
 }
 await b.close();
 
-console.log("| View | Labels | Past rim | Overlaps | Over dots | Over title/card/UI | Region beside another group |");
-console.log("| --- | --- | --- | --- | --- | --- | --- |");
+console.log("| View | Labels | Group name shown | Past rim | Overlaps | Over dots | Over title/card/UI | Group name problems |");
+console.log("| --- | --- | --- | --- | --- | --- | --- | --- |");
 let total = 0;
 for (const [k, r] of Object.entries(res)) {
   total += r.rim.length + r.overlap.length + r.dot.length + r.ui.length + r.region.length;
-  console.log(`| ${k} | ${r.labels} | ${r.rim.length} | ${r.overlap.length} | ${r.dot.length} | ${r.ui.length} | ${r.region.length} |`);
+  console.log(`| ${k} | ${r.labels} | ${r.names || "none"} | ${r.rim.length} | ${r.overlap.length} | ${r.dot.length} | ${r.ui.length} | ${r.region.length} |`);
 }
 console.log(`\nProblems: ${total}`);
 for (const [k, r] of Object.entries(res)) for (const kind of ["rim", "overlap", "dot", "ui", "region"]) for (const x of r[kind]) console.log(`  ${k} ${kind}: ${x}`);

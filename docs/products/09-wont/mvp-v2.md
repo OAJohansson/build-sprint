@@ -39,7 +39,7 @@ gate and the design brief. Evidence strength comes from `research.md`.
 
 This is more than the earlier draft: onboarding with suggestions, goals, two habit types, a line bank
 for Wonty, lessons, insights, a weekly look-back, notifications, a growing world and accounts. With
-~3½ working weeks to 1 Jan it fits only as a **thin slice of each**, decided now:
+~3½ working weeks to 1 Jan (now mid-January, L42) it fits only as a **thin slice of each**, decided now:
 
 - 5 lessons, ~40 Wonty lines, 4 poses, 6 suggestion areas, one notification, one insights screen.
 - Cut order if time runs short: illustrated lessons → text; growing world → fixed poses; weekly

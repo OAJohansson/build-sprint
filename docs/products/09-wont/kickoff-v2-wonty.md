@@ -8,8 +8,8 @@ reversible guess until the gate.
 
 **Mode:** streamlined (owner decides at four gates: kickoff, design pick, first working version,
 final review)
-**Appetite:** closed test on Google Play with ~12 testers starting by **1 Jan** (New Year window,
-P17), public launch late January (L37). Owner travelling until 7 Dec, then full time, 5–6 h a day.
+**Appetite:** closed test on Google Play with ~12 testers starting by **mid-January, about 15 Jan** (L42; moved from 1 Jan on 10 Dec; still the New Year window,
+P17), public launch about mid-February (L37, L42). Owner full time from 7 Dec, 5–6 h a day.
 Fixed time, variable scope: the cut order below decides what goes if time runs short. Continue or
 stop is decided on the closed-test numbers (Success, below), set before the test starts.
 **Evals:** `evals-v2.md` (written after the gate)

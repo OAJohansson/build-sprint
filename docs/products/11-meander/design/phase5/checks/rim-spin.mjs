@@ -4,18 +4,20 @@
 //   overlap  two labels whose boxes overlap
 //   dot      a label over another school's dot
 //   ui       a label over the title, the card, the header or the groups list
-//   region   a group name (.region) whose nearest visible school belongs to another group (F1, slice 1)
+//   region   a group name (.region) whose nearest visible school (measured from the name's box) belongs to another
+//            group (F1, slice 1)
 // Views per field: the overview, 8 rotations (yaw in 42° steps, every other one tilted 28°), two open schools, one
 // hover, and a topic switch from the other field after a spin (through the header's topic button and the menu).
+// Then the phone at 390 × 844 (the globe above the list): the overview and 8 rotations per field.
 // Turns run with reduced motion, so each lands at once.
 // Usage: node rim-spin.mjs http://localhost:3011 <folder for screenshots>
 import { chromium } from "/Users/ante/Workplace/build-sprint/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/index.mjs";
 const [BASE, OUT] = process.argv.slice(2);
 const b = await chromium.launch({ channel: "chrome" });
 
-const check = (p) => p.evaluate(() => {
-  const g = document.querySelector(".desk .globe.spin"), r0 = g.getBoundingClientRect();
-  const k = r0.width / 1440, cx = +g.dataset.gx, cy = +g.dataset.gy, R = +g.dataset.gr;
+const check = (p, root = ".desk", W0 = 1440) => p.evaluate(([root, W0]) => {
+  const g = document.querySelector(`${root} .globe.spin`), r0 = g.getBoundingClientRect();
+  const k = r0.width / W0, cx = +g.dataset.gx, cy = +g.dataset.gy, R = +g.dataset.gr;
   const box = (e) => { const r = e.getBoundingClientRect(); return { x: (r.left - r0.left) / k, y: (r.top - r0.top) / k, w: r.width / k, h: r.height / k }; };
   const seen = (e) => e.offsetParent && getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e.closest(".n, .region") ?? e).opacity > 0.05;
   const over = (a, c, pad = 0) => Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x) > pad && Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y) > pad;
@@ -29,20 +31,20 @@ const check = (p) => p.evaluate(() => {
   for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) if (over(labels[i].b, labels[j].b, 0.5)) overlap.push(`${name(labels[i].e)} / ${name(labels[j].e)}`);
   const dots = [...g.querySelectorAll(".n .dot")].filter(seen).map((e) => ({ own: e.closest(".n"), b: box(e) }));
   for (const l of labels) for (const d of dots) if (d.own !== l.own && over(l.b, d.b, 0.5)) dot.push(`${name(l.e)} over ${d.own.dataset.id ?? "rim dot"}`);
-  const stage = document.querySelector(".desk .stage");
-  const fixed = [...stage.querySelectorAll(".title .here, .title h1, .title p, .card, header .mbtn, header .wm, header .fcur, header .menu, .gindex .gt, .gindex li")].filter((e) => e.offsetParent).map((e) => ({ e, b: box(e) }));
+  const stage = document.querySelector(root === ".desk" ? ".desk .stage" : root);
+  const fixed = root !== ".desk" ? [] : [...stage.querySelectorAll(".title .here, .title h1, .title p, .card, header .mbtn, header .wm, header .fcur, header .menu, .gindex .gt, .gindex li")].filter((e) => e.offsetParent).map((e) => ({ e, b: box(e) }));
   for (const l of labels) for (const f of fixed) if (over(l.b, f.b, 0.5)) ui.push(`${name(l.e)} over ${f.e.className || f.e.tagName.toLowerCase()}`);
   const region = [];
   const schools = [...g.querySelectorAll("main > button.n")].filter((e) => getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > 0.05)
     .map((e) => ({ e, b: box(e.querySelector(".dot")) }));
   for (const r of g.querySelectorAll(".region")) {
     if (!seen(r)) continue;
-    const c = box(r), x = c.x + c.w / 2, y = c.y + c.h / 2;
-    const nearest = schools.map((s) => ({ s, d: Math.hypot(s.b.x + s.b.w / 2 - x, s.b.y + s.b.h / 2 - y) })).sort((p, q) => p.d - q.d)[0];
+    const c = box(r);
+    const nearest = schools.map((s) => { const x = s.b.x + s.b.w / 2, y = s.b.y + s.b.h / 2; return { s, d: Math.hypot(Math.max(c.x - x, 0, x - c.x - c.w), Math.max(c.y - y, 0, y - c.y - c.h)) }; }).sort((p, q) => p.d - q.d)[0];
     if (nearest && nearest.s.e.dataset.group !== r.dataset.group) region.push(`${name(r)} nearest ${nearest.s.e.dataset.id} (${nearest.s.e.dataset.group})`);
   }
   return { labels: labels.length, rim, overlap, dot, ui, region };
-});
+}, [root, W0]);
 
 const press = async (p, key, n) => { for (let i = 0; i < n; i++) { await p.keyboard.press(key); await p.waitForTimeout(60); } };
 const turnTo = async (p, id) => {
@@ -76,6 +78,20 @@ for (const v of views) {
   else await p.mouse.move(1430, 890);
   res[v.name] = await check(p);
   if (OUT) await p.screenshot({ path: `${OUT}/${v.name}.png` });
+  await ctx.close();
+}
+// the phone
+for (const field of ["music", "philosophy"]) for (let i = 0; i <= 8; i++) {
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", hasTouch: true, isMobile: true });
+  await ctx.addInitScript((f) => localStorage.setItem("11-meander:field", JSON.stringify(f)), field);
+  const p = await ctx.newPage();
+  await p.goto(BASE);
+  await p.waitForSelector(".phone .globe.spin .lb.placed");
+  await p.waitForTimeout(800);
+  if (i) { await p.focus(".phone .globe.spin"); await press(p, "ArrowRight", 3 * i); await press(p, "ArrowDown", i % 2 ? 0 : 2); await p.waitForTimeout(300); }
+  const name = `phone-${field}-${i ? `spin-${i}` : "overview"}`;
+  res[name] = await check(p, ".phone", 390);
+  if (OUT) await p.locator(".phone .spin-phone").screenshot({ path: `${OUT}/${name}.png` });
   await ctx.close();
 }
 await b.close();

@@ -953,3 +953,12 @@ split as the next phase.
 Owner: keep SoundCloud streaming ("a lot of the songs are from SoundCloud"), add owned files on
 top, and split *every* layer finely, not just drums. Hand-over for the Phase 8 session is under
 "Start here next time" in `backlog.md`. Taught the term "stem separation" (carry-over below).
+
+### 10 Dec: Phase 8 kickoff (hear every layer alone)
+
+PM session started from the hand-over in `backlog.md`. Re-checked the research (web only, no paid
+calls, `research-split.md`): drum-splitting models exist and one (Timbrica, 60 MB) already runs in
+a browser, but all are trained on acoustic kits, so house claps and hats are the risk; no model
+splits Melody & FX into chords / lead / pads / FX, so listening tools (sustained vs struck, centre
+vs wide, bands) are the likely route there. Kickoff pack drafted in `kickoff.md`; questions to the
+owner one at a time.

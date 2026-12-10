@@ -1076,3 +1076,86 @@ word and one plain line.
 - Graders use the sandbox (`ACCESS_CODE=test-code`, in-memory store), never the owner's real data.
 - No paid API calls by agents without the owner's yes.
 - Carried owner check: one live Mentor answer in Make after the API limit resets on 1 Dec.
+
+# Kickoff pack: Six AM Hear every layer alone (Phase 8, Founder v2)
+
+**Status: draft (10 Dec).** Written by the Phase 8 PM from the owner's Phase 7 review (OR7-1,
+L299, L300) and the hand-over in `backlog.md`. Questions go to the owner one at a time; answers
+land in the table below.
+
+**Mode:** founder (v2)
+**Appetite:** four slices, about three nights (PM). Owner moments: the kickoff questions, the
+design picks (3 of ~10, then 1 of 3), the canvas sign-off, the final review.
+**Evals:** the "Hear every layer alone (Phase 8)" part of `evals.md`.
+**Research:** `research-split.md` (10 Dec, web only, evidence labelled).
+
+## The goal (owner, 28 Nov, L300)
+
+Hear each layer of the original on its own (each drum sound, bass, chords, lead, pads, FX,
+vocals), because remaking a layer by ear while hearing the whole song, or the whole drum part, is
+"really not easy". SoundCloud streaming stays the main way in; songs the owner owns as files come
+on top.
+
+## What already exists
+
+- **Listen (the Lab):** htdemucs (MIT, ONNX, WebGPU) splits rolling 7.8 s windows of the streamed
+  song into drums, bass, Melody & FX, vocals; solo and mute per part; a looped section of up to
+  16 bars is kept in memory only (L161).
+- **Make:** reads hits and notes from those parts; Mine / Original A/B per row.
+- **Rule C2:** the streamed original lives in memory only; nothing stored, exported or sent.
+
+## What the research says (plain, with evidence strength)
+
+- **Drums into kick, snare/clap, toms, hats/cymbals: models exist (strong).** One already runs in a
+  browser: Timbrica (2026, 3 × 20 MB ONNX, kick / snare / toms, hats and cymbals are what's left).
+  Stronger but heavier: MDX23C DrumSep (6 parts incl. hi-hat, ride, crash; needs an ONNX export).
+  Best scores are on MVSEP's site only (no public weights). **Risk (weak, untested):** all were
+  trained on acoustic kits; 808 / 909 claps will land in "snare", shakers in "hats", and hats are
+  the weakest part everywhere.
+- **Melody & FX into chords, lead, pads, FX: no model does it (moderate: wide search, not proof).**
+  The nearest (htdemucs_6s piano, BS-RoFormer, Meta's SAM Audio by text) have no synth class or
+  are too big for a browser.
+- **Listening tools without a model (method strong, learner benefit unproven):** sustained vs
+  struck (pads, chords and risers one way; stabs, plucks and hits the other), centre vs wide
+  (lead and vocals centre, pads wide), low / mid / high bands. Ear-training tools ship these.
+
+## Riskiest assumptions
+
+1. **Drum split on house loops:** a browser model gives a kick, a clap/snare and a hats part the
+   owner can hear clearly alone on real house loops. Graded on real loops in a time-boxed spike
+   before any UI builds on it.
+2. **Melody & FX listening tools:** sustained / struck, centre / wide and bands make the chords,
+   lead and pads easier to hear than the whole Melody & FX part. Only the owner's ears can tell;
+   agents check that each view measurably moves energy the expected way on real loops.
+3. **Owned files:** a whole song split once in the browser and kept on the owner's computer
+   (OPFS) loads back instantly and survives a reload. Agents check.
+
+## Spike (time-boxed: one build round, graded on real loops)
+
+Half a day for Timbrica on the htdemucs drums part (+ high-pass for hats); if kick or clap is
+muddy, one day for MDX23C DrumSep exported to ONNX. Fallback if both fail: band filters plus
+sustained / struck on the drums part, labelled as rough.
+
+## Slices (draft; one branch, one PR)
+
+1. **Drums apart:** kick, clap/snare, hats (and toms when heard) alone, solo / mute in Listen and
+   as Make's Original per row.
+2. **Melody & FX views:** sustained / struck, centre / wide, low / mid / high on the Melody & FX
+   part, in Listen and Make.
+3. **Songs you own:** add a file, split the whole song once in the background, keep the parts on
+   this computer, open it like a streamed song with no Deck.
+4. **Folded-in Phase 7 review checks** and polish.
+
+## Owner's answers
+
+| # | Question | Answer | Log |
+| --- | --- | --- | --- |
+
+## Things to keep
+
+- Clean and minimal (decision 0007); still framing, no per-keystroke motion.
+- C2 for streamed songs; owned files are the owner's own copies, kept locally, never uploaded.
+- Graders use the sandbox, never the owner's real data. No paid API calls without the owner's yes.
+- Folded in from Phase 7's review: Wobble on Click organ / FM glass / Detroit square (L284), W5b,
+  gold hints on a real map (D7-18), Mine / Original by ear, first taps on the preview (D7-8), a
+  live Mentor answer.

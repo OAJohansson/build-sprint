@@ -17,7 +17,7 @@ import { SpinGlobe, groupsOf } from "./spin-globe";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
-  const { getSchool, getThinker, metaLine, neighbours, schools, whenOf, words } = field;
+  const { getSchool, getThinker, metaLine, neighbours, schools, shortWhenOf, whenOf, words } = field;
   const label = (id: string) => stateLabel(states.get(id), words.allSeen);
   /** "v" for started, "v xp" for explored: a brass ring, or filled brass. */
   const mark = (id: string) => {
@@ -83,7 +83,9 @@ export function PhoneView({ nav }: { nav: Nav }) {
                       <span>
                         <b>{nameOf(n.school)}</b>
                         <em>{n.verb}</em>
-                        {n.reason && <small>{n.reason}</small>}
+                        {/* critic r3: the phone shows name and relation, as the laptop ring does; the short reason read as a
+                            fragment on its own, so it is for screen readers only (the content text is unchanged) */}
+                        {n.reason && <span className="sr-only">: {n.reason}</span>}
                         {v && <span className="sr-only">, {label(n.school.id)}</span>}
                       </span>
                     </button>
@@ -160,8 +162,8 @@ export function PhoneView({ nav }: { nav: Nav }) {
                       <button type="button" onClick={() => nav.openSchool(s.id)}>
                         <i className={st === "new" || !st ? "new" : st} aria-hidden="true" />
                         <span className="nm">{nameOf(s)}{st && st !== "new" && <span className="sr-only">, {label(s.id)}</span>}</span>
-                        {/* a long date goes on its own line under the name, so the name is never squeezed (critic r2) */}
-                        <span className={whenOf(s).length > 22 ? "ct long" : "ct"}>{whenOf(s)}</span>
+                        {/* the short range, always on its own line under the name (critic r3); the card keeps the full text */}
+                        <span className="ct long">{shortWhenOf(s)}</span>
                       </button>
                     </li>
                   );

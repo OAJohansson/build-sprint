@@ -46,6 +46,18 @@ export function centroid(vs: Vec3[]): Vec3 {
   return Math.hypot(...s) < 1e-6 ? [0, 0, 1] : norm(s);
 }
 
+/** Points along the great-circle arc from a to b that are on the front half (for hit tests). */
+export function arcPoints(a: Vec3, b: Vec3, rot: Rot, C: [number, number], R: number, steps = 32): Ortho[] {
+  const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+  const om = Math.acos(dot), so = Math.sin(om) || 1, out: Ortho[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps, k1 = Math.sin((1 - t) * om) / so, k2 = Math.sin(t * om) / so;
+    const p = ortho(norm([a[0] * k1 + b[0] * k2, a[1] * k1 + b[1] * k2, a[2] * k1 + b[2] * k2]), rot, C, R);
+    if (p.z > 0.02) out.push(p);
+  }
+  return out;
+}
+
 /** A great-circle arc from a to b, as SVG path pieces on the front half only. */
 export function arcPath(a: Vec3, b: Vec3, rot: Rot, C: [number, number], R: number, steps = 24): string {
   const dot = Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));

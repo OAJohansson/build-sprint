@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { splitName, type Field } from "@/lib/content";
 import { vec, type Vec3 } from "@/lib/globe";
-import { arcPath, centroid, clampPitch, facingRot, graticule, lerpRot, ortho, placeSpinLabels, pullRing, rotate, type Box, type Rot } from "@/lib/spin";
+import { arcPath, arcPoints, centroid, clampPitch, facingRot, graticule, lerpRot, ortho, placeSpinLabels, pullRing, rotate, type Box, type Rot } from "@/lib/spin";
 import { stateLabel, type SchoolState } from "@/lib/progress";
 import { timelineRows } from "@/lib/timeline";
 
@@ -227,9 +227,14 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   const back = field.schools.filter((s) => s.id !== focus && P[s.id].z <= 0 && !pulled(s.id));
   // hover (owner, 28 Nov): every school linked to the hovered one gets its name, wherever it sits on the front
   const hoverNb = hoverId && !familyLit && lit ? lit : null;
-  // A hovered school whose links all run round the back draws no thread at all; it says how many instead (critic r2).
+  // A thread is drawn only when both its ends are dots you can see on the front (critic r3: no thread fading off to
+  // nowhere). A hovered school counts the links that therefore show no thread, so hover never looks dead.
+  const SEEN = 0.1;
   const hoverLinks = hoverNb ? [...hoverNb].filter((id) => id !== hoverId) : [];
-  const roundBack = hoverLinks.length && hoverLinks.every((id) => P[id].z <= 0.02) ? hoverLinks.length : 0;
+  const roundBack = hoverLinks.filter((id) => P[id].z <= SEEN).length;
+  const roundBackText = !roundBack ? "" : roundBack === hoverLinks.length
+    ? `${roundBack === 1 ? "1 thread" : `${roundBack} threads`} round the back`
+    : `and ${roundBack} round the back`;
   const rOf = (id: string) => (near.has(id) ? 6 : focus ? 2.5 : (compact ? 2.2 : 2.6) + 1.6 * P[id].z);
 
   // Label sizes are measured once per school and look, then reused while the globe turns.
@@ -291,7 +296,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     .sort((a, b) => (near.has(a.id) || hoverNb?.has(a.id) ? 0 : 1) - (near.has(b.id) || hoverNb?.has(b.id) ? 0 : 1) || (a.id === hoverId ? -1 : b.id === hoverId ? 1 : 0) || P[b.id].z - P[a.id].z)
     // the phone shows at most 8 names at a time, the ones nearest the front (critic r2)
     .filter((s, i) => !compact || i < 8)
-    .map((s) => { const q = Q(s.id), z = sizeOf(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), w: s.id === hoverId && roundBack ? Math.max(z.w, 150) : z.w, h: z.h + (s.id === hoverId && roundBack ? 18 : 0), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15), out: pulled(s.id) ? ring[s.id].out : undefined }; });
+    .map((s) => { const q = Q(s.id), z = sizeOf(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), w: s.id === hoverId && roundBack ? Math.max(z.w, 160) : z.w, h: z.h + (s.id === hoverId && roundBack ? 18 : 0), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15), out: pulled(s.id) ? ring[s.id].out : undefined }; });
   // Hover: a linked school round the back is named just inside the rim in its direction (canvas comment 3), so
   // nothing sits outside the globe. Laptop only; the phone has no hover.
   const rim = !compact && hoverNb
@@ -340,6 +345,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     if (pullOn && isF) return { key, cls, free: true, d: ringThreads.get(l.from === focus ? l.to : l.from)?.d ?? "" };
     // threads that would run to a neighbour's old place on the sphere go while it is pulled in
     if (pullOn && (pulled(l.from) || pulled(l.to))) return { key, cls, d: "" };
+    if (P[l.from].z <= SEEN || P[l.to].z <= SEEN) return { key, cls, d: "" };
     // critic 2: a dense field's overview at rest draws only the threads between schools well round the front
     if (field.dense && !focus && !lit && (P[l.from].z < 0.3 || P[l.to].z < 0.3)) return { key, cls, d: "" };
     return { key, cls, d: arcPath(V[l.from], V[l.to], rot, C, R) };
@@ -383,7 +389,19 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     }
   }
 
-  const knock: Box[] = [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box), ...regions.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))];
+  // Hover (critic r3): an unrelated name that a lit thread runs behind looked like the thread's end, so it steps aside
+  // while the hover lasts.
+  const hushed = new Set<string>();
+  if (hoverId && lit) {
+    const pts = field.links.filter((l) => (l.from === hoverId || l.to === hoverId) && P[l.from].z > SEEN && P[l.to].z > SEEN)
+      .flatMap((l) => arcPoints(V[l.from], V[l.to], rot, C, R));
+    for (const [id, pl] of Object.entries(placed)) {
+      if (lit.has(id)) continue;
+      const b = pl.rect;
+      if (pts.some((p) => p.x > b.x - 2 && p.x < b.x + b.w + 2 && p.y > b.y - 2 && p.y < b.y + b.h + 2)) hushed.add(id);
+    }
+  }
+  const knock: Box[] = [...Object.entries(placed).filter(([id]) => !hushed.has(id)).map(([, p]) => p.rect), ...rim.map((r) => r.box), ...regions.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))];
 
   // Phone (S4, F5): the buttons take no taps; a tap is resolved here. Within 22 px of a dot it is that dot's (dots are
   // at least 44 px apart, see `crowd`, so each has a 44 px disc nobody shares); then a tap on a name is its school's;
@@ -447,8 +465,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
       <main inert={inert}>
         {front.map((s) => {
           const p = Q(s.id), st = states.get(s.id), v = st === "started" || st === "explored", pl = placed[s.id], n = near.get(s.id);
-          const fade = pulled(s.id) ? Math.min(1, 0.15 + p.z) : Math.min(1, p.z / 0.18);
-          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel", (under.has(s.id) || crowd.has(s.id)) && "under"].filter(Boolean).join(" ");
+          // a school lit by a hover or a group shows at full strength wherever it sits (critic r3: Afrobeats at the rim)
+          const fade = pulled(s.id) || (lit?.has(s.id) && !familyLit) ? Math.min(1, pulled(s.id) ? 0.15 + p.z : 1) : Math.min(1, p.z / 0.18);
+          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel", (under.has(s.id) || crowd.has(s.id)) && "under", hushed.has(s.id) && "hushed"].filter(Boolean).join(" ");
           const why = n ? n.link.reason || n.reason : "";
           return (
             <button key={s.id} type="button" className={cls} style={{ left: r1(p.x), top: r1(p.y), opacity: Math.round(fade * 100) / 100 }} data-id={s.id} data-group={groupOf.get(s.id)}
@@ -463,13 +482,13 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
               >
                 <b className={wrapIt(s.id) ? "wrap" : undefined}>{label(s.id)}</b>
                 {n && <em>{n.verb}</em>}
-                {s.id === hoverId && roundBack > 0 && <em className="rb">{roundBack === 1 ? "1 thread" : `${roundBack} threads`} round the back</em>}
+                {s.id === hoverId && roundBack > 0 && <em className="rb">{roundBackText}</em>}
               </span>
             </button>
           );
         })}
         {rim.map(({ s, x, y, right, v }) => (
-          <span key={s.id} className="n rimn" style={{ left: r1(x), top: r1(y) }} aria-hidden="true">
+          <span key={s.id} className="n rimn lit" style={{ left: r1(x), top: r1(y) }} aria-hidden="true">
             <i className="dot" style={{ width: 6, height: 6 }} />
             <span className="lb placed" style={v ? { left: 0, top: v === "below" ? 8 : -28, transform: "translateX(-50%)", textAlign: "center", alignItems: "center" } : right ? { left: 10, top: -9 } : { right: 10, left: "auto", top: -9, textAlign: "right", alignItems: "flex-end" }}>
               <b>{label(s.id)}</b>

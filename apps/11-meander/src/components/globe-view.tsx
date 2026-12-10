@@ -20,8 +20,9 @@ const W = 1440, H = 900;
 const HEADER = { x: 0, y: 0, w: W, h: 84 };
 const LIST = { x: 30, y: 96, w: 290, h: 780 };
 const CARD = { x: 990, y: 0, w: 450, h: H };
-/** critic 2: on the overview the globe is centred in the room right of the list, and a little bigger. */
-const OVERVIEW = { C: [880, 488] as [number, number], R: 384 };
+/** critic 2–3: on the overview the globe sits with equal space either side, between the list's right edge (44 + 230)
+ * and the stage's right edge, and a little bigger. */
+const OVERVIEW = { C: [857, 488] as [number, number], R: 384 };
 
 /** A scrolling card fades at its bottom edge while there is more below (critic 5). */
 function useScrollFade() {

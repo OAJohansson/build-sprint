@@ -576,8 +576,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin .bk.lit { fill-opacity: 0.55; }
 .globe.spin .bk.near { fill: var(--brass); fill-opacity: 0.5; }
 .globe.spin .n b { color: rgba(233, 226, 212, 0.68); }
-/* critic r2: the relation under a ring name is quieter, so the names carry the ring */
-.globe.spin .n.t1 em { font-size: 12.5px; color: rgba(233, 226, 212, 0.62); }
+/* critic r2–r3: the relation under a ring name is quieter by weight, not by fading, so the names carry the ring */
+.globe.spin .n.t1 em { font-size: 12.5px; font-weight: 300; color: rgba(233, 226, 212, 0.9); }
 /* a hovered school whose threads all run round the back says how many */
 .globe.spin .n em.rb { font-size: 12.5px; color: rgba(233, 226, 212, 0.72); }
 /* a front school without room for its name: a dimmer dot, its name on hover or keyboard focus */
@@ -585,6 +585,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin .n.nolabel .dot { opacity: 0.45; }
 /* …and one that lands under a name that had to show steps aside while it does */
 .globe.spin .n.under { visibility: hidden; }
+/* …and an unrelated name a hovered school's thread runs behind steps aside while the hover lasts */
+.globe.spin .n.hushed .lb { visibility: hidden; }
 .globe.spin .n.nolabel:hover .lb, .globe.spin .n.nolabel:focus-visible .lb { visibility: visible; left: 12px !important; top: -10px !important; }
 /* critic r1: quiet threads at rest; hover lights a school's own threads and names, everything else steps back */
 .globe.spin svg.threads path.th:not(.focus):not(.lit) { stroke-opacity: 0.06; }

@@ -10,10 +10,10 @@ import { SchoolSections, StepInside, ThinkerSections, ThreadSections } from "./c
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
 import { MenuBar } from "./menu-bar";
-import { MenuButton, SideMenu } from "./side-menu";
+import { MenuButton, SideMenu, TopicButton } from "./side-menu";
 import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
-import { SpinGlobe } from "./spin-globe";
+import { SpinGlobe, groupsOf } from "./spin-globe";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
@@ -32,6 +32,8 @@ export function PhoneView({ nav }: { nav: Nav }) {
   const [moreFor, setMoreFor] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const toggleMenu = (e: React.MouseEvent<HTMLElement>) => { opener.current = e.currentTarget; setMenuOpen((o) => !o); };
 
   // A new screen starts at the top, with keyboard focus on its heading.
   const first = useRef(true);
@@ -135,22 +137,23 @@ export function PhoneView({ nav }: { nav: Nav }) {
         })}
       </>
     );
-  } else if (field.families.length) {
-    // Music's list (F7, L56): grouped by family under thin headings, earliest first in each, with the thread panel's
-    // small state markers instead of a column of big dots.
+  } else {
+    // The overview's list under the globe (critic 4: one design for both topics): the same groups as the laptop's list
+    // (genre groups for music, eras for philosophy) under thin headings, earliest first in each, with the thread
+    // panel's small state markers.
     const order = new Map(timelineRows(schools, undefined, field.spans, field.eras).map((r, i) => [r.item.id, i]));
     const byTime = (a: { id: string }, b: { id: string }) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9);
     body = (
       <>
         <h1 tabIndex={-1} ref={heading} className="sr-only">{words.listTitle}</h1>
-        {field.families.map((fam) => {
-          const inFam = schools.filter((s) => s.family === fam.id).sort(byTime);
-          if (!inFam.length) return null;
+        {groupsOf(field).map((g) => {
+          const inGroup = [...g.schools].sort(byTime);
+          if (!inGroup.length) return null;
           return (
-            <section key={fam.id} className="fam" aria-label={fam.name}>
-              <h2 className="famh">{fam.name}</h2>
+            <section key={g.id} className="fam" aria-label={g.name}>
+              <h2 className="famh">{g.name}</h2>
               <ul className="prog famlist">
-                {inFam.map((s) => {
+                {inGroup.map((s) => {
                   const st = states.get(s.id);
                   return (
                     <li key={s.id}>
@@ -168,54 +171,30 @@ export function PhoneView({ nav }: { nav: Nav }) {
         })}
       </>
     );
-  } else {
-    // Overview on the phone: the globe above, then every school as a plain list.
-    body = (
-      <>
-        <h1 tabIndex={-1} ref={heading} className="sr-only">{words.listTitle}</h1>
-        {/* the menu's "Schools" names this list, so it has no heading of its own */}
-        <ul className="field-list">
-          {schools.map((s) => {
-            const v = mark(s.id);
-            return (
-              <li key={s.id}>
-                <button type="button" className={v} onClick={() => nav.openSchool(s.id)}>
-                  <i aria-hidden="true" />
-                  <span>
-                    <b>{nameOf(s)}</b>
-                    {traditionOf(s) && <small className="ptag">{traditionOf(s)}</small>}
-                    {v && <span className="sr-only">, {label(s.id)}</span>}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </>
-    );
   }
 
   const globe = !threadOpen && !school && nav.view !== "timeline";
   return (
     <div className="phone">
       <header>
-        <MenuButton ref={menuBtn} open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
+        <MenuButton ref={menuBtn} open={menuOpen} onClick={toggleMenu} />
         <button type="button" className="wm" translate="no" title="Back to the whole field" aria-label="Meander, back to the whole field" onClick={nav.overview}>
           <Mark size={22} />Meander
         </button>
-        <span className="fcur">{field.words.field}</span>
+        <TopicButton name={field.words.field} open={menuOpen} onClick={toggleMenu} />
       </header>
       <MenuBar nav={nav} phone />
       <main>
         {globe && (
           <div className="spin-phone">
+            {/* critic 4: full width, straight under the tabs */}
             <SpinGlobe key={field.id} field={field} focus={null} states={states} onOpen={nav.openSchool} compact idPrefix="ph"
-              C={[180, 180]} R={160} W={360} H={360} fixed={[]} />
+              C={[195, 186]} R={180} W={390} H={372} fixed={[]} />
           </div>
         )}
         {body}
       </main>
-      <SideMenu nav={nav} open={menuOpen} onClose={() => setMenuOpen(false)} returnTo={menuBtn} />
+      <SideMenu nav={nav} open={menuOpen} onClose={() => setMenuOpen(false)} returnTo={opener} />
     </div>
   );
 }

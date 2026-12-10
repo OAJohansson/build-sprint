@@ -17,10 +17,20 @@ const SHELVES: { name: string; items: (FieldId | string)[] }[] = [
 ];
 const isField = (x: string): x is FieldId => (FIELD_IDS as readonly string[]).includes(x);
 
-export function MenuButton({ open, onClick, ref }: { open: boolean; onClick: () => void; ref: RefObject<HTMLButtonElement | null> }) {
+export function MenuButton({ open, onClick, ref }: { open: boolean; onClick: (e: React.MouseEvent<HTMLElement>) => void; ref: RefObject<HTMLButtonElement | null> }) {
   return (
     <button type="button" ref={ref} className="mbtn" aria-label="Menu" aria-expanded={open} aria-haspopup="dialog" onClick={onClick}>
       <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+    </button>
+  );
+}
+
+/** F2: the topic in the header ("Meander · Music ▾") opens the same menu, where the topics are. */
+export function TopicButton({ name, open, onClick }: { name: string; open: boolean; onClick: (e: React.MouseEvent<HTMLElement>) => void }) {
+  return (
+    <button type="button" className="fcur" aria-expanded={open} aria-haspopup="dialog" aria-label={`${name}, change topic`} onClick={onClick}>
+      {name}
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
   );
 }
@@ -29,13 +39,13 @@ export function MenuButton({ open, onClick, ref }: { open: boolean; onClick: () 
  * Your thread's way in. The hook for the Your thread workstream (L67, L70 onwards): today it opens the thread view
  * as it is; replace what `onOpen` does and the two lines of copy here when the new design is approved.
  */
-// shortcut: the card says "across all topics" but opens the current topic's thread (each topic keeps its own today);
-// the Your thread design (L70+) decides the cross-topic model.
-function YourThreadEntry({ onOpen }: { onOpen: () => void }) {
+// shortcut: one entry, but it opens the current topic's thread (each topic keeps its own today), so the copy names
+// the topic (F3); the Your thread design (L70+) decides the cross-topic model and this copy with it.
+function YourThreadEntry({ topic, onOpen }: { topic: string; onOpen: () => void }) {
   return (
     <button type="button" className="smthread" onClick={onOpen}>
-      <i aria-hidden="true" />
-      <span><b>Your thread</b><em>Everything you&apos;ve explored, across all topics</em></span>
+      <b>Your thread</b>
+      <em>Everything you&apos;ve explored in {topic}</em>
     </button>
   );
 }
@@ -80,8 +90,7 @@ export function SideMenu({ nav, open, onClose, returnTo }: { nav: Nav; open: boo
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <YourThreadEntry onOpen={thread} />
-        <p className="smk">Topics</p>
+        <YourThreadEntry topic={nav.field.words.field.toLowerCase()} onOpen={thread} />
         {SHELVES.map((s) => (
           <section key={s.name} className="smshelf" aria-label={s.name}>
             <h3>{s.name}</h3>

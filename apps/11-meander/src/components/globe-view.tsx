@@ -3,13 +3,13 @@
 // Desktop: the field as a globe you spin (L65–L67, A4), the list of groups on the left, and the card or the
 // "Your thread" panel on the right. Topics and Your thread sit in the side menu behind the icon, top left.
 // DOM order is Tab order: the header, the list, the globe, the card.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { splitName, themeSummary } from "@/lib/content";
 import { R, centre, type Vec3 } from "@/lib/globe";
 import { SchoolSections, ThinkerSections, ThreadSections } from "./card-parts";
 import { Mark } from "./mark";
 import { MenuBar } from "./menu-bar";
-import { MenuButton, SideMenu } from "./side-menu";
+import { MenuButton, SideMenu, TopicButton } from "./side-menu";
 import { TimelineView } from "./timeline-view";
 import { FirstPage, Knot } from "./skeleton";
 import type { Nav } from "./meander";
@@ -18,8 +18,24 @@ import { GlobeIndex, SpinGlobe } from "./spin-globe";
 const W = 1440, H = 900;
 /** Where labels must not go: the header band, the list on the left (overview only) and the card (when open). */
 const HEADER = { x: 0, y: 0, w: W, h: 84 };
-const LIST = { x: 30, y: 96, w: 270, h: 780 };
+const LIST = { x: 30, y: 96, w: 290, h: 780 };
 const CARD = { x: 990, y: 0, w: 450, h: H };
+/** critic 2: on the overview the globe is centred in the room right of the list, and a little bigger. */
+const OVERVIEW = { C: [880, 488] as [number, number], R: 384 };
+
+/** A scrolling card fades at its bottom edge while there is more below (critic 5). */
+function useScrollFade() {
+  return useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const update = () => el.classList.toggle("more", el.scrollTop + el.clientHeight < el.scrollHeight - 4);
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => { el.removeEventListener("scroll", update); ro.disconnect(); };
+  }, []);
+}
 
 export function GlobeView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, pick, states, view, field } = nav;
@@ -34,14 +50,21 @@ export function GlobeView({ nav }: { nav: Nav }) {
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
+  // whichever opened the menu (the icon or the topic name) gets focus back when it closes
+  const opener = useRef<HTMLElement | null>(null);
+  const toggleMenu = (e: React.MouseEvent<HTMLElement>) => { opener.current = e.currentTarget; setMenuOpen((o) => !o); };
+  const fade = useScrollFade();
   const stageRef = useRef<HTMLDivElement>(null);
   const titleH1 = useRef<HTMLHeadingElement>(null);
   const thinkerH = useRef<HTMLHeadingElement>(null);
   const threadH = useRef<HTMLHeadingElement>(null);
-  const enterRef = useRef<HTMLButtonElement>(null);
-  // the list's hovered or open group lights its schools; a click on it turns the globe there
-  const [litIds, setLitIds] = useState<Set<string> | null>(null);
-  const [turnTo, setTurnTo] = useState<{ v: Vec3; n: number } | null>(null);
+  // the list's hovered or open group lights its schools; a click on it turns the globe there. Both belong to one topic
+  // (F8: a topic always opens at its own starting view, not turned to the last topic's group).
+  const [lit, setLit] = useState<{ field: string; ids: Set<string> | null }>({ field: field.id, ids: null });
+  const litIds = lit.field === field.id ? lit.ids : null;
+  const setLitIds = (ids: Set<string> | null) => setLit({ field: field.id, ids });
+  const [turn, setTurnTo] = useState<{ v: Vec3; n: number; field: string } | null>(null);
+  const turnTo = turn?.field === field.id ? turn : null;
 
   // Re-measure (timeline, knot) when fonts arrive or the window changes (e.g. from phone width to desktop).
   const [tick, setTick] = useState(0);
@@ -81,9 +104,25 @@ export function GlobeView({ nav }: { nav: Nav }) {
     if (!stage || !stage.getClientRects().length || !school || prev.focus !== focus) return;
     const ideaBtn = (i: number) => stage.querySelectorAll<HTMLButtonElement>(".idea > button")[i];
     if (inside && !prev.inside) stage.querySelector<HTMLElement>(".ideas-k")?.focus({ preventScroll: true });
-    else if (!inside && prev.inside) (timeline ? stage.querySelector<HTMLElement>(`.tb[data-id="${focus}"]`) : enterRef.current)?.focus({ preventScroll: true });
+    else if (!inside && prev.inside) stage.querySelector<HTMLElement>(timeline ? `.tb[data-id="${focus}"]` : ".card .enter-card")?.focus({ preventScroll: true });
     else if (inside && pick === null && prev.pick !== null && !document.activeElement?.closest(".idea")) ideaBtn(prev.pick)?.focus({ preventScroll: true });
   }, [inside, pick, focus, school]); // eslint-disable-line react-hooks/exhaustive-deps -- the view only picks where focus lands
+
+  // F4: closing a school (Esc, the logo, empty space) gives keyboard focus back to its dot, or to the globe if the dot
+  // has gone round the back, instead of dropping it on the page.
+  const lastFocus = useRef(focus);
+  useEffect(() => {
+    const prev = lastFocus.current;
+    lastFocus.current = focus;
+    if (!prev || focus || timeline) return;
+    const id = requestAnimationFrame(() => {
+      const a = document.activeElement;
+      if (a && a !== document.body) return; // focus is somewhere real already (a school still on the globe, the menu)
+      const stage = stageRef.current;
+      (stage?.querySelector<HTMLElement>(`.globe.spin button.n[data-id="${prev}"]`) ?? stage?.querySelector<HTMLElement>(".globe.spin"))?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [focus, timeline]);
 
   const whyNode = (() => {
     if (!focus || !hovered) return null;
@@ -97,14 +136,8 @@ export function GlobeView({ nav }: { nav: Nav }) {
     <div className={showThinker || !school.themes.length ? "title" : "title can-enter"} style={{ left: C[0], top: C[1] }} onClick={showThinker ? undefined : nav.stepInside}>
       <i className="here" aria-hidden="true" />
       <h1 tabIndex={-1} ref={titleH1} aria-label={school.name}>{splitName(school.name).short}</h1>
-      <p>
-        {metaLine(school)}
-        {!showThinker && school.themes.length > 0 ? (
-          <> · <button type="button" className="enter" ref={enterRef} onClick={(e) => { e.stopPropagation(); nav.stepInside(); }}>step inside</button></>
-        ) : (
-          " · you are here"
-        )}
-      </p>
+      {/* critic 5: the card's "Step inside" is the one way in by keyboard; a click on the title still steps inside */}
+      <p>{metaLine(school)}</p>
       {/* The open thinker hangs under the title on a short brass thread, however tall the title is. */}
       {showThinker && thinkerData && (
         <div className="sat" aria-hidden="true">
@@ -131,22 +164,22 @@ export function GlobeView({ nav }: { nav: Nav }) {
         onMouseMove={still ? () => setStill(false) : undefined}
       >
         <header>
-          <MenuButton ref={menuBtn} open={menuOpen} onClick={() => setMenuOpen((o) => !o)} />
+          <MenuButton ref={menuBtn} open={menuOpen} onClick={toggleMenu} />
           <button type="button" className="wm" translate="no" title="Back to the whole field" aria-label="Meander, back to the whole field" onClick={nav.overview}>
             <Mark />Meander
           </button>
-          <span className="fcur">{field.words.field}</span>
+          <TopicButton name={field.words.field} open={menuOpen} onClick={toggleMenu} />
           <MenuBar nav={nav} />
         </header>
 
         {showList && (
-          <GlobeIndex field={field} states={states} onLight={setLitIds} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1 }))} />
+          <GlobeIndex key={`list-${field.id}`} field={field} states={states} onLight={setLitIds} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1, field: field.id }))} />
         )}
 
         <SpinGlobe
           key={field.id}
           field={field} focus={focus} states={states} onOpen={openFromGlobe} onHover={setHovered}
-          C={C} R={R} W={W} H={H} inert={inside || timeline} litIds={focus ? null : litIds} turnTo={turnTo} idPrefix="desk"
+          C={C} R={R} overview={OVERVIEW} W={W} H={H} inert={inside || timeline} litIds={focus ? null : litIds} turnTo={turnTo} idPrefix="desk"
           fixed={[HEADER, ...(hasCard ? [CARD] : []), ...(showList ? [LIST] : [])]}
         >
           {titleEl}
@@ -172,20 +205,20 @@ export function GlobeView({ nav }: { nav: Nav }) {
         )}
 
         {threadOpen ? (
-          <aside className="card" id="thread-panel" aria-label="Your thread">
+          <aside className="card" id="thread-panel" aria-label="Your thread" ref={fade}>
             <ThreadSections nav={nav} headingRef={threadH} />
           </aside>
         ) : showThinker && thinkerData ? (
-          <aside className="card" key={`t-${thinker}`} aria-label={thinkerData.name}>
+          <aside className="card" key={`t-${thinker}`} aria-label={thinkerData.name} ref={fade}>
             <ThinkerSections thinker={thinkerData} nav={nav} headingRef={thinkerH} />
           </aside>
         ) : school ? (
-          <aside className="card" key={`s-${focus}`} aria-label={school.name} inert={inside}>
+          <aside className="card" key={`s-${focus}`} aria-label={school.name} inert={inside} ref={fade}>
             <SchoolSections school={school} nav={nav} titled={timeline} />
           </aside>
         ) : null}
       </div>
-      <SideMenu nav={nav} open={menuOpen} onClose={() => setMenuOpen(false)} returnTo={menuBtn} />
+      <SideMenu nav={nav} open={menuOpen} onClose={() => setMenuOpen(false)} returnTo={opener} />
     </div>
   );
 }

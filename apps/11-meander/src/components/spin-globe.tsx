@@ -33,8 +33,11 @@ type Props = {
   onOpen: (id: string) => void;
   /** A school under the pointer or keyboard focus (or none): the laptop shows an open school's neighbour's reason. */
   onHover?: (id: string | null) => void;
+  /** Centre and radius with a school open. */
   C: [number, number];
   R: number;
+  /** Centre and radius on the overview, when they differ (laptop: centred in the room right of the list). */
+  overview?: { C: [number, number]; R: number };
   W: number;
   H: number;
   /** Places labels must stay clear of (header, card, the list). */
@@ -57,10 +60,9 @@ const TAU = 2 * Math.PI;
 // The server and the browser must print the same numbers, so everything drawn is rounded to 0.1 px.
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
-export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0, W, H, fixed, compact, inert, litIds, turnTo, idPrefix, children }: Props) {
-  // On first open (nothing in focus) a little smaller and lower, so the top clears the menu (critic r1).
-  const R = focus ? R0 : R0 * 0.92;
-  const C: [number, number] = focus ? C0 : [C0[0], C0[1] + 22];
+export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0, overview, W, H, fixed, compact, inert, litIds, turnTo, idPrefix, children }: Props) {
+  const R = !focus && overview ? overview.R : R0;
+  const C: [number, number] = !focus && overview ? overview.C : C0;
   const V = useMemo(() => Object.fromEntries(field.schools.map((s) => [s.id, vec(field.positions[s.id])])) as Record<string, Vec3>, [field]);
   const start = useMemo(() => {
     const r = facingRot(focus ? V[focus] : densest(Object.values(V)));
@@ -173,6 +175,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     turn(to, 260);
   };
 
+  const groups = useMemo(() => groupsOf(field), [field]);
+  const groupOf = useMemo(() => new Map(groups.flatMap((g) => g.schools.map((s) => [s.id, g.id] as const))), [groups]);
+
   // Where everything is this frame.
   const near = useMemo(() => new Map(focus ? field.neighbours(focus).map((n) => [n.school.id, n]) : []), [field, focus]);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -243,6 +248,21 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     return () => cancelAnimationFrame(id);
   }, [field, focus, fonts]);
 
+  // The open school's title (and a thinker hanging under it) as drawn, so names keep off it and threads stop short of it.
+  const [titleBox, setTitleBox] = useState<{ t: Box; sat: Box | null } | null>(null);
+  useLayoutEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const el = wrap.current, t = el?.querySelector(".title");
+      if (!el || !t) { setTitleBox((o) => (o ? null : o)); return; }
+      const w0 = el.getBoundingClientRect(), k = w0.width / W || 1;
+      const box = (r: DOMRect): Box => ({ x: (r.left - w0.left) / k, y: (r.top - w0.top) / k, w: r.width / k, h: r.height / k });
+      const sat = t.querySelector(".sat");
+      const next = { t: box(t.getBoundingClientRect()), sat: sat ? box(sat.getBoundingClientRect()) : null };
+      setTitleBox((o) => (o && JSON.stringify(o) === JSON.stringify(next) ? o : next));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [focus, fonts, children, C[0], C[1], W]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const label = (id: string) => splitName(field.getSchool(id)!.name).short;
   // canvas comment 3: a long name pulled into the ring wraps to two lines, so it fits inside the globe without the title
   const wrapIt = (id: string) => pulled(id) && label(id).length > 16;
@@ -251,7 +271,19 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   // Labels: neighbours (and a hovered school's links) first, then the nearest the front; none for the rim band, where
   // names would squash. A hovered school's link right at the edge (still fading in) is named only if there is room.
   const minZ = compact ? 0.42 : 0.34;
+  // Phone (S4, F5): a dot closer than 44 px to one nearer the front steps aside, so every dot left has a 44 px tap
+  // area of its own; it is still in the list under the globe, and turning the globe brings it back.
+  const crowd = new Set<string>();
+  if (compact) {
+    const kept: { x: number; y: number }[] = [];
+    for (const s of [...front].sort((a, b) => P[b.id].z - P[a.id].z)) {
+      const q = Q(s.id);
+      if (kept.some((k) => Math.hypot(k.x - q.x, k.y - q.y) < 44)) crowd.add(s.id);
+      else kept.push(q);
+    }
+  }
   const wanted = front
+    .filter((s) => !crowd.has(s.id))
     .filter((s) => near.has(s.id) || hoverNb?.has(s.id) || (!focus && P[s.id].z > minZ))
     .sort((a, b) => (near.has(a.id) || hoverNb?.has(a.id) ? 0 : 1) - (near.has(b.id) || hoverNb?.has(b.id) ? 0 : 1) || (a.id === hoverId ? -1 : b.id === hoverId ? 1 : 0) || P[b.id].z - P[a.id].z)
     .map((s) => { const q = Q(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), ...sizeOf(s.id), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15), out: pulled(s.id) ? ring[s.id].out : undefined }; });
@@ -269,12 +301,29 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     })
     : [];
 
-  const title: Box[] = focus ? [{ x: C[0] - 200, y: C[1] - 30, w: 400, h: 120 }] : [];
-  // the title's text only (the dot sits at C, the name and date line under it), so threads run up to it unbroken
-  const titleKo = focus ? { x: C[0] - 175, y: C[1] - 26, w: 350, h: 82 } : null;
+  // the title (F7: and the thinker under it), padded; a guess until it has been measured
+  const tBox = titleBox?.t ?? { x: C[0] - 175, y: C[1] - 45, w: 350, h: 100 };
+  const pad = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
+  const title: Box[] = focus ? [pad(tBox, 8), ...(titleBox?.sat ? [pad(titleBox.sat, 8)] : [])] : [];
+  // A pulled-in neighbour's thread (critic 5): one unbroken light curve from just outside an oval round the title (and
+  // thinker) to just short of the neighbour's dot. Drawn outside the knock-out mask, so nothing breaks it; the names
+  // are placed off it instead.
+  const tb = titleBox?.sat ? { x: Math.min(tBox.x, titleBox.sat.x), y: tBox.y, w: Math.max(tBox.x + tBox.w, titleBox.sat.x + titleBox.sat.w) - Math.min(tBox.x, titleBox.sat.x), h: titleBox.sat.y + titleBox.sat.h - tBox.y } : tBox;
+  const ringThread = (other: string) => {
+    const o = Q(other), tc = [tb.x + tb.w / 2, tb.y + tb.h / 2], erx = tb.w / 2 + 12, ery = tb.h / 2 + 12;
+    const dx = o.x - tc[0], dy = o.y - tc[1], l0 = Math.hypot(dx, dy) || 1, ux = dx / l0, uy = dy / l0;
+    const k = 1 / Math.hypot(ux / erx, uy / ery);
+    const sx = tc[0] + ux * k, sy = tc[1] + uy * k, len = Math.hypot(o.x - sx, o.y - sy);
+    if (len < 24 || k >= l0) return null;
+    const ex = o.x - ((o.x - sx) / len) * (rOf(other) + 5), ey = o.y - ((o.y - sy) / len) * (rOf(other) + 5);
+    const cx = (sx + ex) / 2 - (ey - sy) * 0.1, cy = (sy + ey) / 2 + (ex - sx) * 0.1;
+    const pts = Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t; return { x: u * u * sx + 2 * u * t * cx + t * t * ex, y: u * u * sy + 2 * u * t * cy + t * t * ey }; });
+    return { d: `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, pts };
+  };
+  const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(id)] as const) : []);
   const wantedIds = new Set(wanted.map((w) => w.id));
-  const plain = front.filter((s) => !wantedIds.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
-  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain);
+  const plain = front.filter((s) => !wantedIds.has(s.id) && !crowd.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
+  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []));
   // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does.
   const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - 3 && d.x < b.x + b.w + 3 && d.y > b.y - 3 && d.y < b.y + b.h + 3)).map((d) => d.id));
 
@@ -282,31 +331,31 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     const isF = l.from === focus || l.to === focus;
     const cls = ["th", isF && "focus", isF && l.type === "against" && "against", isF && l.type === "built-then-against" && "mixed", !!focus && !isF && "rest", lit && lit.has(l.from) && lit.has(l.to) && (hoverId === l.from || hoverId === l.to || !!familyLit) && "lit"]
       .filter(Boolean).join(" ");
-    if (pullOn && isF) {
-      // a pulled-in neighbour's thread: a light curve from the open school out to its place on the ring
-      const o = Q(l.from === focus ? l.to : l.from), mx = (C[0] + o.x) / 2, my = (C[1] + o.y) / 2;
-      const nx = -(o.y - C[1]) * 0.1, ny = (o.x - C[0]) * 0.1;
-      return { key: `${l.from}-${l.to}`, cls, d: `M${C[0]} ${C[1]}Q${(mx + nx).toFixed(1)} ${(my + ny).toFixed(1)} ${o.x.toFixed(1)} ${o.y.toFixed(1)}` };
-    }
+    const key = `${l.from}-${l.to}`;
+    if (pullOn && isF) return { key, cls, free: true, d: ringThreads.get(l.from === focus ? l.to : l.from)?.d ?? "" };
     // threads that would run to a neighbour's old place on the sphere go while it is pulled in
-    if (pullOn && (pulled(l.from) || pulled(l.to))) return { key: `${l.from}-${l.to}`, cls, d: "" };
-    return { key: `${l.from}-${l.to}`, cls, d: arcPath(V[l.from], V[l.to], rot, C, R) };
+    if (pullOn && (pulled(l.from) || pulled(l.to))) return { key, cls, d: "" };
+    // critic 2: a dense field's overview at rest draws only the threads between schools well round the front
+    if (field.dense && !focus && !lit && (P[l.from].z < 0.3 || P[l.to].z < 0.3)) return { key, cls, d: "" };
+    return { key, cls, d: arcPath(V[l.from], V[l.to], rot, C, R) };
   }).filter((p) => p.d);
 
   const grat = graticule(rot, C, R);
 
   // Region names (critic r1): a group's name sits at the middle of its members on the front, only when two or more
   // are there, and gives way to any school's label or dot it would touch; never for the back half.
-  const regions: { id: string; name: string; x: number; y: number; ids: Set<string>; vs: Vec3[] }[] = [];
+  const regions: { id: string; name: string; x: number; y: number; w: number; h: number; ids: Set<string>; vs: Vec3[] }[] = [];
   if (!focus) {
     const taken = Object.values(placed).map((p) => p.rect);
-    const groups = groupsOf(field)
+    const groupList = groups
       .filter((g) => !familyLit || (g.schools.length > 0 && g.schools.every((m) => familyLit.has(m.id))))
       .map((g) => ({ g, on: g.schools.filter((s) => P[s.id].z > 0.2) }))
       .filter((x) => x.on.length >= 2)
       .sort((a, b) => b.on.length - a.on.length)
       .slice(0, compact ? 3 : 8);
-    for (const { g, on } of groups) {
+    // every front school someone could read as a region's member
+    const visible = front;
+    for (const { g, on } of groupList) {
       const cx = on.reduce((t, s) => t + P[s.id].x, 0) / on.length, cy = on.reduce((t, s) => t + P[s.id].y, 0) / on.length;
       const w = g.name.length * (compact ? 7.5 : 9.6) + 8, h = compact ? 12 : 16;
       const ids = new Set(g.schools.map((s) => s.id));
@@ -314,17 +363,39 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
       const spot = [[0, 0], [0, -24], [0, 24], [-48, 0], [48, 0], [0, -46], [0, 46]].map(([dx, dy]) => ({ x: cx + dx, y: cy + dy })).find(({ x, y }) => {
         const box = { x: x - w / 2, y: y - h / 2, w, h };
         const hits = (b: Box) => box.x < b.x + b.w + 8 && b.x < box.x + box.w + 8 && box.y < b.y + b.h + 5 && b.y < box.y + box.h + 5;
-        return Math.hypot(x - C[0], y - C[1]) < R - w / 2 && !taken.some(hits) && !fixed.some(hits) && !front.some((s) => hits({ x: P[s.id].x - 6, y: P[s.id].y - 6, w: 12, h: 12 }));
+        if (Math.hypot(x - C[0], y - C[1]) >= R - w / 2 || taken.some(hits) || fixed.some(hits) || front.some((s) => hits({ x: P[s.id].x - 6, y: P[s.id].y - 6, w: 12, h: 12 }))) return false;
+        // F1 (slice 1): a name only tells the truth where its own schools are what sits round it, so the nearest few
+        // visible schools must all be its members
+        const nearest = visible.map((s) => ({ s, d: Math.hypot(P[s.id].x - x, P[s.id].y - y) })).sort((p, q) => p.d - q.d).slice(0, Math.min(3, on.length));
+        return nearest.every(({ s }) => ids.has(s.id));
       });
       if (!spot) continue;
       taken.push({ x: spot.x - w / 2, y: spot.y - h / 2, w, h });
-      regions.push({ id: g.id, name: g.name, x: spot.x, y: spot.y, ids, vs: g.schools.map((s) => V[s.id]) });
+      regions.push({ id: g.id, name: g.name, x: spot.x, y: spot.y, w, h, ids, vs: g.schools.map((s) => V[s.id]) });
     }
   }
+
+  const knock: Box[] = [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box), ...regions.map((g) => ({ x: g.x - g.w / 2, y: g.y - g.h / 2, w: g.w, h: g.h }))];
+
+  // Phone (S4, F5): the buttons take no taps; a tap is resolved here. Within 22 px of a dot it is that dot's (dots are
+  // at least 44 px apart, see `crowd`, so each has a 44 px disc nobody shares); then a tap on a name is its school's;
+  // then the nearest dot within 34 px.
+  const onTap = (e: React.MouseEvent) => {
+    // a keyboard Enter on a school's button arrives here too (detail 0); its own onClick has handled it
+    if (!compact || !wrap.current || e.detail === 0 || (e.target as Element).closest("button.region")) return;
+    const r = wrap.current.getBoundingClientRect(), k = r.width / W || 1;
+    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+    const live = front.filter((s) => !under.has(s.id) && !crowd.has(s.id)).map((s) => { const q = Q(s.id); return { id: s.id, d: Math.hypot(q.x - x, q.y - y), b: placed[s.id]?.rect }; });
+    const dot = live.sort((p, q) => p.d - q.d)[0];
+    const onName = live.find((s) => s.b && x >= s.b.x - 4 && x <= s.b.x + s.b.w + 4 && y >= s.b.y - 4 && y <= s.b.y + s.b.h + 4);
+    const id = dot && dot.d <= 22 ? dot.id : onName ? onName.id : dot && dot.d <= 34 ? dot.id : null;
+    if (id) onOpen(id);
+  };
 
   return (
     <div
       ref={wrap}
+      onClick={compact ? onTap : undefined}
       className={["globe", "spin", compact && "compact", lit && "hovering", familyLit && "fam-lit"].filter(Boolean).join(" ")}
       data-gx={C[0]} data-gy={C[1]} data-gr={R}
       onPointerDown={onPointerDown}
@@ -341,30 +412,38 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
             <stop offset=".6" stopColor="#e9e2d4" stopOpacity=".03" />
             <stop offset="1" stopColor="#e9e2d4" stopOpacity="0" />
           </radialGradient>
+          {/* critic 3: threads fade out towards the rim instead of running along it */}
+          <radialGradient id={`${idPrefix}-edge`} gradientUnits="userSpaceOnUse" cx={C[0]} cy={C[1]} r={r1(R)}>
+            <stop offset=".84" stopColor="#fff" />
+            <stop offset="1" stopColor="#000" />
+          </radialGradient>
+          {/* …and stop short of every name, including the hover's rim names and the group names */}
           <mask id={`${idPrefix}-ko`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
-            <rect width={W} height={H} fill="#fff" />
-            {Object.values(placed).map((p, i) => <rect key={i} x={r1(p.rect.x - 4)} y={r1(p.rect.y - 2)} width={r1(p.rect.w + 8)} height={r1(p.rect.h + 4)} rx="5" fill="#000" />)}
-            {titleKo && <rect x={titleKo.x} y={titleKo.y} width={titleKo.w} height={titleKo.h} rx="14" fill="#000" />}
+            <rect width={W} height={H} fill={`url(#${idPrefix}-edge)`} />
+            {knock.map((b, i) => <rect key={i} x={r1(b.x - 4)} y={r1(b.y - 2)} width={r1(b.w + 8)} height={r1(b.h + 4)} rx="5" fill="#000" />)}
           </mask>
         </defs>
         <circle cx={C[0]} cy={C[1]} r={r1(R)} fill={`url(#${idPrefix}-lit)`} />
         <path className="grat" d={grat} />
         <circle className="rim" cx={C[0]} cy={C[1]} r={r1(R)} />
+        {/* keyboard focus on the globe: a thin brass ring just outside the rim, gone while a school is hovered */}
+        <circle className="fring" cx={C[0]} cy={C[1]} r={r1(R + 8)} />
         {back.map((s) => (
           <circle key={s.id} className={["bk", lit?.has(s.id) && "lit", near.has(s.id) && "near"].filter(Boolean).join(" ")} cx={r1(P[s.id].x)} cy={r1(P[s.id].y)} r={compact ? 1.4 : 1.8} />
         ))}
         <g mask={`url(#${idPrefix}-ko)`}>
-          {paths.map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+          {paths.filter((p) => !p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
         </g>
+        {paths.filter((p) => p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
       </svg>
       <main inert={inert}>
         {front.map((s) => {
           const p = Q(s.id), st = states.get(s.id), v = st === "started" || st === "explored", pl = placed[s.id], n = near.get(s.id);
           const fade = pulled(s.id) ? Math.min(1, 0.15 + p.z) : Math.min(1, p.z / 0.18);
-          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel", under.has(s.id) && "under"].filter(Boolean).join(" ");
+          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel", (under.has(s.id) || crowd.has(s.id)) && "under"].filter(Boolean).join(" ");
           const why = n ? n.link.reason || n.reason : "";
           return (
-            <button key={s.id} type="button" className={cls} style={{ left: r1(p.x), top: r1(p.y), opacity: Math.round(fade * 100) / 100 }} data-id={s.id}
+            <button key={s.id} type="button" className={cls} style={{ left: r1(p.x), top: r1(p.y), opacity: Math.round(fade * 100) / 100 }} data-id={s.id} data-group={groupOf.get(s.id)}
               onClick={() => { hover(null); onOpen(s.id); }}
               onMouseEnter={() => hover(s.id)} onMouseLeave={() => unhover(s.id)}
               onFocus={() => hover(s.id)} onBlur={() => unhover(s.id)}
@@ -389,7 +468,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
           </span>
         ))}
         {regions.map((g) => (
-          <button key={g.id} type="button" className={famLit?.id === g.id ? "region on" : "region"} style={{ left: r1(g.x), top: r1(g.y) }}
+          <button key={g.id} type="button" className={famLit?.id === g.id ? "region on" : "region"} style={{ left: r1(g.x), top: r1(g.y) }} data-group={g.id}
             onClick={() => {
               if (famLit?.id === g.id) { setFamLit(null); return; }
               setFamLit({ id: g.id, ids: g.ids });

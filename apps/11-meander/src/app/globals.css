@@ -159,10 +159,10 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .card {
   position: absolute;
   left: 1010px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* critic 5: the card's top lines up with the header row; a long card fades at its bottom edge while it scrolls */
+  top: 26px;
   width: 386px;
-  max-height: 860px;
+  max-height: 848px;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--lift);
@@ -172,6 +172,7 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
   box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.55);
   scrollbar-width: thin;
 }
+.card.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent); mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
 /* one type scale for the card (#34-#36): heading 18 serif > body 15-16 > meta 13 */
 .sec { font: 400 18px/1.2 var(--serif); letter-spacing: -0.01em; color: var(--bone); margin-bottom: 10px; }
 .sec.first { margin-bottom: 12px; }
@@ -295,11 +296,9 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .stage.inside svg.threads path.focus { stroke-opacity: 0.3; stroke-width: 1; stroke-dasharray: none; }
 .card { transition: opacity 260ms ease 200ms, visibility 0s; }
 .stage.inside .card { opacity: 0; visibility: hidden; transition: opacity 200ms ease, visibility 0s 200ms; }
-/* stepping inside from the title: the whole title is the target, "step inside" is its keyboard button */
+/* stepping inside from the title: the whole title is the target; the card's "Step inside" is the keyboard way in */
 .title.can-enter { cursor: pointer; }
 .title .here { transition: box-shadow 200ms ease; }
-.title .enter { color: var(--bone); padding: 6px 4px; margin: -6px -4px; border-radius: 6px; text-decoration: underline; text-decoration-color: rgba(233, 226, 212, 0.35); text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color 160ms ease; }
-.title .enter:active { transform: none; }
 .title.can-enter:active h1 { transform: scale(0.99); }
 /* the card's way in */
 .enter-card { display: flex; align-items: baseline; gap: 10px; width: calc(100% + 24px); margin: -6px -12px 12px; padding: 10px 12px; border-radius: 12px; color: var(--brass); font: 500 15px/1.2 var(--sans); transition: transform 160ms var(--ease-out), background-color 160ms ease; }
@@ -372,7 +371,6 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 @media (hover: hover) and (pointer: fine) {
   .title.can-enter:hover .here { box-shadow: 0 0 0 11px rgba(211, 166, 108, 0.22); }
   .title.can-enter:hover h1, .idea > button:hover .tt { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; text-decoration-color: rgba(233, 226, 212, 0.5); }
-  .title .enter:hover, .title.can-enter:hover .enter { text-decoration-color: var(--bone); }
   .enter-card:hover { background: rgba(211, 166, 108, 0.08); }
   .lnk:hover u { border-color: var(--brass); }
   .lnk.back:hover { color: var(--bone); }
@@ -569,7 +567,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin .grat { fill: none; stroke: #e9e2d4; stroke-opacity: 0.045; stroke-width: 0.9; }
 .globe.spin .rim { fill: none; stroke: #e9e2d4; stroke-opacity: 0.12; stroke-width: 1; }
 /* keyboard focus on the globe itself: the rim lights in brass (arrow keys turn it) */
-.globe.spin:focus-visible .rim { stroke: var(--brass); stroke-opacity: 0.9; stroke-width: 2; }
+.globe.spin .fring { fill: none; stroke: var(--brass); stroke-width: 1.5; stroke-opacity: 0; stroke-dasharray: 2 6; stroke-linecap: round; }
+.globe.spin:focus-visible:not(.hovering) .fring { stroke-opacity: 0.85; }
 .globe.spin .bk { fill: #e9e2d4; fill-opacity: 0.14; }
 .globe.spin .bk.lit { fill-opacity: 0.55; }
 .globe.spin .bk.near { fill: var(--brass); fill-opacity: 0.5; }
@@ -584,7 +583,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin svg.threads path.th:not(.focus):not(.lit) { stroke-opacity: 0.06; }
 .globe.spin.hovering svg.threads path.th:not(.focus):not(.lit) { stroke-opacity: 0.03; }
 .globe.spin.hovering svg.threads path.th.lit { stroke-opacity: 0.8; stroke-width: 1.3; }
-.globe.spin.hovering .n:not(.lit) b { opacity: 0.45; }
+/* F6: dimmed names stay at 3:1 or better */
+.globe.spin.hovering .n:not(.lit) b { color: rgba(233, 226, 212, 0.55); }
 .globe.spin.hovering .n.lit b { color: var(--bone); }
 .globe.spin.hovering .n.lit .dot { opacity: 1; }
 /* a lit group keeps its names; everything else steps back to back-dot faintness; its threads at about 40% (critic r2) */
@@ -605,12 +605,12 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin .measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
 
 /* the phone's globe: 360 square above the list; targets at least 44 px (S4), a drag never scrolls the page */
-.spin-phone { height: 360px; margin: 4px -4px 12px; overflow: hidden; }
-.globe.spin.compact { position: relative; width: 360px; height: 100%; margin: 0 auto; }
-.globe.spin.compact svg.threads { width: 360px; height: 360px; }
+.spin-phone { height: 372px; margin: 0 -22px 6px; overflow: hidden; }
+.globe.spin.compact { position: relative; width: 390px; height: 100%; margin: 0 auto; }
+.globe.spin.compact svg.threads { width: 390px; height: 372px; }
 .globe.spin.compact .n b { font-size: 13px; }
-.globe.spin.compact .n .dot::after { inset: -20px; }
-.globe.spin.compact .n .lb::before { inset: -14px -10px; }
+/* a tap goes to the nearest school (onTap in spin-globe), so the buttons themselves take no taps */
+.globe.spin.compact .n { pointer-events: none; }
 .globe.spin.compact .region { font-size: 10px; letter-spacing: 0.12em; }
 .globe.spin.compact .region::before { inset: -17px -6px; }
 
@@ -619,10 +619,10 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .gindex .gt { margin: 0 0 10px 10px; }
 .gindex .gt h2 { margin: 0; font: 400 19px/1.2 var(--serif); color: var(--bone); }
 .gindex .gt p { margin: 3px 0 0; font-size: 12px; color: var(--quiet); }
-.gindex .gh { display: block; width: 100%; padding: 4px 10px; border-radius: 8px; font-size: 13.5px; color: rgba(233, 226, 212, 0.6); text-align: left; }
+.gindex .gh { display: block; width: 100%; padding: 5px 10px; border-radius: 8px; font-size: 15px; color: rgba(233, 226, 212, 0.84); text-align: left; }
 .gindex li.open > .gh { color: var(--brass); }
 .gindex .gl { margin: 2px 0 6px 10px; border-left: 1px solid rgba(233, 226, 212, 0.12); max-height: 280px; overflow-y: auto; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); padding-bottom: 18px; }
-.gindex .gl button { display: block; width: 100%; text-align: left; padding: 2px 12px; font-size: 13px; color: var(--quiet); border-radius: 6px; }
+.gindex .gl button { display: block; width: 100%; text-align: left; padding: 3px 12px; font-size: 14px; color: rgba(233, 226, 212, 0.8); border-radius: 6px; }
 .gindex .gl button.v { color: var(--brass); }
 .gindex button:focus-visible { outline-offset: 1px; }
 @media (hover: hover) {
@@ -634,31 +634,35 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .mbtn[aria-expanded="true"] { color: var(--bone); background: rgba(233, 226, 212, 0.08); }
 .mbtn:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
 /* the header reads "Meander · Music": the current topic, a place rather than a tab */
-.fcur { font: 400 20px/1 var(--serif); letter-spacing: -0.01em; color: rgba(233, 226, 212, 0.62); margin-left: -12px; }
-.fcur::before { content: "·"; margin-right: 10px; color: var(--faint); }
-.smscrim { position: fixed; inset: 0; background: rgba(8, 14, 12, 0.55); z-index: 40; touch-action: none; }
+.fcur { display: flex; align-items: center; gap: 7px; font: 400 20px/1 var(--serif); letter-spacing: -0.01em; color: rgba(233, 226, 212, 0.72); margin: -10px 0 -10px -12px; padding: 10px 8px 10px 0; border-radius: 8px; }
+.fcur::before { content: "·"; margin-right: 2px; color: var(--faint); }
+.fcur svg { margin-top: 3px; opacity: 0.8; }
+.fcur[aria-expanded="true"], .fcur:active { color: var(--bone); }
+.fcur:focus-visible { outline-offset: 0; }
+.smscrim { position: fixed; inset: 0; background: rgba(8, 14, 12, 0.86); z-index: 40; touch-action: none; }
 .sidemenu { position: fixed; top: 0; left: 0; bottom: 0; width: 340px; max-width: 86vw; z-index: 41; background: #1c2a26; border-right: 1px solid rgba(233, 226, 212, 0.1); padding: max(30px, env(safe-area-inset-top)) 26px max(30px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; box-shadow: 24px 0 60px rgba(0, 0, 0, 0.35); }
 .smhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
 .smtitle { font: 400 24px/1 var(--serif); color: var(--bone); }
 .smx { display: grid; place-items: center; width: 44px; height: 44px; margin: -12px -14px -12px 0; border-radius: 10px; color: var(--quiet); }
 .smx:focus-visible { outline-offset: 1px; }
-.smk { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(233, 226, 212, 0.5); margin: 0 0 8px; }
 .smt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; padding: 8px 12px; margin: 0 -12px; border-radius: 10px; font: 400 21px/1.2 var(--serif); color: rgba(233, 226, 212, 0.72); }
 .smt:focus-visible { outline-offset: 0; }
 .smt[aria-current="page"] { color: var(--bone); background: rgba(233, 226, 212, 0.07); }
 .smt[aria-current="page"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); margin-left: auto; }
-.smt.soon { align-items: baseline; min-height: 0; color: rgba(233, 226, 212, 0.34); font-size: 18px; }
-.smt.soon small { font: 11px/1 var(--sans); letter-spacing: 0.06em; color: rgba(233, 226, 212, 0.34); }
+/* F6: "soon" rows at 3:1 or better, still a step under the live topics */
+.smt.soon { align-items: baseline; min-height: 0; color: rgba(233, 226, 212, 0.52); font-size: 18px; }
+.smt.soon small { font: 11.5px/1 var(--sans); letter-spacing: 0.06em; color: rgba(233, 226, 212, 0.56); }
 .smshelf { margin: 0 0 18px; }
 .smshelf h3 { margin: 0 0 2px; font-size: 13px; font-weight: 400; color: var(--quiet); }
-.smthread { display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; padding: 14px; margin: 0 0 26px; border-radius: 12px; background: rgba(233, 226, 212, 0.05); border: 1px solid rgba(211, 166, 108, 0.25); }
-.smthread i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bone); box-shadow: 0 0 0 2px #1c2a26, 0 0 0 3.5px var(--brass); margin-top: 6px; }
-.smthread b { display: block; font: 400 19px/1.2 var(--serif); color: var(--bone); }
+/* critic 6: Your thread as a plain serif row, set apart from the shelves by a rule, not a box */
+.smthread { display: block; width: 100%; text-align: left; padding: 10px 12px; margin: 0 -12px 22px; border-radius: 10px; }
+.smthread + .smshelf { border-top: 1px solid var(--faint); padding-top: 18px; }
+.smthread b { display: block; font: 400 21px/1.2 var(--serif); color: var(--bone); }
 .smthread em { display: block; font-style: normal; font-size: 13px; color: var(--quiet); margin-top: 3px; }
 @media (hover: hover) and (pointer: fine) {
   .mbtn:hover, .smx:hover { color: var(--bone); background: rgba(233, 226, 212, 0.06); }
   .smt:not(.soon):hover { color: var(--bone); background: rgba(233, 226, 212, 0.06); }
-  .smthread:hover { background: rgba(233, 226, 212, 0.08); }
+  .smthread:hover, .fcur:hover { background: rgba(233, 226, 212, 0.06); color: var(--bone); }
 }
 .phone header .mbtn { margin: 0 -6px 0 -10px; }
-.phone .fcur { font-size: 18px; margin-left: 0; }
+.phone .fcur { font-size: 18px; margin: 0; padding: 0 8px 0 0; min-height: 44px; }

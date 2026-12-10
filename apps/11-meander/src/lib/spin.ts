@@ -91,9 +91,10 @@ export type SpinLabel = { left: number; top: number; text: "left" | "right" | "c
 /**
  * Calm labels for a turning globe: four places round the dot (outward side first), first one that hits nothing wins,
  * otherwise no label (the dot stays and shows its name on hover). Stable from frame to frame. Nodes come in priority
- * order; `dots` are the other visible dots (unlabelled ones), which a label keeps off too.
+ * order; `dots` are the other visible dots (unlabelled ones), which a label keeps off too, and `lines` are points along
+ * threads that must not run through a name (an open school's threads to its ring).
  */
-export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number, R = Infinity, dots: { id: string; x: number; y: number }[] = []): Record<string, SpinLabel> {
+export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, number], W: number, H: number, R = Infinity, dots: { id: string; x: number; y: number }[] = [], lines: { x: number; y: number }[] = []): Record<string, SpinLabel> {
   // canvas comment 3 (owner, 29 Nov): every name sits inside the globe; a box is in when all four corners are
   const corners = (b: Box) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]];
   const inGlobe = (b: Box) => corners(b).every(([x, y]) => Math.hypot(x - C[0], y - C[1]) <= R - 4);
@@ -101,12 +102,14 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
   const out: Record<string, SpinLabel> = {};
   const taken: Box[] = [];
   const hit = (a: Box, b: Box, pad: number) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
-  // a name that must show but fits nowhere goes where it covers least (the card and the screen edge count double)
+  // a name that must show but fits nowhere goes where it covers least (the card and the screen edge count double, and
+  // covering another name is worse than crossing a thread or a dot)
   const all = [...nodes, ...dots];
   const onDot = (n: SpinLabelIn, b: Box) => all.filter((m) => m.id !== n.id && m.x > b.x - 4 && m.x < b.x + b.w + 4 && m.y > b.y - 4 && m.y < b.y + b.h + 4).length;
+  const onLine = (b: Box) => lines.filter((p) => p.x > b.x - 3 && p.x < b.x + b.w + 3 && p.y > b.y - 3 && p.y < b.y + b.h + 3).length;
   const over = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  const leastBad = (n: SpinLabelIn, ts: SpinLabel[]) => ts.map((t) => ({ t, c: 200 * onDot(n, t.rect) +
-    2 * fixed.reduce((s, b) => s + over(t.rect, b), 0) + taken.reduce((s, b) => s + over(t.rect, b), 0) +
+  const leastBad = (n: SpinLabelIn, ts: SpinLabel[]) => ts.map((t) => ({ t, c: 200 * onDot(n, t.rect) + 40 * onLine(t.rect) +
+    2 * fixed.reduce((s, b) => s + over(t.rect, b), 0) + taken.reduce((s, b) => s + (over(t.rect, b) > 0 ? 5000 + over(t.rect, b) : 0), 0) +
     2 * (t.rect.w * t.rect.h - over(t.rect, { x: 4, y: 4, w: W - 8, h: H - 8 })) + (R < Infinity ? 3 * outside(t.rect) : 0) })).sort((p, q) => p.c - q.c)[0].t;
   for (const n of nodes) {
     const g = n.r + 7;
@@ -116,12 +119,19 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
     const below: SpinLabel = { left: -n.w / 2, top: g, text: "center", rect: { x: n.x - n.w / 2, y: n.y + g, w: n.w, h: n.h } };
     const side = (n.out ? n.out[0] : n.x - C[0]) >= 0 ? [right, left] : [left, right];
     const vert = n.out && n.out[1] > 0 ? [below, above] : [above, below];
-    const tries = n.out && Math.abs(n.out[1]) > Math.abs(n.out[0]) * 0.9 ? [vert[0], side[0], side[1], vert[1]] : [...side, ...vert];
+    // then the four diagonals, the outward ones first (a ring name whose straight spots are all taken)
+    const d = g * 0.75, ox = n.out ? n.out[0] : n.x - C[0], oy = n.out ? n.out[1] : n.y - C[1];
+    const diag = (sx: number, sy: number): SpinLabel => {
+      const x = sx > 0 ? n.x + d : n.x - d - n.w, y = sy > 0 ? n.y + d : n.y - d - n.h;
+      return { left: x - n.x, top: y - n.y, text: sx > 0 ? "left" : "right", rect: { x, y, w: n.w, h: n.h } };
+    };
+    const diags = [[1, 1], [1, -1], [-1, 1], [-1, -1]].sort((p, q) => (q[0] * ox + q[1] * oy) - (p[0] * ox + p[1] * oy)).map(([sx, sy]) => diag(sx, sy));
+    const tries = [...(n.out && Math.abs(n.out[1]) > Math.abs(n.out[0]) * 0.9 ? [vert[0], side[0], side[1], vert[1]] : [...side, ...vert]), ...diags];
     const ok = tries.find((t) =>
       t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
       !taken.some((b) => hit(t.rect, b, 4)) &&
       !fixed.some((b) => hit(t.rect, b, 6)) &&
-      !onDot(n, t.rect),
+      !onDot(n, t.rect) && !onLine(t.rect),
     ) ?? (n.must ? leastBad(n, tries) : undefined);
     if (ok) { out[n.id] = ok; taken.push(ok.rect); }
   }
@@ -132,14 +142,16 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
  * Pull-in (L65): an open school's neighbours leave their place on the sphere for a ring round it, each on the spoke
  * that points where it lives, spread so no two crowd. `dirs` are their directions from the focus (screen space,
  * any length); returns each one's spot on an ellipse (rx, ry) round C. Pure, so the ring is the same every time.
+ * Six or fewer spread almost evenly (slice 1 critic: Existentialism's four bunched low).
  */
 export function pullRing(dirs: { id: string; dx: number; dy: number }[], C: [number, number], rx: number, ry: number): Record<string, { x: number; y: number; out: [number, number] }> {
   const n = dirs.length;
   if (!n) return {};
   const a = dirs.map((d, i) => ({ id: d.id, t: Math.hypot(d.dx, d.dy) < 1e-3 ? (i / n) * 2 * Math.PI : Math.atan2(d.dy, d.dx) }))
     .sort((p, q) => p.t - q.t);
-  const gap = Math.min((2 * Math.PI) / n, 0.52);
-  for (let k = 0; k < 60; k++) {
+  // Few neighbours (six or fewer) spread evenly round the title, each still on its side; more keep a 30° minimum gap.
+  const gap = n <= 6 ? (0.86 * 2 * Math.PI) / n : Math.min((2 * Math.PI) / n, 0.52);
+  for (let k = 0; k < 200; k++) {
     for (let i = 0; i < n && n > 1; i++) {
       const p = a[i], q = a[(i + 1) % n];
       let d = q.t - p.t;

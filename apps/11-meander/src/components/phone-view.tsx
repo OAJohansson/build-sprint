@@ -14,6 +14,8 @@ import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
 import { useGlobeMode } from "@/lib/globe-proto";
 import { GlobeSwitch, SpinGlobe, type SpinVariant } from "./spin-globe";
+// shortcut: prototype only, Your thread directions behind ?thread=t1..t10; remove with the thread-proto folder.
+import { ThreadProtoPhone, ThreadProtoPhoneLead, ThreadProtoPicker, useThreadVariant } from "./thread-proto";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
@@ -33,6 +35,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
   // Phase 5 prototype (L62): a spin globe on top of the overview; B (pure spin) drops the list under it.
   const [gmode, setGmode] = useGlobeMode();
   const menuV = useMenuVariant();
+  const [tp, setTp] = useThreadVariant();
   const [menuOpen, setMenuOpen] = useState(false);
 
   // A new screen starts at the top, with keyboard focus on its heading.
@@ -46,7 +49,9 @@ export function PhoneView({ nav }: { nav: Nav }) {
   }, [focus, thinker, threadOpen, inside, nav.view, field.id]);
 
   let body: React.ReactNode;
-  if (threadOpen) {
+  if (threadOpen && tp) {
+    body = <ThreadProtoPhone nav={nav} v={tp} headingRef={heading} />;
+  } else if (threadOpen) {
     body = (
       <section className="pcard" style={{ position: "relative" }} aria-label="Your thread">
         <ThreadSections nav={nav} headingRef={heading} />
@@ -207,6 +212,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
         {menuV ? <span className="fcur">{field.words.field}</span> : <FieldSwitch nav={nav} />}
       </header>
       <MenuBar nav={nav} phone noThread={!!menuV} />
+      {tp && <ThreadProtoPhoneLead nav={nav} v={tp} />}
       {menuV && <SideMenu nav={nav} variant={menuV} open={menuOpen} onClose={() => setMenuOpen(false)} />}
       {gmode !== "flat" && !threadOpen && !school && nav.view !== "timeline" ? (
         <main>
@@ -220,6 +226,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
         <main>{body}</main>
       )}
       <GlobeSwitch mode={gmode} setMode={setGmode} />
+      {tp && <ThreadProtoPicker v={tp} set={setTp} />}
     </div>
   );
 }

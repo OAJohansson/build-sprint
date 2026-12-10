@@ -18,6 +18,8 @@ import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
 import { useGlobeMode } from "@/lib/globe-proto";
 import { GlobeIndex, GlobeSwitch, SpinGlobe, type SpinVariant } from "./spin-globe";
+// shortcut: prototype only, Your thread directions behind ?thread=t1..t10; remove with the thread-proto folder.
+import { ThreadProtoPanel, ThreadProtoPicker, ThreadProtoStage, useThreadVariant } from "./thread-proto";
 
 const W = 1440, H = 900;
 // SSR and the browser must print the same numbers, so positions are rounded to 0.1 px.
@@ -89,6 +91,7 @@ function useLayout(field: Field, focus: string | null, hasCard: boolean) {
 export function GlobeView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, pick, states, view, field } = nav;
   const menuV = useMenuVariant();
+  const [tp, setTp] = useThreadVariant();
   const [menuOpen, setMenuOpen] = useState(false);
   const { getSchool, getThinker, links, metaLine, words } = field;
   const { ORDER } = sphereOf(field);
@@ -402,7 +405,10 @@ export function GlobeView({ nav }: { nav: Nav }) {
           </p>
         )}
 
-        {threadOpen ? (
+        {tp && <ThreadProtoStage nav={nav} v={tp} />}
+        {threadOpen && tp ? (
+          <ThreadProtoPanel nav={nav} v={tp} cardRef={cardRef} headingRef={threadH} />
+        ) : threadOpen ? (
           <aside className="card" id="thread-panel" aria-label="Your thread" ref={cardRef}>
             <ThreadSections nav={nav} headingRef={threadH} />
           </aside>
@@ -416,6 +422,7 @@ export function GlobeView({ nav }: { nav: Nav }) {
           </aside>
         ) : null}
       </div>
+      {tp && <ThreadProtoPicker v={tp} set={setTp} />}
     </div>
   );
 }

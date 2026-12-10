@@ -1,0 +1,99 @@
+# Your thread: ten directions (Discover, 10 Dec)
+
+The job (brief addendum): after a week of wandering, find out what you can still recall, across
+philosophy and music, without it turning into homework. Every direction uses the same engine
+(L70–L73): questions made only from graded links, ideas and thinkers of schools you opened; recall
+in your head (typing optional), reveal the sourced answer, mark got it / partly / not yet; due 2 days
+after opening, then about 2 → 5 → 14 → 30 days, "not yet" back in 2; at most 2 per visit; skip is one
+action; no scores or streaks. The fake week is the same everywhere: 8 schools over 9 days (Stoicism,
+Existentialism, Phenomenology, Buddhist Philosophy; Disco, House, Funk, Techno), 4 things already
+recalled, and today's two due questions are "What grew out of Disco?" and "What did Existentialism
+push against?". What varies is where and when it asks, how progress and recall show together, and
+how the reveal feels.
+
+Live: `pnpm -F 11-meander dev --port 3111`, then `/?menu=m1&thread=t1` … `t10` (add `&globe=a4` for
+the signed-off globe). Open Your thread from the side menu. The picker at the bottom flips
+directions (keys 1–9, 0; Shift+←/→). `&tdata=empty` or `&tdata=one` shows the empty and one-school
+states. Seeds (design-session step 1) pushed four of them: a two-layer seed → T3, an "E" for
+editorial → T5, an all-lowercase light one → T2, a doubled letter (repeats) → T8.
+
+**T1 · Panel (the safe baseline).** Today's panel with a "From your thread" block on top: two
+questions, each with a line to type on, Show the answer, Not now; below, Next from here and what
+you've started, grouped by topic, each school with three small marks (filled kept, half partly,
+dashed due). *Asks:* only inside the panel. *Progress:* top line "4 things recalled, from 3 places",
+"8 started" under it. *Bets on* the place people already look. *Risk:* nothing tells you there's
+something to recall until you open the panel, so it may rarely be answered.
+Shots: `t1-laptop-ask.png`, `t1-laptop-reveal.png`, `t1-phone.png`.
+
+**T2 · Quiet line.** One small brass-dot line top right of the globe, "2 things to recall"; ignoring
+it costs nothing. Clicking opens the panel as one question at a time in large serif ("1 of 2"), with
+what you're in the middle of below the rule. *Asks:* a quiet line on opening, then the panel.
+*Progress:* the recalled line sits under the question, the list after. *Bets on* a cue that's
+visible but never in the way (the brief's recommendation d). *Risk:* a line in the corner is easy to
+never notice; one-at-a-time hides the second question.
+Shots: `t2-laptop-ask.png` (the line), `t2-laptop-open.png`, `t2-laptop-reveal.png`, `t2-phone-ask.png`.
+
+**T3 · Edge card.** A small card on the globe's lower right edge, where the school card would go:
+"What grew out of Disco?", Show the answer, Not now, "1 more after this". The panel becomes progress
+only (each school: "2 kept", "1 to recall", "not asked yet"). *Asks:* on the overview, beside the map.
+*Bets on* asking at the moment you're already looking at the globe. *Risk:* a card on the map every
+visit can start to feel like a notification; it competes with the school card's place.
+Shots: `t3-laptop-ask.png`, `t3-laptop-reveal.png`, `t3-phone-ask.png`.
+
+**T4 · Rings.** On the globe itself: a brass ring round each school you opened; a full ring stayed
+with you, a broken (dashed) ring is fading. Pick a broken ring and the question opens beside it, so
+the answer often sits on the globe in view (German Idealism, under Existentialism). A line under the
+globe says "1 fading in Music". The panel lists the same rings. *Asks:* on the map, where the school
+is. *Progress:* is the map. *Bets on* place memory (the persona remembers what they see).
+*Risk:* only the topic on screen shows; rings on the back of the globe can't be seen; it draws on
+top of a globe another session is building (read-only here).
+Shots: `t4-laptop-ask.png`, `t4-laptop-reveal.png`, `t4-phone.png`.
+
+**T5 · Page.** Your thread as a morning page over a dimmed globe: the date, a sentence about your
+week ("You started at Stoicism 9 days ago…"), "Two to bring back" as writing prompts with a ruled
+line, "See what the map says", then "What has stayed" as plain sentences ("Stoicism pushed against
+Aristotle and the Peripatetics · recalled Tuesday") and where you are. *Asks:* only when you open it.
+*Progress:* written, not counted. *Bets on* writing it down (generation) and a calm, journal feel.
+*Risk:* a page of prose with writing lines is the closest of the ten to homework.
+Shots: `t5-laptop-ask.png`, `t5-laptop-reveal.png`, `t5-phone.png`.
+
+**T6 · Strand.** The thread drawn as a literal strand down the panel, newest at the top, a knot per
+school: tied (filled brass) when it stayed, loose (dashed) when it's fading, a plain dot when not
+asked yet. A loose knot opens its question in place. Top line "3 knots tied, 2 working loose".
+*Asks:* in the panel, on the strand. *Bets on* the product's own metaphor (Meander, the thread) making
+recall feel like tending something. *Risk:* the metaphor needs reading; "knots" is a new word to learn.
+Shots: `t6-laptop-ask.png`, `t6-laptop-reveal.png`, `t6-phone.png`.
+
+**T7 · Timeline.** Your own days as a sheet along the bottom, the globe still above it: each school
+you opened steps up a row at its day, today is a brass mark with "Today · 2 to recall", and to its
+right what comes back on Friday and Saturday. The question opens from Today. Phone: the days as a
+column. *Asks:* from today's mark. *Progress:* the past (filled = recalled) and the future (rings =
+comes back) on one line. *Bets on* seeing the spacing itself, so "comes back Saturday" feels like a
+plan, not debt. *Risk:* heaviest of the ten; it takes the bottom third of the screen.
+Shots: `t7-laptop-ask.png`, `t7-laptop-reveal.png`, `t7-phone.png`.
+
+**T8 · Deck.** A small stack of cards in the panel: the front asks, "Turn it over" flips it (300 ms,
+a fade under reduced motion), the back is the sourced answer, then the three marks. Two piles below,
+Kept and Coming back; the list folds away under "What you're in the middle of". *Asks:* in the panel.
+*Bets on* a physical, game-like gesture. *Risk:* flashcards are what Sam already knows as study, the
+Anki feel the brief warns about.
+Shots: `t8-laptop-ask.png`, `t8-laptop-reveal.png`, `t8-phone.png`.
+
+**T9 · Talk.** The thread asks like a person: "Last Thursday you were in Disco. What grew out of
+it?", a reply line on the right ("Answer, or just think it…", Show me), then the answer and "How
+close were you?". Earlier days sit above in grey ("Tuesday · Where did House come from? You had it.").
+*Asks:* in the panel, as a conversation. *Progress:* one line at the foot that opens the list.
+*Bets on* the Socratic feel the persona already likes from Claude. *Risk:* feels like a chatbot
+pretending; it has no AI behind it, which may disappoint.
+Shots: `t9-laptop-ask.png`, `t9-laptop-reveal.png`, `t9-phone.png`.
+
+**T10 · Ledger.** Each school sits under Fading, Still with you or Not asked yet; a fading row shows
+its question in the row itself and reveals in place; got it moves the school up to Still with you.
+*Asks:* in the panel, inside the school row. *Progress:* the sorting is the progress ("3 still with
+you · 2 fading · 3 not asked yet"). *Bets on* the honest top line being the whole layout. *Risk:*
+three labelled bins read closest to a scorecard.
+Shots: `t10-laptop-ask.png`, `t10-laptop-reveal.png`, `t10-phone.png`.
+
+Contact sheets: `contact-sheet-1.png` (T1–T5), `contact-sheet-2.png` (T6–T10). Scripts:
+`checks/shots.mjs` (laptop 1440 × 900, phone 390 × 844, `?globe=a4&menu=m1&thread=tN`) and
+`checks/sheet.mjs`.

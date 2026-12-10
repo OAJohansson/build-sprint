@@ -1150,6 +1150,7 @@ sustained / struck on the drums part, labelled as rough.
 
 | # | Question | Answer | Log |
 | --- | --- | --- | --- |
+| 1 | Melody & FX: listening tools now, or a big model on the Mac first? | Listening tools now (sustained / struck, centre / wide, bands), the PM's recommendation; a big text-prompted model stays a later experiment on owned songs | L301 |
 
 ## Things to keep
 

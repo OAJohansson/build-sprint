@@ -112,3 +112,22 @@ haven't heard of and open it". Bar: under 30 s each, and the tester says whether
 half cost them anything.
 
 **Design critic:** the picked globe, fixed five-point scorecard. Target 9/10, not a blocker.
+
+## Your thread: recall, not only progress (10 Dec, design workstream, L70)
+
+Proposed by `discovery` in `brief-your-thread.md` §5; the PM adopted them as written. Agent rows are
+run by `user-tester`, `data-evals` or an independent grader, never the builder. Owner rows come from
+the owner's own week of use, read from localStorage at the final review.
+
+| # | Check | Run by | Bar | Result |
+| --- | --- | --- | --- | --- |
+| T1 | Loop works: explore 2 schools, skip 3 days (test switch), answer a due question, see the answer | user-tester | 3 of 3 runs | |
+| T2 | Still play: tester never calls it homework, a test or a chore | user-tester | 3 of 3 runs | |
+| T3 | Never in the way: no question in front of the map, globe or a card; skip is one action | user-tester | every view | |
+| T4 | Accuracy: every question and answer traces to a graded link, idea or thinker | independent grader | 100%, 0 invented | |
+| T5 | Honest progress: the top line counts what you recalled; opened is shown apart | design-critic + user-tester | yes | |
+| T6 | Time logic: due dates and gaps unit-tested (normal, midnight, month end, empty, long gap) | `pnpm -F 11-meander test` | all pass | |
+| T7 | Retention (owner): questions asked again ≥ 2 days later, self-marked "got it" | owner's use | ≥ 60% by day 7 | |
+| T8 | Answered at all (owner, riskiest assumption): shown questions answered, not skipped | owner's use | ≥ 50%, on ≥ 3 days | |
+
+**Design critic:** the picked Your thread screen, fixed five-point scorecard. Target 9/10, not a blocker.

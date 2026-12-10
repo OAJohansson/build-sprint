@@ -962,3 +962,13 @@ a browser, but all are trained on acoustic kits, so house claps and hats are the
 splits Melody & FX into chords / lead / pads / FX, so listening tools (sustained vs struck, centre
 vs wide, bands) are the likely route there. Kickoff pack drafted in `kickoff.md`; questions to the
 owner one at a time.
+
+### 10 Dec: test songs in
+
+Cambridge-MT's Cloudflare check blocks any browser Claude drives (in-app and Claude in Chrome), so
+the owner downloaded the multitracks by hand into `apps/07-six-am/Music files/` (now in
+`.gitignore`, never committed). Three songs, not four: Riesling comes as two zips of one song
+(drums in part 1, synths and FX in part 2). Riesling (125 bpm: kick, 3 snares, hi-hat, shakers,
+congas, crash, 15 percussion) and Tgheer (kick, 2 claps, 3 snares, hat, shaker, bass, synths, SFX)
+give per-sound drum truth; the Chardonnay remix has kick and snare on one track, so it grades hats,
+percussion and the Melody & FX views (synths, pianos, SFX, vox).

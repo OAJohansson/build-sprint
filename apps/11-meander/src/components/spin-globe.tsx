@@ -334,13 +334,15 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(id)] as const) : []);
   const wantedIds = new Set(wanted.map((w) => w.id));
   const plain = front.filter((s) => !wantedIds.has(s.id) && !crowd.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
-  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []), compact ? { sidesOnly: true, dotPad: 12 } : {});
+  // A name keeps 10 px off any other school's dot on the laptop (critic r4: "Drum and bass" ran into Techno's dot and
+  // read as one line), 12 px on the phone.
+  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []), compact ? { sidesOnly: true, dotPad: 12 } : { dotPad: 10 });
   // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does.
   const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - 3 && d.x < b.x + b.w + 3 && d.y > b.y - 3 && d.y < b.y + b.h + 3)).map((d) => d.id));
 
   const paths = field.links.map((l) => {
     const isF = l.from === focus || l.to === focus;
-    const cls = ["th", isF && "focus", isF && l.type === "against" && "against", isF && l.type === "built-then-against" && "mixed", !!focus && !isF && "rest", lit && lit.has(l.from) && lit.has(l.to) && (hoverId === l.from || hoverId === l.to || !!familyLit) && "lit"]
+    const cls = ["th", isF && "focus", isF && l.type === "against" && "against", isF && l.type === "built-then-against" && "mixed", !!focus && !isF && "rest", lit && lit.has(l.from) && lit.has(l.to) && (hoverId === l.from || hoverId === l.to) && !familyLit && "lit", !!familyLit && familyLit.has(l.from) && familyLit.has(l.to) && "grp"]
       .filter(Boolean).join(" ");
     const key = `${l.from}-${l.to}`;
     if (pullOn && isF) return { key, cls, free: true, d: ringThreads.get(l.from === focus ? l.to : l.from)?.d ?? "" };
@@ -354,38 +356,52 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
 
   const grat = graticule(rot, C, R);
 
-  // The picked group's name (L68: only while a group is picked; at rest the list names the groups). It sits at the middle
-  // of its lit front members, or the nearest spot round it where it touches no name or dot and the schools nearest it
-  // are its own (F1); a group spread round the globe gets it beside its biggest cluster instead.
+  // The picked group's name (L68). The lighting already shows which schools belong (T87), so the name only has to sit
+  // by a lit cluster of its own, and never read as one school's caption (critic r4): at the cluster's centre when
+  // there is room, otherwise just inside the rim nearest the cluster. Either way it keeps well clear of every name
+  // and dot, off the group's threads where it can, and within reach of a member (70 px laptop, 40 px phone).
   let region: { id: string; name: string; x: number; y: number; w: number; h: number } | null = null;
   // A school under the pointer is the story while it lasts, so the name steps aside (L68: none on a school hover).
   if (pickedGroup && !hoverId) {
     const g = pickedGroup, ids = familyLit!;
-    const on = g.schools.filter((m) => P[m.id].z > 0.2);
-    const visible = front.filter((m) => !crowd.has(m.id) && !under.has(m.id));
-    const taken = Object.values(placed).map((p) => p.rect);
+    const on = front.filter((m) => ids.has(m.id) && P[m.id].z > 0.2 && !crowd.has(m.id) && !under.has(m.id));
+    const names = Object.values(placed).map((p) => p.rect);
     const w = g.name.length * (compact ? 7.5 : 9.6) + 8, h = compact ? 12 : 16, maxD = compact ? 40 : 70;
-    const offsets = [[0, 0], ...[24, 46, 70].flatMap((d) => Array.from({ length: 8 }, (_, i) => [Math.round(d * 1.6 * Math.cos((i * Math.PI) / 4)), Math.round(d * Math.sin((i * Math.PI) / 4))]))];
+    const threadPts = field.links.filter((l) => ids.has(l.from) && ids.has(l.to) && P[l.from].z > SEEN && P[l.to].z > SEEN)
+      .flatMap((l) => arcPoints(V[l.from], V[l.to], rot, C, R, 24));
     const mid = (ms: typeof on) => [ms.reduce((t, m) => t + P[m.id].x, 0) / ms.length, ms.reduce((t, m) => t + P[m.id].y, 0) / ms.length];
-    // the first spot round (cx, cy) that touches no name or dot and whose k nearest visible schools are all members
-    const around = ([cx, cy]: number[], k: number) => offsets.map(([dx, dy]) => ({ x: cx + dx, y: cy + dy })).find(({ x, y }) => {
+    const fits = (x: number, y: number, clearOfThreads: boolean) => {
       const box = { x: x - w / 2, y: y - h / 2, w, h };
-      const hits = (b: Box) => box.x < b.x + b.w + 8 && b.x < box.x + box.w + 8 && box.y < b.y + b.h + 5 && b.y < box.y + box.h + 5;
-      if (Math.hypot(x - C[0], y - C[1]) >= R - w / 2 || taken.some(hits) || fixed.some(hits) || front.some((m) => hits({ x: P[m.id].x - 6, y: P[m.id].y - 6, w: 12, h: 12 }))) return false;
-      // measured from the name's box, so a long name's far end counts too
-      const nearest = visible.map((m) => ({ m, d: Math.hypot(Math.max(box.x - P[m.id].x, 0, P[m.id].x - box.x - box.w), Math.max(box.y - P[m.id].y, 0, P[m.id].y - box.y - box.h)) }))
-        .sort((p, q) => p.d - q.d).slice(0, k);
-      return nearest.length > 0 && nearest[0].d <= maxD && nearest.every(({ m }) => ids.has(m.id));
-    });
-    let spot = on.length ? around(mid(on), Math.min(3, on.length)) : undefined;
-    // A group spread round the globe (Modern) has other schools at its middle, so the name would lie there; it goes
-    // beside its biggest close cluster instead (members within 130 px of one another), nearest the middle first.
-    if (!spot && on.length > 1) {
-      const [mx, my] = mid(on);
-      const clusters = on.map((a) => on.filter((m) => Math.hypot(P[m.id].x - P[a.id].x, P[m.id].y - P[a.id].y) < 130))
-        .sort((p, q) => q.length - p.length || Math.hypot(...[mid(p)[0] - mx, mid(p)[1] - my]) - Math.hypot(...[mid(q)[0] - mx, mid(q)[1] - my]));
-      for (const c of clusters) if ((spot = around(mid(c), Math.min(3, c.length)))) break;
-    }
+      const hits = (b: Box, px: number, py: number) => box.x < b.x + b.w + px && b.x < box.x + box.w + px && box.y < b.y + b.h + py && b.y < box.y + box.h + py;
+      if ([[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].some(([cx, cy]) => Math.hypot(cx - C[0], cy - C[1]) > R - 6)) return false;
+      // wide margins round names and dots, so it never sits tucked under or beside one school as if it were its caption
+      if (names.some((b) => hits(b, 20, 16)) || fixed.some((b) => hits(b, 8, 5)) || front.some((m) => hits({ x: P[m.id].x, y: P[m.id].y, w: 0, h: 0 }, 16, 12))) return false;
+      if (clearOfThreads && threadPts.some((q) => q.x > box.x - 3 && q.x < box.x + w + 3 && q.y > box.y - 3 && q.y < box.y + h + 3)) return false;
+      const reach = Math.min(...on.map((m) => Math.hypot(Math.max(box.x - P[m.id].x, 0, P[m.id].x - box.x - w), Math.max(box.y - P[m.id].y, 0, P[m.id].y - box.y - h))));
+      return reach <= maxD;
+    };
+    // the clusters: the whole group on the front, then members within 130 px of one another, biggest first
+    const clusters = on.length ? [on, ...on.map((a) => on.filter((m) => Math.hypot(P[m.id].x - P[a.id].x, P[m.id].y - P[a.id].y) < 130)).sort((p, q) => q.length - p.length)] : [];
+    // "the centre": the middle itself, then spots up to 48 px across and 36 px up or down from it, nearest first
+    const centre = [-4, -3, -2, -1, 0, 1, 2, 3, 4].flatMap((i) => [-3, -2, -1, 0, 1, 2, 3].map((j) => [i * 12, j * 12])).sort((p, q) => Math.hypot(p[0], p[1] * 1.4) - Math.hypot(q[0], q[1] * 1.4));
+    const atCentre = (strict: boolean) => {
+      for (const c of clusters) { const [cx, cy] = mid(c); for (const [dx, dy] of centre) if (fits(cx + dx, cy + dy, strict)) return { x: cx + dx, y: cy + dy }; }
+    };
+    const atRim = (strict: boolean) => {
+      for (const c of clusters) {
+        const [cx, cy] = mid(c), t0 = Math.atan2(cy - C[1], cx - C[0]);
+        for (let i = 0; i <= 30; i++) for (const sgn of i ? [1, -1] : [1]) {
+          const t = t0 + sgn * i * (Math.PI / 60), ux = Math.cos(t), uy = Math.sin(t);
+          // the farthest point in that direction where the whole name is still inside the rim
+          let r = R - 10;
+          while (r > 0 && [[-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]].some(([dx, dy]) => Math.hypot(ux * r + dx, uy * r + dy) > R - 8)) r -= 2;
+          const x = C[0] + ux * r, y = C[1] + uy * r;
+          if (fits(x, y, strict)) return { x, y };
+        }
+      }
+    };
+    // the centre first, off the threads if it can be (the knock-out mask breaks any thread behind it otherwise)
+    const spot = atCentre(true) ?? atCentre(false) ?? atRim(true) ?? atRim(false);
     if (spot) region = { id: g.id, name: g.name, x: spot.x, y: spot.y, w, h };
   }
 
@@ -422,7 +438,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     <div
       ref={wrap}
       onClick={compact ? onTap : undefined}
-      className={["globe", "spin", compact && "compact", lit && "hovering", familyLit && "fam-lit"].filter(Boolean).join(" ")}
+      className={["globe", "spin", compact && "compact", lit && !familyLit && "hovering", familyLit && "fam-lit"].filter(Boolean).join(" ")}
       data-gx={C[0]} data-gy={C[1]} data-gr={R}
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}
@@ -512,15 +528,34 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
 
 /** The whole map as a list beside the globe, titled "Genre groups" or "Eras" (L66); at rest it is what names the
  * groups (L68). Hovering or focusing a row picks that group for as long as it lasts; a click keeps it picked, turns the
- * globe to it and lists its schools. */
-export function GlobeIndex({ field, onPick, onTurn, onOpen, states }: {
-  field: Field; onPick: (id: string | null) => void; onTurn: (v: Vec3) => void; onOpen: (id: string) => void; states: Map<string, SchoolState>;
+ * globe to it and lists its schools.
+ *
+ * `onEdge` gets the right edge of the list's visible text (title, hint and group names, in stage px), so the laptop can
+ * centre the globe in the room the eye sees, not the room the list's box takes (critic r4). */
+export function GlobeIndex({ field, onPick, onTurn, onOpen, onEdge, states }: {
+  field: Field; onPick: (id: string | null) => void; onTurn: (v: Vec3) => void; onOpen: (id: string) => void; onEdge?: (x: number) => void; states: Map<string, SchoolState>;
 }) {
   const groups = groupsOf(field);
   const [open, setOpen] = useState<string | null>(null);
   const heading = field.families.length ? "Genre groups" : "Eras";
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el || !onEdge) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect(), k = r.width / (el.offsetWidth || 1);
+      if (!r.width) return;
+      const range = document.createRange();
+      const right = Math.max(...[...el.querySelectorAll(".gt h2, .gt p, .gh span")].map((t) => { range.selectNodeContents(t); return range.getBoundingClientRect().right; }));
+      onEdge(Math.round(el.offsetLeft + (right - r.left) / k));
+    };
+    measure();
+    let alive = true;
+    document.fonts?.ready.then(() => alive && measure());
+    return () => { alive = false; };
+  }, [field.id]); // eslint-disable-line react-hooks/exhaustive-deps -- measured once per topic (the text only changes with it)
   return (
-    <nav className="gindex" aria-label={heading} onPointerDown={(e) => e.stopPropagation()} onMouseLeave={() => onPick(open)}
+    <nav ref={nav} className="gindex" aria-label={heading} onPointerDown={(e) => e.stopPropagation()} onMouseLeave={() => onPick(open)}
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onPick(open); }}>
       <div className="gt">
         <h2>{heading}</h2>

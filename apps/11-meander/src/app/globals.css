@@ -581,7 +581,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin .bk.near { fill: var(--brass); fill-opacity: 0.5; }
 .globe.spin .n b { color: rgba(233, 226, 212, 0.68); }
 /* critic r2–r3: the relation under a ring name is quieter by weight, not by fading, so the names carry the ring */
-.globe.spin .n.t1 em { font-size: 12.5px; font-weight: 300; color: rgba(233, 226, 212, 0.9); }
+.globe.spin .n.t1 em { font-size: 12.5px; font-weight: 400; color: var(--bone); }
 /* a hovered school whose threads all run round the back says how many */
 .globe.spin .n em.rb { font-size: 12.5px; color: rgba(233, 226, 212, 0.72); }
 /* a front school without room for its name: a dimmer dot, its name on hover or keyboard focus */
@@ -605,7 +605,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin.fam-lit .n:not(.lit) .dot { opacity: 0.22; }
 .globe.spin.fam-lit .n.lit b { opacity: 1; color: var(--bone); }
 .globe.spin.fam-lit .n.lit .dot { opacity: 1; }
-.globe.spin.fam-lit svg.threads path.th.lit { stroke-opacity: 0.32; stroke-width: 1; }
+/* T88: in group state the group's threads keep their resting faintness and the rest step back; the lit dots and names carry it */
+.globe.spin.fam-lit svg.threads path.th:not(.grp) { stroke-opacity: 0.03; }
 /* hover (28 Nov): a linked school round the back, named just inside the rim while the hover lasts */
 .globe.spin .rimn { pointer-events: none; }
 .globe.spin .rimn b { font-size: 14px; color: var(--bone); }
@@ -616,6 +617,11 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 
 /* the phone's globe: 360 square above the list; targets at least 44 px (S4), a drag never scrolls the page */
 .spin-phone { height: 372px; margin: 0 -22px 6px; overflow: hidden; }
+/* a picked group (critic r4): the globe stays pinned while its heading and schools sit right under it in the list */
+.phone-globe.picked { position: sticky; top: 0; z-index: 3; margin: 0 -22px; padding: 0 22px 2px; background: #17221f; box-shadow: 0 10px 14px -12px rgba(0, 0, 0, 0.6); }
+.grpline { margin: -4px 0 0; font-size: 14px; color: var(--quiet); display: flex; align-items: center; gap: 6px; }
+.grpline span { color: var(--brass); }
+.grpline button { min-height: 44px; padding: 0 10px; margin-left: -10px; color: var(--bone); text-decoration: underline; text-underline-offset: 3px; }
 .globe.spin.compact { position: relative; width: 390px; height: 100%; margin: 0 auto; }
 .globe.spin.compact svg.threads { width: 390px; height: 372px; }
 .globe.spin.compact .n b { font-size: 13px; }
@@ -630,7 +636,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .gindex .gt p { margin: 3px 0 0; font-size: 12px; color: var(--quiet); }
 .gindex .gh { display: block; width: 100%; padding: 5px 10px; border-radius: 8px; font-size: 15px; color: rgba(233, 226, 212, 0.84); text-align: left; }
 .gindex li.open > .gh { color: var(--brass); }
-.gindex .gl { margin: 2px 0 6px 10px; border-left: 1px solid rgba(233, 226, 212, 0.12); max-height: 280px; overflow-y: auto; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); padding-bottom: 18px; }
+.gindex .gl { margin: 2px 0 6px 10px; border-left: 1px solid rgba(233, 226, 212, 0.12); max-height: 212px; overflow-y: auto; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); padding-bottom: 18px; }
 .gindex .gl button { display: block; width: 100%; text-align: left; padding: 3px 12px; font-size: 14px; color: rgba(233, 226, 212, 0.8); border-radius: 6px; }
 .gindex .gl button.v { color: var(--brass); }
 .gindex button:focus-visible { outline-offset: 1px; }

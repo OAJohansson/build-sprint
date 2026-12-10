@@ -20,9 +20,10 @@ const W = 1440, H = 900;
 const HEADER = { x: 0, y: 0, w: W, h: 84 };
 const LIST = { x: 30, y: 96, w: 290, h: 780 };
 const CARD = { x: 990, y: 0, w: 450, h: H };
-/** critic 2–3: on the overview the globe sits with equal space either side, between the list's right edge (44 + 230)
- * and the stage's right edge, and a little bigger. */
-const OVERVIEW = { C: [857, 488] as [number, number], R: 384 };
+/** critic 2–4: on the overview the globe sits with equal space either side, between the right edge of the list's
+ * visible text (measured per topic; 274, the list's box, until then) and the stage's right edge, and a little bigger. */
+const OVERVIEW_R = 384, OVERVIEW_Y = 488;
+const overviewAt = (edge: number) => ({ C: [Math.round((edge + W) / 2), OVERVIEW_Y] as [number, number], R: OVERVIEW_R });
 
 /** A scrolling card fades at its bottom edge while there is more below (critic 5). */
 function useScrollFade() {
@@ -65,6 +66,8 @@ export function GlobeView({ nav }: { nav: Nav }) {
   const picked = grp.field === field.id ? grp.id : null;
   const setPicked = (id: string | null) => setPickState({ field: field.id, id });
   const [turn, setTurnTo] = useState<{ v: Vec3; n: number; field: string } | null>(null);
+  const [edge, setEdge] = useState<{ field: string; x: number } | null>(null);
+  const overview = overviewAt(edge?.field === field.id ? edge.x : 274);
   const turnTo = turn?.field === field.id ? turn : null;
 
   // Re-measure (timeline, knot) when fonts arrive or the window changes (e.g. from phone width to desktop).
@@ -174,13 +177,13 @@ export function GlobeView({ nav }: { nav: Nav }) {
         </header>
 
         {showList && (
-          <GlobeIndex key={`list-${field.id}`} field={field} states={states} onPick={setPicked} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1, field: field.id }))} />
+          <GlobeIndex key={`list-${field.id}`} field={field} states={states} onPick={setPicked} onEdge={(x) => setEdge({ field: field.id, x })} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1, field: field.id }))} />
         )}
 
         <SpinGlobe
           key={field.id}
           field={field} focus={focus} states={states} onOpen={openFromGlobe} onHover={setHovered}
-          C={C} R={R} overview={OVERVIEW} W={W} H={H} inert={inside || timeline} picked={focus ? null : picked} turnTo={turnTo} idPrefix="desk"
+          C={C} R={R} overview={overview} W={W} H={H} inert={inside || timeline} picked={focus ? null : picked} turnTo={turnTo} idPrefix="desk"
           fixed={[HEADER, ...(hasCard ? [CARD] : []), ...(showList ? [LIST] : [])]}
         >
           {titleEl}

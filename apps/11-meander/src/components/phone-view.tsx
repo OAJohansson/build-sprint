@@ -37,17 +37,25 @@ export function PhoneView({ nav }: { nav: Nav }) {
   const opener = useRef<HTMLElement | null>(null);
   const toggleMenu = (e: React.MouseEvent<HTMLElement>) => { opener.current = e.currentTarget; setMenuOpen((o) => !o); };
   // L68 on the phone: with no hover, a tap on a group's heading in the list picks it (lights its schools, shows its
-  // name, turns the globe to it and brings the globe into view); a second tap lets it go.
+  // name and turns the globe to it); a second tap, or Clear under the globe, lets it go. While it is picked the globe
+  // stays pinned at the top and the list scrolls so the heading sits right under it, so the members the globe has no
+  // room to name are named there (critic r4).
   const [grp, setGrp] = useState<{ field: string; id: string | null; turn: { v: Vec3; n: number } | null }>({ field: field.id, id: null, turn: null });
   const picked = grp.field === field.id ? grp.id : null;
   const turnTo = grp.field === field.id ? grp.turn : null;
   const globeBox = useRef<HTMLDivElement>(null);
+  const clearGroup = () => setGrp({ field: field.id, id: null, turn: turnTo });
   const pickGroup = (id: string, ids: string[]) => {
-    if (picked === id) { setGrp({ field: field.id, id: null, turn: turnTo }); return; }
+    if (picked === id) { clearGroup(); return; }
     setGrp({ field: field.id, id, turn: { v: centroid(ids.map((x) => vec(field.positions[x]))), n: (turnTo?.n ?? 0) + 1 } });
-    const r = globeBox.current?.getBoundingClientRect();
-    if (r && r.bottom < r.height * 0.6) window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
+  useEffect(() => {
+    const box = globeBox.current, h = picked && document.querySelector<HTMLElement>(`.phone .famh button[data-group="${picked}"]`);
+    if (!box || !h) return;
+    const top = h.closest(".famh")!.getBoundingClientRect().top + window.scrollY - box.offsetHeight - 4;
+    window.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [picked]);
+  const pickedGroup = picked ? groupsOf(field).find((g) => g.id === picked) : undefined;
   const openSchool = (id: string) => { setGrp({ field: field.id, id: null, turn: null }); nav.openSchool(id); };
 
   // A new screen starts at the top, with keyboard focus on its heading.
@@ -208,10 +216,18 @@ export function PhoneView({ nav }: { nav: Nav }) {
       <MenuBar nav={nav} phone />
       <main>
         {globe && (
-          <div className="spin-phone" ref={globeBox}>
-            {/* critic 4: full width, straight under the tabs */}
-            <SpinGlobe key={field.id} field={field} focus={null} states={states} onOpen={openSchool} compact idPrefix="ph" picked={picked} turnTo={turnTo}
-              C={[195, 186]} R={180} W={390} H={372} fixed={[]} />
+          <div className={pickedGroup ? "phone-globe picked" : "phone-globe"} ref={globeBox}>
+            <div className="spin-phone">
+              {/* critic 4: full width, straight under the tabs */}
+              <SpinGlobe key={field.id} field={field} focus={null} states={states} onOpen={openSchool} compact idPrefix="ph" picked={picked} turnTo={turnTo}
+                C={[195, 186]} R={180} W={390} H={372} fixed={[]} />
+            </div>
+            {pickedGroup && (
+              <p className="grpline">
+                <span>{pickedGroup.name}</span> · {pickedGroup.schools.length} {pickedGroup.schools.length === 1 ? "school" : "schools"} ·{" "}
+                <button type="button" onClick={clearGroup}>Clear</button>
+              </p>
+            )}
           </div>
         )}
         {body}

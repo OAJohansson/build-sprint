@@ -58,3 +58,8 @@ Left for the owner's final review: the "soon" rows, chevron and menu both switch
 Clutter 2/2 (+1), hierarchy 2/2, legibility 1/2, feel 2/2, copy 1/2. Fixed: the phone list, phone names, the phone open screen, region names hide on hover, card top.
 Gaps: 1. region names at rest still claim groupings the screen contradicts ("ANCIENT" among Renaissance and Phenomenology; the 3-nearest rule passes but other groups sit just as close) → to the owner; 2. ring captions now too faint; 3. hover still uneven (unlit reached labels, threads with no end, a rim school shows nothing); 4. phone dates jump between right and below; 5. phone reason lines read as fragments; 6. laptop overview balance.
 Keep: the laptop open state; the cleaned phone open screen.
+
+## Slice 1 build, round 4 (10 Dec, after L68): 9/10
+
+Clutter 2/2, hierarchy 2/2, legibility 1/2, feel 2/2, copy 2/2 (+1). Resting globe with no group names "the calmest and most honest version so far"; "and 3 round the back" kept as the product's voice.
+Gaps: ring captions still hard to read; Electronic picked becomes a wire tangle and names collide; phone picked group leaves lit dots unnamed and the list below shows another group; "MODERN" reads as German Idealism's caption; the laptop sub-list pushes groups off screen; balance. One last fix round, then stop (9/10 reached).

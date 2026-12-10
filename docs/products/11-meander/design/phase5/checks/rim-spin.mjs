@@ -5,9 +5,11 @@
 //   dot      a label over another school's dot
 //   ui       a label over the title, the card, the header or the groups list
 //   region   L68: a group name shows only while its group is picked in the list. In a view with nothing picked, any
-//            group name on the globe is a problem. In a view with a group picked, its name must be there, and the
-//            schools nearest it (measured from the name's box; the nearest 3, or fewer if fewer of the group's schools
-//            are visible) must all be the group's own (F1)
+//            group name on the globe is a problem. In a view with a group picked, its name must be there, and (T87:
+//            the other schools are dimmed, so the lighting shows which belong and the name only has to sit by a lit
+//            cluster of its own; distances from the name's box):
+//              - its nearest visible member is within 70 px on the laptop, 40 px on the phone;
+//              - its nearest 3 lit schools are all members (dimmed non-members don't count)
 // Views per field: the overview, 8 rotations (yaw in 42° steps, every other one tilted 28°), two open schools, one
 // hover, a topic switch from the other field after a spin (through the header's topic button and the menu), and two
 // picked groups (one clicked in the list, which turns the globe to it; one with its row only hovered).
@@ -40,17 +42,19 @@ const check = (p, root = ".desk", W0 = 1440, pick = null) => p.evaluate(([root, 
   for (const l of labels) for (const f of fixed) if (over(l.b, f.b, 0.5)) ui.push(`${name(l.e)} over ${f.e.className || f.e.tagName.toLowerCase()}`);
   const region = [];
   const schools = [...g.querySelectorAll("main > button.n")].filter((e) => getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > 0.05)
-    .map((e) => ({ e, b: box(e.querySelector(".dot")) }));
+    .map((e) => ({ e, b: box(e.querySelector(".dot")), lit: e.classList.contains("lit") }));
   const names = [...g.querySelectorAll(".region")].filter(seen);
   if (!pick) for (const r of names) region.push(`${name(r)} shows with nothing picked`);
   else {
     if (!names.some((r) => r.dataset.group === pick)) region.push(`${pick} picked but its name is missing`);
     for (const r of names) {
       if (r.dataset.group !== pick) { region.push(`${name(r)} shows but ${pick} is picked`); continue; }
-      const c = box(r), own = schools.filter((s) => s.e.dataset.group === pick).length;
-      const nearest = schools.map((s) => { const x = s.b.x + s.b.w / 2, y = s.b.y + s.b.h / 2; return { s, d: Math.hypot(Math.max(c.x - x, 0, x - c.x - c.w), Math.max(c.y - y, 0, y - c.y - c.h)) }; })
-        .sort((p, q) => p.d - q.d).slice(0, Math.min(3, own));
-      for (const { s } of nearest) if (s.e.dataset.group !== pick) region.push(`${name(r)} near ${s.e.dataset.id} (${s.e.dataset.group})`);
+      const c = box(r), maxD = root === ".desk" ? 70 : 40;
+      const byD = schools.map((s) => { const x = s.b.x + s.b.w / 2, y = s.b.y + s.b.h / 2; return { s, d: Math.hypot(Math.max(c.x - x, 0, x - c.x - c.w), Math.max(c.y - y, 0, y - c.y - c.h)) }; })
+        .sort((p, q) => p.d - q.d);
+      const member = byD.find(({ s }) => s.e.dataset.group === pick);
+      if (!member || member.d > maxD) region.push(`${name(r)}: nearest member ${member ? `${member.s.e.dataset.id} ${Math.round(member.d)}px` : "none"} (max ${maxD})`);
+      for (const { s } of byD.filter(({ s }) => s.lit).slice(0, 3)) if (s.e.dataset.group !== pick) region.push(`${name(r)}: lit ${s.e.dataset.id} (${s.e.dataset.group}) among the nearest 3 lit`);
     }
   }
   return { labels: labels.length, names: names.map(name).join(", "), rim, overlap, dot, ui, region };

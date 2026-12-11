@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty v8: the spirit of a wonton</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 32px 56px; color: var(--ink); background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  header, .track { max-width: 1640px; margin: 0 auto; }
+  header { margin-bottom: 18px; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p, .track > p { margin: 0; color: var(--muted); max-width: 96ch; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 24px 0 4px; }
+  .grid { display: grid; gap: 16px; margin-top: 12px; grid-template-columns: repeat(5, 1fr); }
+  .card { background: var(--paper) var(--grain); border-radius: 14px; padding: 14px 18px 14px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18); }
+  .top { display: flex; align-items: baseline; gap: 8px; }
+  .num { color: var(--muted); font-weight: 600; }
+  .name { font-size: 16px; font-weight: 650; }
+  .tag { margin-left: auto; font-size: 11px; color: var(--muted); border: 1px solid var(--rule); border-radius: 99px; padding: 0 7px; white-space: nowrap; }
+  .line { margin: 2px 0 4px; color: #4a3f37; font-size: 13px; min-height: 4.35em; }
+  .big { width: 100%; aspect-ratio: 1; display: block; }
+  .small { display: flex; align-items: flex-end; gap: 14px; border-top: 1px solid var(--rule); padding-top: 12px; }
+  .small figure { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .small figcaption { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .small .fig64 { height: 64px; width: auto; display: block; }
+  .small .tile { width: 52px; height: 52px; display: block; border-radius: 15.6px; box-shadow: 0 0 0 1px rgba(42,36,32,.08), 0 3px 8px -3px rgba(42,36,32,.3); }
+  .hand { font-family: "Bradley Hand", "Chalkboard SE", "Segoe Print", cursive; }
+  body.solo header, body.solo .track > p, body.solo h2 { display: none; }
+  body.solo { padding: 16px; }
+  body.solo .grid { grid-template-columns: 1fr; max-width: 420px; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty v8: the spirit of a wonton, not a drawing of one</h1>
+  <p>Ten options, neutral pose only, not ranked. 1–5 start from Doing His Best (level sleepy lids, one clean line, the zigzag stitch). 6–10 start from Sketchbook (scratchy multi-stroke line, uneven lids, one handwritten note; the apple-stem tuft is gone in all five). Each shows the figure at 64 px tall and as a 52 px app icon on a paper tile and a tan tile. Handwritten notes are draft copy.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobBold" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+    <clipPath id="iconShape"><rect width="100" height="100" rx="30"/></clipPath>
+  </defs>
+</svg>
+
+<div id="root"></div>
+
+<script>
+const INK = "#2a2420", DOUGH = "#f6e8cc", PAPER = "#fcf9f3", WASH = "#ecd2a0", EDGE = "#c99a5e", SHADE = "#c08a52";
+const THIN = "#fbf2de", THINWASH = "#f1dfba";   // the thin, see-through part of a wrapper
+const BLUE = "#9db7c4", RUST = "#b8623a";
+let uid = 0;
+let ICON = false;            // icon mode: one bold line, no limbs, no hatching, no note
+const K = () => ICON ? 1.9 : 1;
+const line = (d, sw = 2.6, f = "wob", extra = "") => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${sw * K()}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${f})" ${extra}/>`;
+const fillP = (d, col, f = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""}/>`;
+const wash = (d, col, edge) => `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const clipTo = (clipD, inner) => { const id = "c" + ++uid; return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const tr = (t, inner) => `<g transform="${t}">${inner}</g>`;
+const mirror = (inner) => tr("translate(200,0) scale(-1,1)", inner);
+const text = (x, y, t, size = 12, r = 0) => `<text class="hand" x="${x}" y="${y}" font-size="${size}" fill="${INK}" transform="rotate(${r} ${x} ${y})">${t}</text>`;
+const arrow = (d, tip) => line(d, 1.5) + line(tip, 1.5);
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+const limbs = (s) => ICON ? "" : s;
+const detail = (s) => ICON ? "" : s;   // fine lines that would only be mud at icon size
+
+/* ============================ Doing His Best ============================ */
+const BODY = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+const BELLY = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+const halfEye = (x, y) => line(`M${x - 7},${y} L${x + 7},${y}`, 2.4) + fillP(`M${x - 4.4},${y} A4.4,4.4 0 0 0 ${x + 4.4},${y}Z`, INK, "wob");
+const dLegs = (y = 158) => limbs(line(`M86,${y} L83,${y + 24} L76,${y + 25} M114,${y} L117,${y + 24} L124,${y + 25}`, 2.2));
+const dArms = () => limbs(line("M52,132 Q42,138 38,148 M148,132 Q158,138 162,148", 2.2));
+const dBody = (b, belly = BELLY, op = .4) => fillP(b, DOUGH) + wash(b, WASH, EDGE) + clipTo(b, `<g opacity="${op}"><g filter="url(#wash)"><path d="${belly}" fill="${SHADE}"/></g></g>`) + line(b, 2.6);
+const dFace = (dy = 0) => halfEye(84, 120 + dy) + halfEye(116, 120 + dy) + line(`M96,${134 + dy} L104,${134 + dy}`, 2);
+const stitch = (x = 76, y = 90, n = 12) => line(zig(x, y, n, 4, 6), ICON ? 1.5 : 1.8);
+const thin = (d, sw = 2.2) => fillP(d, THIN) + wash(d, THINWASH, "") + line(d, sw);
+
+// 1 Pillow: squared-off, puffed in the middle, two bottom corners left sticking out
+const PILLOW = "M58,89 C70,81 130,81 142,89 C151,101 153,140 147,153 C149,157 153,160 158,163 C150,166 141,165 134,160 C116,164 84,164 66,160 C59,165 50,166 42,163 C47,160 51,157 53,153 C47,140 49,101 58,89Z";
+const o1 = () => dLegs(159) + dArms() + dBody(PILLOW) + stitch() + dFace(1);
+
+// 2 Corner arms: the wrapper's two loose corners hang where his arms were
+const FLAP = "M55,118 C43,122 33,139 32,161 C43,159 54,151 60,142Z";
+const flapArm = () => thin(FLAP, 2.2) + detail(line("M50,128 C43,136 38,146 36,155", 1.2, "wob", 'opacity=".55"'));
+const o2 = () => dLegs() + flapArm() + mirror(flapArm()) + dBody(BODY) + stitch() + dFace();
+
+// 3 Pinched in front: two corners brought round and pinched together under his chin
+const PINL = "M50,136 C64,143 82,146 108,142 C106,148 101,153 95,156 C78,158 62,155 52,149Z";
+const PINR = "M150,136 C136,143 118,146 96,144 C97,150 100,154 106,157 C122,158 138,155 148,149Z";
+const o3 = () => dLegs() + dBody(BODY) + stitch() + dFace(-4) +
+  clipTo("M40,120 H160 V170 H40Z", thin(PINR, 2.2)) + thin(PINL, 2.2) + detail(line("M100,144 l2,9", 1.3));
+
+// 4 Settled dough: he has sat a while and sagged, wide and flat at the bottom
+const SLUMP = "M42,142 C42,116 62,90 98,89 C136,90 158,116 158,142 C158,157 148,162 130,162 L70,162 C52,162 42,157 42,142Z";
+const o4 = () => dLegs(160) + limbs(line("M45,140 Q36,146 34,156 M155,140 Q164,146 166,156", 2.2)) +
+  dBody(SLUMP, "M20,140 C60,160 140,160 180,140 L180,200 L20,200Z", .5) + stitch(78, 97, 11) + dFace(8);
+
+// 5 In his bowl: the same guy, the soup does the talking
+const BOWL = "M40,138 C41,166 64,184 100,184 C136,184 159,166 160,138Z";
+const o5 = () => {
+  const steam = line("M128,74 C122,66 134,60 128,50 M142,80 C137,73 147,68 142,60", ICON ? 1.2 : 1.6, "wob", 'opacity=".6"');
+  const b = tr("translate(0,-4)", dBody(BODY) + stitch() + dFace());
+  const bowl = fillP(BOWL, PAPER) + clipTo(BOWL, `<g filter="url(#wash)"><rect x="30" y="148" width="140" height="13" fill="${BLUE}"/></g>`) +
+    line(BOWL, 2.6) + line("M84,184 L82,191 L118,191 L116,184", 2.2);
+  const hands = limbs(line("M56,138 c-1,-6 9,-6 8,0 M136,138 c-1,-6 9,-6 8,0", 2));
+  return steam + clipTo("M0,0 H200 V139 H0Z", b) + bowl + hands;
+};
+
+/* ============================== Sketchbook ============================== */
+const SK = "M56,126 C52,98 78,84 98,88 C112,80 140,90 146,116 C154,146 132,166 100,164 C70,166 58,150 56,126Z";
+const lines3 = (d, sw, f = "wobBold") => ICON ? line(d, sw * 1.35, f) :
+  line(d, sw, f) + tr("translate(1.6,-1.1)", line(d, sw * .7, f, 'opacity=".7"')) + tr("translate(-1.2,1.3)", line(d, sw * .5, f, 'opacity=".5"'));
+const skHalf = (x, y, s) => line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, 2.2, "wobBold") + fillP(`M${x - 4.4 * s},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s},${y}Z`, INK, "wobBold");
+const sFace = (dx = 0, dy = 0) => skHalf(84 + dx, 122 + dy, 1) + skHalf(114 + dx, 120 + dy, 1.3) + line(`M${95 + dx},${137 + dy} L${105 + dx},${136.5 + dy}`, 1.8, "wobBold");
+const sLegs = (dx = 0, y = 162) => limbs(line(`M${84 + dx},${y} L${82 + dx},${y + 24} L${75 + dx},${y + 25} M${114 + dx},${y} L${116 + dx},${y + 24} L${123 + dx},${y + 25}`, 2, "wobBold"));
+const sWash = (b, col = WASH, base = DOUGH, edge = EDGE) => tr(ICON ? "translate(-1.5,1.5)" : "translate(-3.5,3)", fillP(b, base) + wash(b, col, edge) +
+  (edge ? clipTo(b, `<g opacity=".35">${wash("M20,142 C60,174 140,174 180,142 L180,220 L20,220Z", SHADE)}</g>`) : ""));
+const sHatch = (b, d, op = .55) => detail(clipTo(b, `<g opacity="${op}">${line(d, 1.2, "wobBold")}</g>`));
+const HATCH = "M104,166 L150,120 M94,166 L150,110 M118,164 L152,130 M84,164 L146,102";
+const sThin = (d, sw = 1.8) => sWash(d, THINWASH, THIN, "") + lines3(d, sw);
+
+// 6 Folded in half: the square wrapper folded corner to corner, filling at the bottom
+const TRI = "M106,72 C112,72 116,78 121,88 C132,110 146,136 166,150 C156,159 141,161 129,158 C112,166 86,166 71,159 C59,163 45,162 36,155 C56,140 70,112 85,88 C91,78 99,72 106,72Z";
+const o6 = () => sLegs(0, 160) + sWash(TRI) + sHatch(TRI, "M112,168 L158,122 M126,166 L160,134 M98,168 L150,116") +
+  detail(line("M103,86 C93,104 80,128 62,146", 1.1, "wobBold", 'opacity=".5"')) + lines3(TRI, 2.4) + sFace(1, 10);
+const n6 = () => text(18, 44, "folded in a hurry", 12, -3) + arrow("M72,52 C82,54 92,60 98,70", "M91,69 L99,71 L99,63");
+
+// 7 Goldfish tail: the round guy, with the loose wrapper trailing off one side
+const TAIL = "M134,128 C148,121 164,116 178,119 C175,127 184,133 186,141 C179,147 186,158 181,168 C168,161 150,155 136,150Z";
+const o7 = () => tr("translate(-10,0)", sLegs() +
+  sThin(TAIL) + detail(line("M144,136 L172,124 M146,140 L180,140 M144,144 L176,160", 1.1, "wobBold", 'opacity=".6"')) +
+  sWash(SK) + sHatch(SK, "M104,166 L150,120 M118,164 L152,130 M94,166 L150,110") + lines3(SK, 2.4) + sFace());
+const n7 = () => text(70, 44, "tail. no practical use.", 12, 3) + arrow("M160,58 C168,72 170,92 166,108", "M161,102 L166,109 L171,102");
+
+// 8 Wrapped it himself: the wrapper crosses over at the front like a dressing gown
+const SKQ = "M54,124 C51,100 70,87 97,88 C120,83 143,92 147,116 C152,146 136,164 101,164 C70,166 57,150 54,124Z";
+const o8 = () => {
+  const corner = "M66,146 C55,149 46,156 41,166 C52,169 66,167 78,160Z";
+  const lap = "M146,112 C136,132 116,150 86,165 C110,167 150,162 150,138Z";
+  return sLegs() + sThin(corner, 1.8) + sWash(SKQ) + sHatch(SKQ, HATCH, .4) +
+    clipTo(SKQ, `<g opacity=".5">${wash(lap, "#e2bf86", "")}</g>`) +
+    clipTo(SKQ, line("M56,116 C66,134 84,150 108,163", ICON ? 1.5 : 1.6, "wobBold") + line("M146,112 C136,132 116,150 86,165", ICON ? 1.5 : 1.6, "wobBold")) +
+    lines3(SKQ, 2.4) + sFace(0, -4);
+};
+const n8 = () => text(14, 46, "wrapped it himself", 12, -4) + arrow("M36,56 C28,90 30,124 42,148", "M35,143 L43,149 L45,140");
+
+// 9 Still warm: a squarer, pillowy lump, and steam where the tuft was
+const SKP = "M52,120 C50,96 60,89 98,89 C138,86 148,96 148,116 C152,150 144,164 101,164 C62,166 54,150 52,120Z";
+const o9 = () => sLegs() + sWash(SKP) + sHatch(SKP, "M110,166 L152,124 M124,164 L152,136 M98,166 L150,114", .5) + lines3(SKP, 2.4) + sFace(0, 2) +
+  line("M88,78 C82,70 94,64 88,54 M104,76 C98,67 111,60 104,48 M119,79 C114,72 124,67 119,58", ICON ? 1.3 : 1.7, "wobBold", 'opacity=".75"');
+const n9 = () => text(128, 40, "still warm", 12, 4) + arrow("M146,48 C146,56 138,62 127,64", "M133,58 L126,64 L134,68");
+
+// 10 Not wrapped yet: the filling out front, his square wrapper behind him like a cape
+const SHEET = "M97,58 C104,56 110,60 118,66 L160,100 C168,106 170,112 164,120 L128,166 C122,174 114,176 106,170 L44,136 C36,131 34,124 40,116 L80,68 C85,62 90,59 97,58Z";
+const SKS = "M62,126 C59,104 79,92 98,95 C110,89 134,97 139,118 C145,143 127,159 100,158 C75,159 64,146 62,126Z";
+const o10 = () => sLegs(0, 157) + sThin(SHEET, 1.8) + sWash(SKS) + sHatch(SKS, "M104,160 L144,120 M116,158 L146,128 M94,160 L144,110", .5) + lines3(SKS, 2.4) + sFace(0, 3);
+const n10 = () => text(10, 42, "wrapper. will get to it.", 12, -3) + arrow("M40,52 C38,70 42,90 52,104", "M45,100 L53,105 L54,96");
+
+const OPTS = [
+  { base: "DHB", name: "Pillow", idea: "The pillowy, slightly square body: flat sides, puffed middle, and the wrapper's two bottom corners left sticking out.", draw: o1, box: [38, 78, 124, 88] },
+  { base: "DHB", name: "Corner arms", idea: "The floppy, see-through tails: the wrapper's two loose corners hang where his stick arms were.", draw: o2, box: [28, 76, 144, 90] },
+  { base: "DHB", name: "Pinched in front", idea: "Two corners pinched together: the wrapper comes round both sides and is pressed shut under his chin, like clasped hands.", draw: o3, box: [44, 76, 112, 90] },
+  { base: "DHB", name: "Settled dough", idea: "The sag of wet dough: he has sat a while and settled, wide and flat at the bottom, heavier in the belly.", draw: o4, box: [38, 84, 124, 82] },
+  { base: "DHB", name: "In his bowl", bold: true, idea: "Soup and steam: he doesn't change at all, he's just in a bowl. The context says wonton so he doesn't have to.", draw: o5, box: [36, 44, 128, 150] },
+  { base: "SKB", name: "Folded in half", bold: true, idea: "A square wrapper folded corner to corner: a soft triangle with the filling low and two corners poking out.", draw: o6, note: n6, box: [32, 66, 138, 104] },
+  { base: "SKB", name: "Goldfish tail", idea: "The tail that floats in the soup: the round guy with the loose wrapper trailing off one side.", draw: o7, note: n7, box: [38, 80, 148, 90] },
+  { base: "SKB", name: "Wrapped it himself", idea: "A wrapper folded over a filling: it crosses at the front like a dressing gown, one corner left over at the hem.", draw: o8, note: n8, box: [38, 78, 122, 96] },
+  { base: "SKB", name: "Still warm", idea: "Steam, plus a squarer pillowy lump: the tuft becomes three wisps rising off him.", draw: o9, note: n9, box: [44, 44, 112, 126] },
+  { base: "SKB", name: "Not wrapped yet", bold: true, idea: "The thin square wrapper itself: the filling stands out front with his wrapper behind him like a cape.", draw: o10, note: n10, box: [30, 52, 142, 126] },
+];
+
+// ---------- render ----------
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+const icon = (o, bg) => { ICON = true;
+  const [x, y, w, h] = o.box, s = 70 / Math.max(w, h);
+  const art = tr(`translate(50,51) scale(${s.toFixed(3)}) translate(${-(x + w / 2)},${-(y + h / 2)})`, o.draw());
+  ICON = false;
+  return `<svg class="tile" viewBox="0 0 100 100" role="img" aria-label="${o.name}, app icon"><g clip-path="url(#iconShape)"><rect width="100" height="100" fill="${bg}"/>${art}</g></svg>`; };
+const card = (o, n) => (only && +only !== n) ? "" : `<article class="card">
+  <div class="top"><span class="num">${n}</span><span class="name">${o.name}</span>${o.bold ? '<span class="tag">bolder departure</span>' : ""}</div>
+  <p class="line">${o.idea}</p>
+  <svg class="big" viewBox="0 10 200 190" role="img" aria-label="${o.name}">${o.draw() + (o.note ? o.note() : "")}</svg>
+  <div class="small">
+    <figure><svg class="fig64" viewBox="14 44 172 150" role="img" aria-label="${o.name}, small">${o.draw()}</svg><figcaption>64 px tall</figcaption></figure>
+    <figure>${icon(o, PAPER)}<figcaption>52 px, paper</figcaption></figure>
+    <figure>${icon(o, "#e3c8a0")}<figcaption>52 px, tan</figcaption></figure>
+  </div>
+</article>`;
+const sec = (base, title, sub) => { const c = OPTS.map((o, i) => o.base === base ? card(o, i + 1) : "").join("");
+  return c ? `<section class="track"><h2>${title}</h2><p>${sub}</p><div class="grid">${c}</div></section>` : ""; };
+document.getElementById("root").innerHTML =
+  sec("DHB", "1–5: from Doing His Best", "Same face, same line, same stitch on top. What changes is the body or what's around it.") +
+  sec("SKB", "6–10: from Sketchbook, coloured in", "Same uneven lids, scratchy line and off-register wash. The note is rewritten to label the new thing.");
+</script>
+</body>
+</html>

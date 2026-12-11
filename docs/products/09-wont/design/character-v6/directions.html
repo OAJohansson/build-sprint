@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty v6: Sketchbook with warmth, and the dumpling hat</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 32px 56px; color: var(--ink); background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  header, .track { max-width: 1216px; margin: 0 auto; }
+  header { margin-bottom: 18px; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p, .track > p { margin: 0; color: var(--muted); max-width: 88ch; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 22px 0 4px; }
+  .grid { display: grid; gap: 16px; margin-top: 12px; }
+  .t1 { grid-template-columns: repeat(3, 1fr); }
+  .t2 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--paper) var(--grain); border-radius: 14px; padding: 14px 18px 14px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18); }
+  .top { display: flex; align-items: baseline; gap: 8px; }
+  .num { color: var(--muted); font-weight: 600; }
+  .name { font-size: 16px; font-weight: 650; }
+  .line { margin: 2px 0 4px; color: #4a3f37; font-size: 13px; min-height: 2.9em; }
+  .big { width: 100%; aspect-ratio: 1; display: block; }
+  .small { display: flex; align-items: flex-end; gap: 10px; border-top: 1px solid var(--rule); padding-top: 10px; }
+  .small svg { height: 64px; width: auto; display: block; }
+  .small span { font-size: 12px; color: var(--muted); }
+  .hand { font-family: "Bradley Hand", "Chalkboard SE", "Segoe Print", cursive; }
+  body.solo header, body.solo .track > p, body.solo h2 { display: none; }
+  body.solo { padding: 16px; }
+  body.solo .grid { grid-template-columns: 1fr; max-width: 400px; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty v6: two tracks, neutral pose only</h1>
+  <p>Not ranked. The handwritten note is draft copy. Every version shows a 64 px version underneath.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobBold" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+  </defs>
+</svg>
+
+<div id="root"></div>
+
+<script>
+const INK = "#2a2420", DOUGH = "#f6e8cc", PAPER = "#fcf9f3", WASH = "#ecd2a0", EDGE = "#c99a5e", SHADE = "#c08a52";
+let uid = 0;
+const line = (d, sw = 2.6, f = "wob", extra = "") => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${f})" ${extra}/>`;
+const fillP = (d, col, f = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""}/>`;
+const wash = (d, col, edge) => `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const clipTo = (clipD, inner) => { const id = "c" + ++uid; return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const tr = (t, inner) => `<g transform="${t}">${inner}</g>`;
+const text = (x, y, t, size = 13, r = 0) => `<text class="hand" x="${x}" y="${y}" font-size="${size}" fill="${INK}" transform="rotate(${r} ${x} ${y})">${t}</text>`;
+const arrow = (d, tip) => line(d, 1.5) + line(tip, 1.5);
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+const f1 = (n) => n.toFixed(1);
+
+// ======================= Track 1: Sketchbook with warmth =======================
+const SK = "M56,126 C52,98 78,84 98,88 C112,80 140,90 146,116 C154,146 132,166 100,164 C70,166 58,150 56,126Z";
+const SK_ROUND = "M55,124 C53,99 76,86 99,87 C120,83 144,96 147,119 C151,147 130,165 100,165 C71,166 57,150 55,124Z";
+const TUFT = "M90,88 C88,74 98,70 100,80 C104,68 116,74 110,88";
+const HATCH = "M104,166 L150,120 M94,166 L150,110 M118,164 L152,130 M84,164 L146,102";
+const HATCH_LIGHT = "M112,166 L152,126 M126,164 L154,136";
+const lines3 = (d, sw, f = "wobBold") => line(d, sw, f) + tr("translate(1.6,-1.1)", line(d, sw * .7, f, 'opacity=".7"')) + tr("translate(-1.2,1.3)", line(d, sw * .5, f, 'opacity=".5"'));
+const skHalf = (x, y, s) => line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, 2.2, "wobBold") + fillP(`M${x - 4.4 * s},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s},${y}Z`, INK, "wobBold");
+const sketch = ({ body = SK, hatch = HATCH, hatchOp = .55, top = lines3(TUFT, 2), washed = true }) =>
+  (washed ? tr("translate(-3.5,3)", fillP(body, DOUGH) + wash(body, WASH, EDGE) + clipTo(body, `<g opacity=".35">${wash("M30,140 C60,172 140,172 170,140 L170,210 L30,210Z", SHADE)}</g>`)) : fillP(body, PAPER)) +
+  (hatch ? clipTo(body, `<g opacity="${hatchOp}">${line(hatch, 1.2, "wobBold")}</g>`) : "") +
+  lines3(body, 2.4) + top + skHalf(84, 122, 1) + skHalf(114, 120, 1.3) +
+  line("M95,137 L105,136.5", 1.8, "wobBold") + line("M84,162 L82,186 L75,187 M114,162 L116,186 L123,187", 2, "wobBold");
+const NOTE = text(70, 40, "lopsided, on purpose", 12, 4) + arrow("M140,52 C140,64 136,74 128,86", "M127,79 L127,87 L134,85");
+const NOTE_BODY = text(70, 40, "lopsided, on purpose", 12, 4) + arrow("M146,52 C150,66 150,80 144,96", "M141,90 L144,97 L149,91");
+
+const T1 = [
+  { name: "Sketchbook, coloured in", line: "Round 2's Sketchbook as drawn, plus a dough wash laid in slightly off the line.",
+    draw: () => sketch({}), note: NOTE },
+  { name: "Softer, lighter hatch", line: "A rounder, softer lump; the hatching thinned to two strokes so the wash carries the shading.",
+    draw: () => sketch({ body: SK_ROUND, hatch: HATCH_LIGHT, hatchOp: .4 }), note: NOTE },
+  { name: "Sketchbook with crimp", line: "The tuft swapped for Doing His Best's zigzag crimp, drawn in the same scratchy multi-stroke line.",
+    draw: () => sketch({ top: lines3(zig(78, 95, 12, 4, 6), 1.6) }), note: NOTE_BODY },
+];
+
+// ======================= Track 2: Doing His Best with a dumpling hat =======================
+const BODY = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+const BELLY = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+// point on the top of his head (ellipse fit to BODY) and its outward normal
+const P = (x, off = 0) => { const u = (x - 100) / 50, y = 128 - 46 * Math.sqrt(Math.max(0, 1 - u * u));
+  let nx = (x - 100) / 2500, ny = (y - 128) / 2116; const l = Math.hypot(nx, ny); nx /= l; ny /= l;
+  return [x + nx * off, y + ny * off]; };
+const pt = (x, off) => P(x, off).map(f1).join(",");
+const halfEye = (x, y) => line(`M${x - 7},${y} L${x + 7},${y}`, 2.4) + fillP(`M${x - 4.4},${y} A4.4,4.4 0 0 0 ${x + 4.4},${y}Z`, INK, "wob");
+const dhb = ({ under = "", top = "" }) =>
+  line("M86,158 L83,182 L76,183 M114,158 L117,182 L124,183", 2.2) + line("M52,132 Q42,138 38,148 M148,132 Q158,138 162,148", 2.2) +
+  under + fillP(BODY, DOUGH) + wash(BODY, WASH, EDGE) + clipTo(BODY, `<g opacity=".4"><g filter="url(#wash)"><path d="${BELLY}" fill="${SHADE}"/></g></g>`) +
+  line(BODY, 2.6) + top + halfEye(84, 120) + halfEye(116, 120) + line("M96,134 L104,134", 2);
+
+// (a) crown of crimping: zigzag running the whole top, side to side
+const crown = () => { let d = ""; for (let x = 58, i = 0; x <= 142; x += 4, i++) d += (i ? " L" : "M") + pt(x, i % 2 ? 1 : -7); return line(d, 2); };
+
+// (b) raised crimped ridge: a short pleated frill standing up, shadow under it
+const mohawk = () => {
+  const xs = [80, 86, 92, 98, 104, 110, 116, 122];
+  let d = `M${pt(xs[0], 0)} L${pt(xs[0], 9)}`;
+  for (let i = 0; i < xs.length - 1; i++) { const m = (xs[i] + xs[i + 1]) / 2; d += ` Q${pt(m, 19)} ${pt(xs[i + 1], 9)}`; }
+  d += ` L${pt(xs[xs.length - 1], 0)}`;
+  for (let i = xs.length - 1; i >= 0; i--) d += ` L${pt(xs[i], 0)}`;
+  d += "Z";
+  const pleats = xs.slice(1, -1).map(x => `M${pt(x, 1)} L${pt(x, 9)}`).join(" ");
+  const shadow = clipTo(BODY, `<g opacity=".3"><g filter="url(#wash)"><ellipse cx="101" cy="90" rx="26" ry="6" fill="${SHADE}"/></g></g>`);
+  return { under: "", top: shadow + fillP(d, "#f4e3bf") + wash(d, WASH, "") + line(d, 2.2) + line(pleats, 1.4) };
+};
+
+// (c) a separate crimped wrapper cap with a pleated brim
+const cap = () => {
+  const out = [], brim = [];
+  for (let x = 56; x <= 144; x += 4) out.push(pt(x, 3));
+  const bx = [];
+  for (let x = 144; x >= 56; x -= 8) bx.push(x);
+  let d = `M${out[0]} ` + out.slice(1).map(p => `L${p}`).join(" ");
+  // brim: scallops running back across, sitting ~14 units down into the head
+  d += ` L${pt(144, -12)}`;
+  for (let i = 0; i < bx.length - 1; i++) { const m = (bx[i] + bx[i + 1]) / 2; d += ` Q${pt(m, -20)} ${pt(bx[i + 1], -12)}`; }
+  d += "Z";
+  const pleats = bx.slice(1, -1).map(x => `M${pt(x, -12)} L${pt(x + 2, -1)}`).join(" ");
+  const g = fillP(d, "#f3e0b8") + wash(d, "#e6c58e", "#c99a5e") + line(d, 2.4) + line(pleats, 1.4);
+  return { top: tr("rotate(-7 100 96)", g) };
+};
+
+// (d) gyoza edge: a half-moon pleated seam arching over the head, 7 overlapping folds
+const gyoza = () => {
+  const xs = [54, 66, 79, 92, 105, 118, 131, 144];
+  let d = `M${pt(xs[0], 0)} L${pt(xs[0], 8)}`;
+  for (let i = 0; i < xs.length - 1; i++) { const m = (xs[i] + xs[i + 1]) / 2; d += ` Q${pt(m, 14)} ${pt(xs[i + 1], 8)}`; }
+  d += ` L${pt(xs[xs.length - 1], 0)}`;
+  for (let x = 144; x >= 54; x -= 3) d += ` L${pt(x, 0)}`;
+  d += "Z";
+  const folds = xs.slice(0, -1).map((x, i) => { const a = x + 3, b = xs[i + 1] - 2;
+    return `M${pt(a, 0)} Q${pt(a + 7, 4)} ${pt(b, 11)}`; }).join(" ");
+  return { top: fillP(d, "#f4e3bf") + wash(d, WASH, EDGE) + line(d, 2.2) + line(folds, 1.5) };
+};
+
+const T2 = [
+  { name: "Crown of crimping", line: "The zigzag runs the whole top, side to side, with more depth.", draw: () => dhb({ top: crown() }) },
+  { name: "Pleated mohawk", line: "A short crimped frill standing up from the head, with a soft shadow under it.", draw: () => dhb(mohawk()) },
+  { name: "Wrapper cap", line: "A crimped wrapper cap sitting on him at a tilt, pleated brim and all.", draw: () => dhb(cap()) },
+  { name: "Gyoza edge", line: "A half-moon pleated seam arching over the head, seven folds overlapping.", draw: () => dhb(gyoza()) },
+];
+
+// ---------- render ----------
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+const card = (n, v, vb, smallVb, extra = "") => (only && +only !== n) ? "" : `<article class="card">
+  <div class="top"><span class="num">${n}</span><span class="name">${v.name}</span></div>
+  <p class="line">${v.line}</p>
+  <svg class="big" viewBox="${vb}" role="img" aria-label="${v.name}">${v.draw() + extra}</svg>
+  <div class="small"><svg viewBox="${smallVb}" role="img" aria-label="${v.name}, small">${v.draw()}</svg><span>at 64 px tall</span></div>
+</article>`;
+const t1 = T1.map((v, i) => card(i + 1, v, "0 10 200 190", "44 62 120 130", v.note)).join("");
+const t2 = T2.map((v, i) => card(i + 4, v, "20 40 160 160", "30 58 140 130")).join("");
+document.getElementById("root").innerHTML =
+  (t1 ? `<section class="track"><h2>Track 1: Sketchbook with warmth</h2><p>From round 2's 10 Sketchbook: the multi-stroke line, lopsided lump, uneven half-lids and the note, with Doing His Best's dough wash laid in off-register.</p><div class="grid t1">${t1}</div></section>` : "") +
+  (t2 ? `<section class="track"><h2>Track 2: Doing His Best with a dumpling hat</h2><p>From round 2's 2 Doing His Best (same body, face, limbs and wash); the stitch grows into a crimped, pleated edge.</p><div class="grid t2">${t2}</div></section>` : "");
+</script>
+</body>
+</html>

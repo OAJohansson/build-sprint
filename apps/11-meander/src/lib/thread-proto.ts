@@ -69,7 +69,12 @@ const FULL_WEEK: Opened[] = [
 /** break-ui check: `?tdata=empty` (nothing opened yet), `?tdata=one` (one school, opened yesterday, nothing due), or
  * `?tdata=many` (the worst case: every school in both topics opened over six weeks, longest names included, a third
  * of them kept, so the strand and lists run long and many questions are due at once). */
-const DATA = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tdata");
+const PARAMS = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
+const DATA = PARAMS?.get("tdata") ?? null;
+/** Two open questions for the canvas (round 3), T11 only: `&tentry=line` adds T2's quiet line on the map as a way in
+ * (default `none`, the side menu only); `&tfold=fold` folds a long "Not asked yet" after a few rows (default `none`). */
+export const T_ENTRY: "none" | "line" = PARAMS?.get("tentry") === "line" ? "line" : "none";
+export const T_FOLD: "none" | "fold" = PARAMS?.get("tfold") === "fold" ? "fold" : "none";
 const MANY: Opened[] = (["philosophy", "music"] as FieldId[]).flatMap((f) => getField(f).schools.map((s) => ({ field: f, id: s.id })))
   .map((o, i) => ({ ...o, at: new Date(NOW.getTime() - (i * 0.8 + 2.5) * DAY).toISOString(), seen: 1 + (i % 5) }))
   .reverse();

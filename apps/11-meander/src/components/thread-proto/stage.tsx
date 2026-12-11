@@ -6,14 +6,15 @@
 // projection (it must not touch the globe code while another session builds it).
 import { useEffect, useRef, useState } from "react";
 import type { Nav } from "../meander";
-import { openedWhen, topicName, type Thread, type ThreadVariant } from "@/lib/thread-proto";
+import { T_ENTRY, openedWhen, topicName, type Thread, type ThreadVariant } from "@/lib/thread-proto";
 import { Recall, standing } from "./parts";
 
 type S = { t: Thread; nav: Nav; v: ThreadVariant };
 
 export function Stage({ t, nav, v }: S) {
   const calm = !nav.focus && !nav.inside && nav.view === "globe";
-  if (v === "t2" && calm && !nav.threadOpen) return <QuietLine t={t} nav={nav} />;
+  // t11 with `&tentry=line` borrows t2's quiet line as its way in (round 3, an open question for the canvas)
+  if ((v === "t2" || (v === "t11" && T_ENTRY === "line")) && calm && !nav.threadOpen) return <QuietLine t={t} nav={nav} />;
   if (v === "t3" && calm && !nav.threadOpen) return <EdgeCard t={t} />;
   if (v === "t4" && !nav.inside && nav.view === "globe") return <Rings t={t} nav={nav} />;
   return null;
@@ -114,7 +115,7 @@ function Rings({ t, nav }: { t: Thread; nav: Nav }) {
 /** Phone: the quiet line (t2) or the card (t3) above the list of schools. */
 export function PhoneLead({ t, nav, v }: S) {
   if (nav.threadOpen || nav.focus || nav.view !== "globe") return null;
-  if (v === "t2") return <QuietLine t={t} nav={nav} />;
+  if (v === "t2" || (v === "t11" && T_ENTRY === "line")) return <QuietLine t={t} nav={nav} />;
   if (v === "t3") return <EdgeCard t={t} />;
   return null;
 }

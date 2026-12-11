@@ -181,3 +181,86 @@ moved here. (3) T4 can draw a ring on a dot at the globe's rim whose label is hi
 
 Contact sheet: `round2/contact-sheet.png` (T2, T4, T11: laptop, reveal, phone). Scripts:
 `checks/shots.mjs` (now also t11 with its kept, empty and one-school shots) and `checks/sheet.mjs <dir> round2`.
+
+## Round 3 (11 Dec): T11 Strand ledger, the critic's gaps, and two options for the canvas
+
+The owner picked **T11** (L75); the critic scored it 7/10 (clutter 1, hierarchy 1, legibility 1, feel 2,
+copy 2). This round fixes its gaps in T11 only (`?thread=t11`); T2, T4 and the rest are unchanged. Kept,
+as the critic asked: the three group labels, "The thread asks about Techno tomorrow", "recalled today,
+back in 5 days", and the strand's line style carrying the state. Motion is still only the knot pulling
+tight on Got it.
+
+### What changed, per gap
+
+1. **The question leads.** The open question replaces its school's name in the row and is set at T2's
+   size (24 px serif italic). It names its school already ("What grew out of Disco?"), so the name above
+   it went.
+2. **One question at a time.** The second of today's questions shows only its school's name until its
+   turn; its question appears when the first is marked or put off. "Not now" now hands the turn on too
+   (it used to leave both closed).
+3. **The eye lands on what's slipping.** A fading knot is an open brass ring the same size as a kept
+   knot (10 px); kept knots went from 12 to 10 px. Knots sit on the name's first line instead of the
+   middle of a two-line row.
+4. **Small type.** Every subline is 13 px (was 12.5), the source link in the answer 13 px. Sublines now
+   show only where they say something: what you just marked, a fading school's next turn, and when a
+   not-asked school was opened. Kept schools from earlier visits show the name alone.
+5. **The panel doesn't jump.** Its top edge is pinned 104 px from the top in every state (it was
+   vertically centred, so it moved as the list grew); it scrolls inside below that.
+6. **Copy.** Top line "4 things recalled" (dropped "from 3 places"; the Still with you rows show where,
+   and music's places aren't schools). Empty: "Wander a bit. The thread will ask about what you open."
+
+### Two open questions for the canvas (built, not decided)
+
+- **Way in, `&tentry=none|line`.** `none` (default): Your thread opens from the side menu only, as now.
+  `line`: T2's quiet "2 things to recall" line with its one brass dot, top right of the map (on the
+  phone, above the schools list), which opens T11. It shows only on the calm globe with nothing open,
+  and goes when nothing is left to recall.
+- **Long lists, `&tfold=none|fold`.** `none` (default): Not asked yet lists every school. `fold`: the
+  first 3, then "46 more", which opens the rest and puts focus on the first new row. Only Not asked yet
+  folds; Fading and Still with you are what the thread is for. Try it with `&tdata=many`.
+
+### What changed, removed before added
+
+- Removed: the school name above the open question; the second question's italic line before its turn;
+  the dashed oval fading knot (now a ring); 2 px off the kept knots; the sublines on kept schools from
+  earlier visits (three "Philosophy · recalled Tuesday" in a row); "from 3 places" in the top line; the
+  panel's vertical centring.
+- Added: "Not now" moves the turn to the next question, because otherwise both rows sat closed and the
+  second question was unreachable without a click on its name; the two canvas options behind their
+  params, because the owner chooses between them on the canvas; "N more" (fold option only), because a
+  50-row Not asked yet buries the end of the strand.
+
+### Skills run before the critic
+
+- **emil-design-eng:** no new motion; the cinch ring is now solid to match the new fading ring; the "N
+  more" hover sits behind `(hover: hover) and (pointer: fine)`; no `transition: all`.
+- **web-design-guidelines:** "N more" carries an `aria-label` ("Show 46 more not asked yet") that
+  starts with its visible text, and focus moves to the first row it reveals; the open row keeps
+  `aria-expanded`; marks still announce the move in the polite live line.
+- **break-ui:** `&tdata=many` at 1440, 390 and 320 wide: long names wrap ("Aristotle and the
+  Peripatetics"), two-line questions keep the knot on the first line, the fold count reads "46 more",
+  no page errors. Left: once the answer is revealed on the laptop, the panel reaches its 760 px cap
+  and the last row is cut at the edge (it scrolls, but nothing shows that it does). A fade at the
+  bottom is the fix if the owner wants it.
+
+### Shots (`round3/`)
+
+Laptop 1440 × 900: `t11-laptop-ask.png`, `t11-laptop-reveal.png`, `t11-laptop-kept.png` (after Got
+it), `t11-laptop-empty.png`, `t11-laptop-one.png`, worst case `t11-laptop-many-top.png`,
+`t11-laptop-many-foldnone.png` (at Not asked yet), `t11-laptop-many-fold.png`,
+`t11-laptop-many-fold-opened.png`, entry `t11-laptop-entry-line.png` (closed, the line on the map),
+`t11-laptop-entry-line-open.png`, `t11-laptop-entry-none.png`.
+Phone 390 × 844: `t11-phone-ask.png`, `t11-phone-reveal.png`, `t11-phone-empty.png`,
+`t11-phone-one.png`, `t11-phone-many-fold.png`, `t11-phone-entry-line.png`; 320 wide
+`t11-phone320-many.png`. Script: `checks/shots-r3.mjs <base> round3`.
+
+### Copy (draft copy, for the owner to rewrite at review)
+
+| Where | Text |
+| --- | --- |
+| Top line | 4 things recalled · 1 thing recalled · Nothing recalled yet |
+| Empty state | Wander a bit. The thread will ask about what you open. |
+| Fold (tfold=fold) | 46 more |
+| Fold, screen reader | Show 46 more not asked yet |
+| Entry line (tentry=line) | 2 things to recall · 1 thing to recall |
+| Unchanged | Your thread · Close · Fading · Still with you · Not asked yet · Show the answer · Not now · Got it · Partly · Not yet · The thread asks about Techno tomorrow. · Music · recalled today, back in 5 days · Music · opened yesterday · Philosophy · asks again next time · Disco moved to Still with you. |

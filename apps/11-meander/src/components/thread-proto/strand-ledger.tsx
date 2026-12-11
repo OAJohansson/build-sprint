@@ -5,17 +5,26 @@
 // plain when it hasn't been asked. The words carry the meaning; the strand only carries the feeling, so nothing on screen
 // asks you to learn what a "knot" is. A fading row holds its question and reveals in place; "Got it" moves the school up
 // to Still with you, where its knot pulls tight once (the only motion, and only on that answer).
+// Round 3 (critic): the open question stands alone at T2's size in place of the name, the waiting one shows only its
+// name, fading knots are open rings the size of kept ones, and the panel's top edge is pinned.
 // shortcut: prototype only, see thread-proto.ts.
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Nav } from "../meander";
-import { ago, openedWhen, questionById, topicName, whenBack, type Entry, type Mark, type Sched, type Thread } from "@/lib/thread-proto";
-import { AnswerBody, EMPTY_LINE, Marks, goTo, keptLine, standing, type Standing } from "./parts";
+import { T_FOLD, openedWhen, questionById, topicName, whenBack, type Entry, type Mark, type Sched, type Thread } from "@/lib/thread-proto";
+import { AnswerBody, Marks, goTo, standing, type Standing } from "./parts";
 
 type Stretch = Standing;
 const LABEL: Record<Stretch, string> = { fading: "Fading", kept: "Still with you", new: "Not asked yet" };
 const KNOT: Record<Stretch, string> = { fading: "loose", kept: "tied", new: "plain" };
 
 type P = { t: Thread; nav: Nav; phone?: boolean; headingRef?: React.Ref<HTMLHeadingElement> };
+
+// Round 3 copy (draft, T59): the top line counts only what you recalled ("from 3 places" read unclear and the
+// Still with you rows already show where), and the empty line names what the thread will ask about.
+const recalledLine = (t: Thread) => { const n = t.kept.length; return n ? `${n} ${n === 1 ? "thing" : "things"} recalled` : "Nothing recalled yet"; };
+const T11_EMPTY = "Wander a bit. The thread will ask about what you open.";
+/** `&tfold=fold`: a long Not asked yet shows this many rows, then "N more" (round 3, an open question for the canvas). */
+const FOLD_AT = 3;
 
 export function T11({ t, nav, headingRef }: P) {
   const today = (e: Entry) => t.visit.find((s) => s.q.school === e.id);
@@ -45,9 +54,18 @@ export function T11({ t, nav, headingRef }: P) {
     focusTo.current = next ?? school;
     setOpen(next);
   }, [t]);
-  const tm = useMemo(() => ({ ...t, mark }), [t, mark]);
+  // "Not now" also hands the turn to the next question, so the second one never waits behind a closed first
+  const skip = useCallback((q: string) => {
+    t.skip(q);
+    const school = questionById(q)?.school ?? null;
+    const next = t.visit.find((s) => s.q.school !== school && !t.marked.has(s.q.id) && !t.skipped.includes(s.q.id))?.q.school ?? null;
+    focusTo.current = next ?? school;
+    setOpen(next);
+  }, [t]);
+  const tm = useMemo(() => ({ ...t, mark, skip }), [t, mark, skip]);
+  const [unfolded, setUnfolded] = useState(false);
 
-  const layoutKey = groups.map((g) => `${g.st}:${g.es.map((e) => e.id).join(",")}`).join("|") + `|${open}|${t.marked.size}|${t.skipped.length}`;
+  const layoutKey = groups.map((g) => `${g.st}:${g.es.map((e) => e.id).join(",")}`).join("|") + `|${open}|${t.marked.size}|${t.skipped.length}|${unfolded}`;
   useLayoutEffect(() => {
     if (focusTo.current) { rows.current.get(focusTo.current)?.focus(); focusTo.current = null; }
     const el = box.current;
@@ -80,27 +98,28 @@ export function T11({ t, nav, headingRef }: P) {
   }, [layoutKey]);
 
   if (!t.entries.length) return <Empty nav={nav} headingRef={headingRef} />;
+  const fold = (st: Stretch, n: number) => T_FOLD === "fold" && st === "new" && !unfolded && n > FOLD_AT + 1;
 
   // After a mark, the row's own line says where it stands and when it comes back (no extra line under it).
   // "back in 5 days", not "back on Tuesday": a weekday here reads like the "recalled Tuesday" beside it
   const backIn = (d: Date) => { const n = Math.max(1, Math.round((d.getTime() - t.now.getTime()) / 864e5)); return n === 1 ? "back tomorrow" : `back in ${n} days`; };
   const backOf = (s: Sched) => backIn((t.schedOf(s.q.id) ?? s).due);
-  const sub = (e: Entry, st: Stretch): React.ReactNode => {
+  // Sublines only where they tell you something: what you just marked, a fading school's next turn, and when a
+  // not-asked school was opened. Kept rows from earlier visits carry none (three "recalled Tuesday" in a row was noise),
+  // and today's second question shows just its name until its turn.
+  const sub = (e: Entry, st: Stretch): string | null => {
     const s = today(e);
     const topic = topicName(e.field);
     const m = s && t.marked.get(s.q.id);
     if (s && m === "got") return `${topic} · recalled today, ${backOf(s)}`;
     if (s && m) return `${topic} · ${m === "partly" ? "partly" : "not yet"}, ${backOf(s)}`;
     if (st === "fading") {
-      if (s && !t.skipped.includes(s.q.id)) return <em className="ask">{s.q.ask}</em>;
+      if (s && !t.skipped.includes(s.q.id)) return null;
       if (s) return `${topic} · asks again next time`;
       const next = [...e.qs].sort((a, b) => a.due.getTime() - b.due.getTime())[0];
       return `${topic} · ${next ? backIn(next.due) : "back soon"}`;
     }
-    if (st === "kept") {
-      const got = e.qs.flatMap((x) => x.asks).filter((a) => a.mark === "got").sort((a, b) => (a.at < b.at ? 1 : -1))[0];
-      return `${topic} · recalled ${got ? ago(got.at) : ""}`;
-    }
+    if (st === "kept") return null;
     return `${topic} · opened ${openedWhen(e.at)}`;
   };
 
@@ -108,7 +127,7 @@ export function T11({ t, nav, headingRef }: P) {
     <>
       <button type="button" className="x" onClick={nav.closeThread}>Close</button>
       <h2 className="sec" tabIndex={-1} ref={headingRef}>Your thread</h2>
-      <p className="tsum">{keptLine(t)}</p>
+      <p className="tsum">{recalledLine(t)}</p>
       {!groups.some((g) => g.st === "fading") && t.nextDue && (
         <p className="tsub">The thread asks about {t.nextDue.q.schoolName} {whenBack(t.nextDue.due)}.</p>
       )}
@@ -119,21 +138,28 @@ export function T11({ t, nav, headingRef }: P) {
           <section key={g.st} aria-label={LABEL[g.st]}>
             <h3 className="tkick">{LABEL[g.st]}</h3>
             <ol>
-              {g.es.map((e) => {
+              {(fold(g.st, g.es.length) ? g.es.slice(0, FOLD_AT) : g.es).map((e) => {
                 const s = askable(e);
                 const isOpen = !!s && open === e.id;
+                const line = sub(e, g.st);
                 return (
                   <li key={e.id}>
-                    <button type="button" className="tp-slrow" ref={(b) => { if (b) rows.current.set(e.id, b); else rows.current.delete(e.id); }}
+                    <button type="button" className={`tp-slrow${isOpen ? " open" : ""}`} ref={(b) => { if (b) rows.current.set(e.id, b); else rows.current.delete(e.id); }}
                       onClick={() => (s ? setOpen(isOpen ? null : e.id) : goTo(nav, e.field, e.id))} aria-expanded={s ? isOpen : undefined}>
                       <span className={`tp-knot ${KNOT[g.st]}${just === e.id && g.st === "kept" ? " just" : ""}`} data-st={g.st} aria-hidden="true" />
-                      <span className="nm">{e.name}<small>{sub(e, g.st)}</small></span>
+                      {/* the open question already names its school, so it stands alone and leads (T2's size) */}
+                      {isOpen && s ? <span className="nm ask">{s.q.ask}</span> : <span className="nm">{e.name}{line && <small>{line}</small>}</span>}
                     </button>
                     {isOpen && s && <Reveal s={s} t={tm} />}
                   </li>
                 );
               })}
             </ol>
+            {fold(g.st, g.es.length) && (
+              <button type="button" className="tp-slmore" aria-label={`Show ${g.es.length - FOLD_AT} more not asked yet`} onClick={() => { focusTo.current = g.es[FOLD_AT].id; setUnfolded(true); }}>
+                {g.es.length - FOLD_AT} more
+              </button>
+            )}
           </section>
         ))}
       </div>
@@ -169,7 +195,7 @@ function Empty({ nav, headingRef }: { nav: Nav; headingRef?: React.Ref<HTMLHeadi
       <h2 className="sec" tabIndex={-1} ref={headingRef}>Your thread</h2>
       <div className="tp-sl empty">
         <svg aria-hidden="true"><path className="new" d="M 9 0 C 3 14, 15 26, 9 40 C 5 50, 11 56, 8 62" /></svg>
-        <p className="pending">{EMPTY_LINE}</p>
+        <p className="pending">{T11_EMPTY}</p>
       </div>
     </>
   );

@@ -351,3 +351,31 @@ final review. A reader is graded on real separated loops before a slice is built
 | W14 | User test: jobs per slice ≥ 4 / 5 (sandbox) | ≥ 4 / 5 each | user-tester | **Pass** with one exception: slice 1 find 4 / shape 4 (after fixes, both sizes); slice 2 rows-to-fill 5, add/remove 4, mute 4, jump 4 (after fixes; first run 2–3); slice 3 see 4, fill 5, come back 5, **way in 3** (before the outlined button; 4 on the slice 4 re-check); slice 4 compare 5, Deck closed 5, whole section 5 |
 | W15 | Design scorecard (one critic, five points) | 9/10 is a target, not a blocker | design-critic | Round 2 (27 Nov): Shelf 6, Side list 6, Table 5; round 3 (final hybrid): 8; round 3b: **9**; built shelf 5 → **9** after the two-column fix (`design/p7-round2-critic.md`) |
 | W16 | Listen's "Other" reads "Melody & FX" | yes | user-tester | **Pass** (slice 2): Listen reads "Melody & FX", nowhere "Other" |
+
+# Evals: Six AM Hear every layer alone (Phase 8)
+
+From the Phase 8 kickoff (10–11 Dec, L301–L307), part 1 (agent-checkable). Graders: `user-tester`,
+`design-critic`, `data-evals`; never the builder. Test sandbox only. Real data: the three
+Cambridge-MT multitracks (L302, kept out of the repo), whose own drum tracks are the truth.
+Owner-only checks (by ear on loved songs: can I now hear the kick / clap / hats alone well enough to
+tap them in; do the Melody & FX views help me hear the chords, lead and pads) are in the owner's
+final review. Bars for the drum split were set by data-evals before the full run
+(`evals-runs/2026-12-10-drum-split-grade.md`).
+
+| # | Eval | Bar | Run by | Result |
+| --- | --- | --- | --- | --- |
+| E1 | Kick part on real loops (browser output, pipeline as shipped) | onset F ≥ 0.90 and leak ≤ −15 dB on ≥ 3 of 5 loops; no worse than the spike's MDX23C numbers | data-evals | spike: 2 / 4 |
+| E2 | Claps & snares part | onset F ≥ 0.80 and leak ≤ −10 dB where the clap is within 12 dB of the kick; quiet snares reported, not barred | data-evals | spike: 2 / 4 (Tgheer) |
+| E3 | Hats & shakers part | onset F ≥ 0.70 and leak ≤ −6 dB on ≥ 3 of 5 loops | data-evals | spike: 2 / 5 |
+| E4 | Browser output = reference | ≥ 40 dB SI-SDR vs the ONNX-CPU reference on kick, snare, hh (fp16) | data-evals | gate: 47–61 dB |
+| E5 | Split speed and no stutter | a 16-bar loop's drum split ready ≤ 20 s after the loop is in memory on the owner's Mac; 0 audio dropouts (late regions) while it runs | data-evals | gate: ~10 s (no playback) |
+| E6 | Parts sum back | kick + claps + hats & shakers + rest = the drums part within −30 dB error | data-evals | |
+| E7 | Melody & FX views move the right energy | on the multitracks' synth / pad / SFX stems: Held carries ≥ 6 dB more of the sustained stems than Struck, Struck ≥ 6 dB more of the plucked / stab stems; Wide vs Centre and the bands likewise by measured stem width and centroid; reported per view | data-evals | |
+| E8 | Make's Original plays the row's own part | 5 / 5 rows per family play the matching part (measured: correlation with the part ≥ 0.9); before the split is ready it says so and plays the whole part | data-evals | |
+| E9 | Owned song: split once, kept, instant | a 6-min file: split completes, cancellable; after reload opens with 0 model runs in ≤ 3 s; removing it frees its storage | data-evals | |
+| E10 | Nothing uploaded | 0 bytes of streamed or owned audio in any request; streamed loops never in storage (C2); owned parts only in OPFS | data-evals | |
+| E11 | No WebGPU fallback | with WebGPU off, bands play and say "rough" | data-evals | |
+| E12 | Old work unchanged | full suite green; old sounds, tracks, rebuilds identical | data-evals | |
+| E13 | User test: jobs per slice ≥ 4 / 5 (hear the kick alone, hear a part in Make, add an owned song, come back to it) | ≥ 4 / 5 each | user-tester | |
+| E14 | Design scorecard (one critic, five points) | 9/10 is a target, not a blocker | design-critic | |
+| E15 | Honest labels | user-tester never reads "Hats & shakers" as the hi-hat alone; an unsure part says so | user-tester | |

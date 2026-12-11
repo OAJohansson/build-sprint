@@ -1079,9 +1079,9 @@ word and one plain line.
 
 # Kickoff pack: Six AM Hear every layer alone (Phase 8, Founder v2)
 
-**Status: draft (10 Dec).** Written by the Phase 8 PM from the owner's Phase 7 review (OR7-1,
-L299, L300) and the hand-over in `backlog.md`. Questions go to the owner one at a time; answers
-land in the table below.
+**Status: final (11 Dec).** Written by the Phase 8 PM from the owner's Phase 7 review (OR7-1,
+L299, L300) and the hand-over in `backlog.md`; the owner answered the questions one at a time on
+10–11 Dec (L301, L302, L306, L307). Spike and gate: L303–L305.
 
 **Mode:** founder (v2)
 **Appetite:** four slices, about three nights (PM). Owner moments: the kickoff questions, the
@@ -1136,14 +1136,21 @@ Half a day for Timbrica on the htdemucs drums part (+ high-pass for hats); if ki
 muddy, one day for MDX23C DrumSep exported to ONNX. Fallback if both fail: band filters plus
 sustained / struck on the drums part, labelled as rough.
 
-## Slices (draft; one branch, one PR)
+## Spike result (L304, L305)
 
-1. **Drums apart:** kick, clap/snare, hats (and toms when heard) alone, solo / mute in Listen and
-   as Make's Original per row.
+MDX23C DrumSep (fp16, 219 MB, WebGPU, ~10 s per 30 s loop) gives kick, clap / snare and "Hats &
+shakers"; kick and clap pass on one song each of three, quiet snares under dense percussion fail
+for every method. Timbrica dropped; band filters are the rough fallback (no WebGPU).
+
+## Slices (one branch, one PR)
+
+1. **Drums apart:** kick, clap / snare, hats & shakers alone, split in the background once the loop
+   is in memory; solo / mute in Listen and as Make's Original per row (L306).
 2. **Melody & FX views:** sustained / struck, centre / wide, low / mid / high on the Melody & FX
    part, in Listen and Make.
-3. **Songs you own:** add a file, split the whole song once in the background, keep the parts on
-   this computer, open it like a streamed song with no Deck.
+3. **Songs you own:** drop in a file, analyse it, split the whole song once in the background,
+   keep the parts in this browser (OPFS), open it instantly in Listen, Make and Rebuild with no
+   Deck, any section loopable (L307).
 4. **Folded-in Phase 7 review checks** and polish.
 
 ## Owner's answers
@@ -1153,6 +1160,7 @@ sustained / struck on the drums part, labelled as rough.
 | 1 | Melody & FX: listening tools now, or a big model on the Mac first? | Listening tools now (sustained / struck, centre / wide, bands), the PM's recommendation; a big text-prompted model stays a later experiment on owned songs | L301 |
 | 2 | What real music does the drum-split test run on? | 3–4 electronic multitracks from Cambridge-MT (downloaded, scratch only), measured against their own drum tracks; owner by ear on loved songs at review | L302 |
 | 3 | Where do you hear each split part? | Listen and Make: solo / mute in Listen, and Make's Original plays just that row's part | L306 |
+| 4 | How do songs you own work? | Like a streamed song minus the Deck: analysed, split once in the background, parts kept in this browser, open instantly next time, any section loopable | L307 |
 
 ## Things to keep
 
@@ -1162,3 +1170,19 @@ sustained / struck on the drums part, labelled as rough.
 - Folded in from Phase 7's review: Wobble on Click organ / FM glass / Detroit square (L284), W5b,
   gold hints on a real map (D7-18), Mine / Original by ear, first taps on the preview (D7-8), a
   live Mentor answer.
+
+## Requirements (Phase 8)
+
+| # | Requirement |
+| --- | --- |
+| H1 | Drums apart: once a looped section (≤ 16 bars) is in memory, the drums part is split in the background into Kick, Claps & snares, Hats & shakers (MDX23C, L304); the playing loop never stops or stutters while it splits; progress shown in plain words. |
+| H2 | Listen: solo and mute each finer part (the three drum parts, bass, the Melody & FX views, vocals) while the loop plays; the parts sum back to the drums part. |
+| H3 | Melody & FX views (L301): Held (pads, chords, risers) vs Struck (stabs, plucks, hits), Centre vs Wide, Low / Mid / High, each soloable; labelled as listening aids, not as "the lead" or "the pad". |
+| H4 | Make: Original on a drum row plays that row's own part (Kick row → kick part), on Bass the bass part, on Melody / FX the chosen view (L306); falls back to the whole part, saying so, until the split is ready. |
+| H5 | Honest labels: a part the model is unsure of (little energy, or heavy leak from another part) says so in plain words; "Hats & shakers" never claims to be the hi-hat alone. |
+| H6 | Songs you own (L307): drop in MP3 / WAV / AIFF; tempo, key and map as for a streamed song; the whole song split once in the background (four parts plus the three drum parts) with progress, cancellable; parts kept in this browser (OPFS), listed with their size and a remove button; reopening is instant (no re-split) and needs no Deck; any section can be looped. |
+| H7 | Rights: streamed songs keep C2 (memory only, never stored, exported, uploaded or sent). Owned files and their parts stay on this computer; nothing is uploaded. |
+| H8 | No WebGPU: the drum split falls back to band filters, labelled rough (L305). |
+| H9 | Model file: fetched once and cached (like htdemucs), from a host the owner controls. |
+| H10 | Old tracks, sounds, rebuilds and maps unchanged; the existing suite stays green. |
+| H11 | Folded in from Phase 7's review: Wobble on Click organ / FM glass / Detroit square, W5b, gold hints on a real map, Mine / Original by ear, first taps on the preview, a live Mentor answer (owner checks at the final review). |

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty: character v3 (2 + 4 + 10)</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 32px 64px; color: var(--ink);
+    background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { max-width: 1216px; margin: 0 auto 20px; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 84ch; }
+  section {
+    max-width: 1216px; margin: 0 auto 20px; background: var(--paper) var(--grain);
+    border-radius: 16px; padding: 20px 26px 22px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18);
+  }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 0 0 10px; }
+  h2 + .sub { margin: -6px 0 12px; color: #4a3f37; font-size: 13px; max-width: 90ch; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .strip { display: grid; grid-template-columns: repeat(3, 150px) 32px 220px; gap: 14px; align-items: end; }
+  .strip svg { width: 100%; aspect-ratio: 1; display: block; }
+  .strip .plus { font-size: 22px; color: var(--muted); text-align: center; align-self: center; }
+  .beats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .beats svg { width: 100%; aspect-ratio: 1; display: block; }
+  .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .lock-h { width: 420px; height: 140px; display: block; }
+  .lock-s { width: 190px; height: 230px; display: block; }
+  .master { width: 180px; height: 180px; display: block; }
+  .mask { width: 120px; height: 120px; display: block; }
+  .wall { border-radius: 14px; padding: 16px 18px 12px; display: grid; gap: 14px; min-width: 250px; }
+  .wall.light { background: linear-gradient(160deg, #e9e3d6, #cfd8d4); }
+  .wall.dark { background: linear-gradient(160deg, #23262c, #3a3530); }
+  .homerow { display: flex; gap: 22px; align-items: flex-end; }
+  .app { display: grid; justify-items: center; gap: 4px; font-size: 11px; }
+  .wall.light .app, .wall.light .size { color: #2a2420; }
+  .wall.dark .app, .wall.dark .size { color: #f1ece4; }
+  .wall .size { font-size: 11px; opacity: .7; }
+  .mask + div svg { display: block; }
+  .night { width: 220px; height: 220px; display: block; border-radius: 14px; background: #2a2420; }
+  .note { font-size: 12px; color: var(--muted); max-width: 72ch; margin-top: 8px; }
+  .rules { margin: 0; padding-left: 18px; font-size: 13px; color: #4a3f37; columns: 2; column-gap: 40px; }
+  .rules li { margin-bottom: 4px; break-inside: avoid; }
+  .hand { font-family: "Bradley Hand", "Chalkboard SE", "Segoe Print", cursive; }
+  body.solo header { display: none; }
+  body.solo { padding: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty v3: 2 as the base, with 4's twist and 10's line and voice</h1>
+  <p>One character, not ranked against anything. Every handwritten note and the lettered wordmark are <strong>draft copy</strong> for the owner to rewrite.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobBold" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.7 0 0 0 1.25" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+    <clipPath id="clipRound" clipPathUnits="userSpaceOnUse"><rect width="100" height="100" rx="22"/></clipPath>
+    <clipPath id="clipCircle" clipPathUnits="userSpaceOnUse"><circle cx="50" cy="50" r="50"/></clipPath>
+    <clipPath id="clipSquircle" clipPathUnits="userSpaceOnUse"><path d="M50,0 C88,0 100,12 100,50 C100,88 88,100 50,100 C12,100 0,88 0,50 C0,12 12,0 50,0Z"/></clipPath>
+  </defs>
+</svg>
+
+<main id="main"></main>
+
+<script>
+const INK = "#2a2420", PAPER = "#fcf9f3", DOUGH = "#f6e8cc", NIGHT = "#f1e4cb";
+const WASH = "#ecd2a0", WASH_EDGE = "#c99a5e", SHADE = "#c08a52";
+let uid = 0;
+
+// ---------- helpers ----------
+const line = (d, sw, col, f = "wobBold", extra = "") =>
+  d ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${f})" ${extra}/>` : "";
+const fillP = (d, col, f = "", extra = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""} ${extra}/>`;
+const wash = (d, col, edge) =>
+  `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".5"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const clipTo = (clipD, inner) => { const id = "c" + ++uid; return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const tr = (t, inner) => `<g transform="${t}">${inner}</g>`;
+const text = (x, y, t, size = 13, r = 0, col = INK) =>
+  `<text class="hand" x="${x}" y="${y}" font-size="${size}" fill="${col}" transform="rotate(${r} ${x} ${y})">${t}</text>`;
+const arrow = (d, tip, col = INK) => line(d, 1.5, col, "wob") + line(tip, 1.5, col, "wob");
+const svg = (inner, label, cls = "", vb = "0 0 200 200", style = "") => `<svg class="${cls}" viewBox="${vb}" role="img" aria-label="${label}" style="${style}">${inner}</svg>`;
+
+// ================= the v3 character =================
+// Silhouette: round dumpling body that narrows into a gathered neck and a pinched,
+// slightly lopsided twist that breaks the outline (4's knot, given mass).
+const BODY = "M100,174 C70,174 50,162 50,138 C50,114 70,101 88,95 C86,90 79,86 77,79 C75,70 84,64 92,69 C95,60 107,58 111,66 C120,62 129,71 122,80 C118,86 112,90 112,95 C130,101 150,114 150,138 C150,162 130,174 100,174Z";
+const GATHER = "M89,97 Q85,104 80,108 M111,97 Q116,104 121,107 M100,98 L100,105";
+const TWIST = "M92,70 Q98,79 96,91 M111,67 Q105,78 104,91";
+const BELLY = "M30,146 C60,176 140,176 170,146 L170,210 L30,210Z";
+const SW = 3; // one line weight for everything (200-unit space)
+
+const MODEL = {
+  arms: "M52,142 Q42,150 40,162 M148,142 Q158,150 160,162",
+  legs: "M88,173 L86,193 L79,194 M112,173 L114,193 L121,194",
+};
+
+// eyes: deadpan half-lids, or closed
+const halfEyes = (col, look = 0, y = 132, sw = SW) =>
+  [84, 116].map(x => line(`M${x - 8},${y} L${x + 8},${y}`, sw, col) +
+    fillP(`M${x - 4.8 + look},${y} A4.8,4.8 0 0 0 ${x + 4.8 + look},${y}Z`, col, "wobBold")).join("");
+const closedEyes = (col, sw = SW) => line("M76,133 Q84,138 92,133 M108,133 Q116,138 124,133", sw, col);
+
+function wonty({ eyes = "half", look = 0, mouth = "M96,146 L104,146", arms = MODEL.arms, legs = MODEL.legs, t = "", over = "", under = "",
+                 lc = INK, sw = SW, faceCol = INK } = {}) {
+  const e = eyes === "half" ? halfEyes(faceCol, look, 132, sw) : closedEyes(faceCol, sw);
+  // the wash sits a few units off-register, like a doodle coloured in afterwards
+  const colour = tr("translate(-3,2.5)", fillP(BODY, DOUGH) + wash(BODY, WASH, WASH_EDGE) + clipTo(BODY, `<g opacity=".38">${wash(BELLY, SHADE)}</g>`));
+  return tr(t, under + line(legs, sw, lc) + line(arms, sw, lc) + colour +
+    line(BODY, sw, lc) + line(GATHER, sw * .66, lc) + line(TWIST, sw * .66, lc) +
+    e + (mouth.startsWith("<") ? mouth : line(mouth, sw * .8, faceCol)) + over);
+}
+
+const BEATS = [
+  { name: "Neutral", tell: "level lids, flat mouth, arms loose",
+    draw: () => wonty({ t: "translate(0,-2)" }),
+    note: () => text(8, 34, "lopsided, on purpose", 13, -4) + arrow("M74,42 C80,50 80,58 78,66", "M74,61 L78,67 L82,61") },
+  { name: "Kept a promise", tell: "hands on hips, leaning back, one-sided smirk",
+    draw: () => wonty({ t: "rotate(5 100 194) translate(0,-2)", mouth: "M94,145 Q101,150 108,142",
+      arms: "M52,134 L40,145 L53,154 M148,134 L160,145 L147,154" }),
+    note: () => text(10, 36, "did the thing.", 15, -4) },
+  { name: "After a miss", tell: "mid-stride back in, casual raised hand, level face",
+    draw: () => wonty({ t: "rotate(-4 100 194) translate(0,-2)", mouth: "M95,146 L102,146 Q105,146 107,143",
+      arms: "M52,142 Q45,152 46,164 M148,138 Q160,124 161,108 M157,104 L161,108 L165,102",
+      legs: "M88,173 L79,192 L72,191 M112,173 L121,191 L128,188",
+      over: `<g transform="rotate(-24 106 74)"><rect x="96" y="70" width="20" height="8" rx="3" fill="#f3e3cf" stroke="${INK}" stroke-width="1.8" filter="url(#wobBold)"/></g>` }),
+    note: () => text(6, 28, "missed tuesday.", 13, -4) + text(10, 44, "came back anyway.", 13, -4) },
+  { name: "Riding out an urge", tell: "eyes shut, arms folded, feet planted wide, one slow breath",
+    draw: () => line("M34,112 Q26,138 34,164 M166,112 Q174,138 166,164", 1.6, INK, "wob", 'opacity=".35"') +
+      wonty({ t: "translate(0,-2)", eyes: "closed", mouth: `<circle cx="100" cy="147" r="2.8" fill="none" stroke="${INK}" stroke-width="2.2" filter="url(#wobBold)"/>`,
+        arms: "M52,138 Q64,160 94,156 M148,138 Q136,160 106,156",
+        legs: "M86,173 L78,193 L70,193 M114,173 L122,193 L130,193" }),
+    note: () => text(118, 30, "breathing.", 14, 4) + text(124, 46, "it's fine.", 14, 4) },
+  { name: "Graduation", tell: "same flat face, a medal on a ribbon, one fist up",
+    draw: () => wonty({ t: "translate(0,-2)", look: 0, mouth: "M96,146 L104,146",
+      arms: "M52,142 Q42,150 40,162 M148,136 Q160,120 158,104",
+      over: `<circle cx="158" cy="100" r="4" fill="${DOUGH}" stroke="${INK}" stroke-width="2.4" filter="url(#wobBold)"/>` +
+        line("M88,99 L99,156 M112,99 L101,156", 3, "#b5643e") +
+        `<circle cx="100" cy="162" r="7.5" fill="#d9b45a" stroke="${INK}" stroke-width="2.2" filter="url(#wobBold)"/>` }),
+    note: () => text(10, 36, "done. for good.", 15, -4) },
+  { name: "Rest day", tell: "sitting, legs out, arms slack, eyes shut",
+    draw: () => line("M30,192 L170,192", 1.4, INK, "wob", 'opacity=".35"') +
+      wonty({ t: "translate(0,16) rotate(-5 100 170)", eyes: "closed", mouth: "M97,147 L103,147",
+        arms: "M52,146 Q47,158 50,168 M148,146 Q153,158 150,168",
+        legs: "M78,166 L50,178 L44,172 M122,166 L150,178 L156,172" }),
+    note: () => text(126, 40, "day off.", 15, 4) },
+];
+
+// ---------- icon: cropped from his own head, same line, same wash ----------
+const iconArt = (lineW = 4.4) => `<rect width="100" height="100" fill="${PAPER}"/>` +
+  tr("translate(50,57) scale(.8) translate(-100,-112)", wonty({ arms: "", legs: "", sw: lineW }));
+const iconIn = (clip) => `<g clip-path="url(#${clip})">${iconArt()}</g>`;
+const iconRound = () => iconIn("clipRound");
+
+// ---------- hand-lettered wordmark (single-stroke paths, same line) ----------
+const WORD = [
+  "M4,12 L13,60 L24,28 L35,60 L45,12",
+  "M68,28 C78,28 82,36 82,44 C82,54 76,60 68,60 C60,60 54,54 54,44 C54,36 58,28 68,28Z",
+  "M93,60 L93,30 M93,41 C95,33 101,28 107,28 C113,28 117,33 117,41 L117,60",
+  "M131,13 L131,53 C131,59 136,61 142,57 M123,30 L142,29",
+  "M150,28 L162,57 M175,28 L160,72 C157,80 151,82 145,78",
+];
+const wordmark = (x, y, s, col = INK) => tr(`translate(${x},${y}) scale(${s})`,
+  tr("translate(-3,4)", `<g filter="url(#wash)" opacity=".75"><path d="M2,40 C50,34 120,36 178,40 L178,58 C120,54 50,54 2,60Z" fill="${WASH}"/></g>`) +
+  WORD.map(d => line(d, 5.2, col)).join(""));
+
+// ---------- round-2 neutrals for the "where he came from" strip ----------
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+const old2 = () => { const b = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+  return line("M86,158 L83,182 L76,183 M114,158 L117,182 L124,183 M52,132 Q42,138 38,148 M148,132 Q158,138 162,148", 2.2, INK, "wob") + fillP(b, DOUGH) + wash(b, WASH, WASH_EDGE) +
+    line(b, 2.6, INK, "wob") + line(zig(76, 90, 12, 4, 6), 1.8, INK, "wob") +
+    [84, 116].map(x => line(`M${x - 7},120 L${x + 7},120`, 2.4, INK, "wob") + fillP(`M${x - 4.4},120 A4.4,4.4 0 0 0 ${x + 4.4},120Z`, INK, "wob")).join("") + line("M96,134 L104,134", 2, INK, "wob"); };
+const old4 = () => `<rect x="14" y="14" width="172" height="172" rx="34" fill="#b5643e" filter="url(#wob)"/>` +
+  fillP("M89,77 C84,60 95,52 100,61 C105,52 116,60 111,77Z", DOUGH) + fillP("M100,74 C138,74 160,102 160,132 C160,160 134,172 100,172 C66,172 40,160 40,132 C40,102 62,74 100,74Z", DOUGH) +
+  `<circle cx="86" cy="124" r="5.4" fill="${INK}"/><circle cx="114" cy="124" r="5.4" fill="${INK}"/>`;
+const old10 = () => { const b = "M56,126 C52,98 78,84 98,88 C112,80 140,90 146,116 C154,146 132,166 100,164 C70,166 58,150 56,126Z", tf = "M90,88 C88,74 98,70 100,80 C104,68 116,74 110,88";
+  const l3 = (d, sw) => line(d, sw, INK) + tr("translate(1.6,-1.1)", line(d, sw * .7, INK, "wobBold", 'opacity=".7"')) + tr("translate(-1.2,1.3)", line(d, sw * .5, INK, "wobBold", 'opacity=".5"'));
+  return clipTo(b, `<g opacity=".55">${line("M104,166 L150,120 M94,166 L150,110 M118,164 L152,130 M84,164 L146,102", 1.2, INK)}</g>`) + l3(b, 2.4) + l3(tf, 2) +
+    [[84, 122, 1], [114, 120, 1.3]].map(([x, y, s]) => line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, 2.2, INK) + fillP(`M${x - 4.4 * s},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s},${y}Z`, INK, "wobBold")).join("") +
+    line("M95,137 Q100,139 105,136", 1.8, INK) + line("M84,162 L82,186 L75,187 M114,162 L116,186 L123,187", 2, INK); };
+
+// ---------- render ----------
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+const S = [];
+
+S.push(["origin", `<h2>Where he came from</h2>
+  <div class="strip">
+    <figure>${svg(old2(), "Round 2, direction 2")}<figcaption>2 Doing His Best: face, limbs, wash</figcaption></figure>
+    <figure>${svg(old4(), "Round 2, direction 4")}<figcaption>4 The Dot: the twist</figcaption></figure>
+    <figure>${svg(old10(), "Round 2, direction 10")}<figcaption>10 Sketchbook: line and voice</figcaption></figure>
+    <div class="plus">=</div>
+    <figure>${svg(BEATS[0].draw(), "v3 neutral")}<figcaption>v3 neutral</figcaption></figure>
+  </div>`]);
+
+S.push(["beats", `<h2>Six beats</h2><p class="sub">Each with at most one note (draft copy).</p>
+  <div class="beats">${BEATS.map(b => `<figure>${svg(b.draw() + b.note(), "Wonty, " + b.name)}<figcaption>${b.name}</figcaption></figure>`).join("")}</div>
+  <h2 style="margin-top:18px">Same six, notes covered</h2><p class="sub">The test: face and posture alone. The tell for each is under it.</p>
+  <div class="beats">${BEATS.map(b => `<figure>${svg(b.draw(), "Wonty, " + b.name + ", no note")}<figcaption>${b.name}: ${b.tell}</figcaption></figure>`).join("")}</div>
+  <h2 style="margin-top:18px">Model rules</h2>
+  <ul class="rules">
+    <li>One line weight: 3 units in a 200-unit drawing, everywhere (body, limbs, face). Gather and twist folds at two thirds. Night and icon: 4.4.</li>
+    <li>Arms and legs in every pose; posture does the talking. Only the icon drops them (cropped to the head).</li>
+    <li>Eyes are half-lids by default; they close only for the urge and the rest day.</li>
+    <li>The wash sits 3 units off the line, like a doodle coloured in afterwards.</li>
+    <li>The twist leans right, always. It is the lopsided bit he labels.</li>
+    <li>At most one handwritten note per pose. No blush, no sweat, no confetti, no props bigger than his hand.</li>
+  </ul>`]);
+
+const lockH = `<svg class="lock-h" viewBox="0 0 420 140" role="img" aria-label="Horizontal lockup"><svg x="0" y="2" width="136" height="136" viewBox="24 36 152 162">${BEATS[0].draw()}</svg>${wordmark(150, 30, 1.32)}</svg>`;
+const lockS = `<svg class="lock-s" viewBox="0 0 220 266" role="img" aria-label="Stacked lockup"><svg x="40" y="0" width="140" height="150" viewBox="24 36 152 162">${BEATS[0].draw()}</svg>${wordmark(22, 168, .98)}</svg>`;
+S.push(["lockup", `<h2>Logo lockup</h2><p class="sub">Wordmark hand-lettered as single-stroke SVG paths in his line, with a dough wash off-register behind it. No font. Draft lettering.</p>
+  <div class="row"><figure>${lockH}<figcaption>Horizontal</figcaption></figure><figure>${lockS}<figcaption>Stacked</figcaption></figure></div>`]);
+
+const placeholder = (dark) => `<rect width="100" height="100" rx="22" fill="${dark ? "#5b5f66" : "#bdbab3"}"/>`;
+const home = (dark) => {
+  const app = (inner, size, label) => `<div class="app"><svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-label="${label}">${inner}</svg><span>${label}</span></div>`;
+  const row = (size) => `<div><div class="size">${size} px</div><div class="homerow">${app(placeholder(dark), size, "App")}${app(iconRound(), size, "Wonty")}${app(placeholder(dark), size, "App")}</div></div>`;
+  return `<div class="wall ${dark ? "dark" : "light"}">${row(48)}${row(32)}</div>`;
+};
+const maskFig = (clip, cap) => `<figure style="background:#e4ddcf;border-radius:12px;padding:12px">${svg(iconIn(clip), cap, "mask", "0 0 100 100")}<div style="display:flex;gap:10px;align-items:flex-end;margin-top:6px">${svg(iconIn(clip), cap + " 48", "", "0 0 100 100", "width:48px;height:48px")}${svg(iconIn(clip), cap + " 32", "", "0 0 100 100", "width:32px;height:32px")}</div><figcaption>${cap}: 120, 48, 32</figcaption></figure>`;
+S.push(["icon", `<h2>App icon</h2><p class="sub">Cropped from his own head: same silhouette, twist, wash and line (thickened to 4.4 so it holds at 32), on paper. Paper because it is his own ground and because the owner liked 10's paper icon; it also stands apart from mostly saturated home screens.</p>
+  <div class="row">
+    <figure>${svg(iconRound(), "Icon master", "master", "0 0 100 100")}<figcaption>1024 master (shown at 180)</figcaption></figure>
+    ${maskFig("clipCircle", "Circle mask")}
+    ${maskFig("clipSquircle", "Squircle mask")}
+  </div>
+  <div class="row" style="margin-top:16px">${home(false)}${home(true)}</div>`]);
+
+const nightBody = (b) => wonty({ ...b, lc: NIGHT, sw: 4.4, faceCol: INK });
+S.push(["night", `<h2>Dark version (night line)</h2><p class="sub">The one dark treatment: cream line at 4.4 on ink #2a2420, wash unchanged, face stays ink because it sits on the dough.</p>
+  <div class="row">
+    <figure>${svg(nightBody({ t: "translate(0,-2)" }), "Night, neutral", "night")}<figcaption>Neutral on ink</figcaption></figure>
+    <figure>${svg(nightBody({ t: "rotate(-4 100 194) translate(0,-2)", mouth: "M95,146 L102,146 Q105,146 107,143",
+      arms: "M52,142 Q45,152 46,164 M148,138 Q160,124 161,108 M157,104 L161,108 L165,102", legs: "M88,173 L79,192 L72,191 M112,173 L121,191 L128,188",
+      over: `<g transform="rotate(-24 106 74)"><rect x="96" y="70" width="20" height="8" rx="3" fill="#f3e3cf" stroke="${INK}" stroke-width="1.8" filter="url(#wobBold)"/></g>` }) +
+      text(6, 28, "missed tuesday.", 13, -4, NIGHT) + text(10, 44, "came back anyway.", 13, -4, NIGHT), "Night, after a miss", "night")}<figcaption>After a miss on ink (note in cream)</figcaption></figure>
+  </div>`]);
+
+document.getElementById("main").innerHTML = S.filter(([id]) => !only || only === id).map(([id, html]) => `<section id="${id}">${html}</section>`).join("");
+</script>
+</body>
+</html>

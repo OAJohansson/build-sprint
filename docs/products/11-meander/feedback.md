@@ -58,17 +58,17 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 
 | # | Source | Finding | Status |
 |---|---|---|---|
-| Y1 | User test 12 Dec F1 | "Next from here" shows the answer under an unrevealed question | fixing (slice 3) |
-| Y2 | User test F2 | No nudge on the map; the menu entry says nothing is due | fixing (slice 3, L76 line) |
-| Y3 | User test F3 | A just-kept school shows under Fading the next day with its next question | fixing (L173) |
-| Y4 | User test F4 | A first ask shows under Fading | fixing (L173) |
-| Y5 | User test F5, critic r3 gap 3 | "asks again next time" / "back tomorrow" on waiting rows | fixing |
-| Y6 | User test F6 | Menu subtitle names one topic | fixing |
-| Y7 | User test F7, critic gap 4 | Folds can't close; fold row tap area; kept rows lack a topic word | fixing |
-| Y8 | User test F8 | Ambiguous music names ("Hardcore") | fixing |
-| Y9 | User test F9 | 6 px sideways overflow on phone | fixing |
-| Y10 | User test F10 | No closing line after today's two | fixing |
-| Y11 | Critic r3 gap 1 | Laptop: the open thread covers the globe's right side; left third empty | fixing |
-| Y12 | Critic r3 gap 2 | Scrolled text collides with the fixed title (no top edge) | fixing |
-| Y13 | Critic r3 gap 5 | Empty-state thread runs into the card's bottom edge | fixing |
+| Y1 | User test 12 Dec F1 | "Next from here" shows the answer under an unrevealed question | fixed (89264c1), re-check pending |
+| Y2 | User test F2 | No nudge on the map; the menu entry says nothing is due | fixed (89264c1), re-check pending |
+| Y3 | User test F3 | A just-kept school shows under Fading the next day with its next question | fixed (89264c1), re-check pending |
+| Y4 | User test F4 | A first ask shows under Fading | fixed (89264c1), re-check pending |
+| Y5 | User test F5, critic r3 gap 3 | "asks again next time" / "back tomorrow" on waiting rows | fixed (89264c1), re-check pending |
+| Y6 | User test F6 | Menu subtitle names one topic | fixed (89264c1), re-check pending |
+| Y7 | User test F7, critic gap 4 | Folds can't close; fold row tap area; kept rows lack a topic word | fixed (89264c1), re-check pending |
+| Y8 | User test F8 | Ambiguous music names ("Hardcore") | fixed (89264c1), re-check pending |
+| Y9 | User test F9 | 6 px sideways overflow on phone | fixed (89264c1), re-check pending |
+| Y10 | User test F10 | No closing line after today's two | fixed (89264c1), re-check pending |
+| Y11 | Critic r3 gap 1 | Laptop: the open thread covers the globe's right side; left third empty | fixed (89264c1), re-check pending |
+| Y12 | Critic r3 gap 2 | Scrolled text collides with the fixed title (no top edge) | fixed (89264c1), re-check pending |
+| Y13 | Critic r3 gap 5 | Empty-state thread runs into the card's bottom edge | fixed (89264c1), re-check pending |
 | Y14 | User test value | A "This week you recalled …" line as progress over time | backlog |

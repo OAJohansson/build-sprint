@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty v5: head detail on Doing His Best</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 32px 56px; color: var(--ink); background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  header { max-width: 1216px; margin: 0 auto 20px; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 84ch; }
+  .grid { max-width: 1216px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--paper) var(--grain); border-radius: 14px; padding: 16px 20px 16px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18); }
+  .top { display: flex; align-items: baseline; gap: 10px; }
+  .num { color: var(--muted); font-weight: 600; }
+  .name { font-size: 17px; font-weight: 650; }
+  .line { margin: 2px 0 4px; color: #4a3f37; font-size: 13px; min-height: 2.9em; }
+  .big { width: 100%; aspect-ratio: 1; display: block; }
+  .small { display: flex; align-items: flex-end; gap: 10px; border-top: 1px solid var(--rule); padding-top: 10px; }
+  .small svg { height: 64px; width: auto; display: block; }
+  .small span { font-size: 12px; color: var(--muted); }
+  body.solo header { display: none; }
+  body.solo { padding: 16px; }
+  body.solo .grid { grid-template-columns: 1fr; max-width: 420px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty v5: one small thing on his head</h1>
+  <p>Round 2's Doing His Best, neutral pose. Same body, face, limbs and line in every tile; only the detail on top changes. A is the round-2 original. Not ranked.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+  </defs>
+</svg>
+
+<main class="grid" id="grid"></main>
+
+<script>
+const INK = "#2a2420", DOUGH = "#f6e8cc";
+let uid = 0;
+const line = (d, sw = 2.6) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" filter="url(#wob)"/>`;
+const fillP = (d, col, f = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""}/>`;
+const wash = (d, col, edge) => `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const shade = (clipD, d, col, op) => { const id = "c" + ++uid;
+  return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})" opacity="${op}"><g filter="url(#wash)"><path d="${d}" fill="${col}"/></g></g>`; };
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+// a small dough shape with the same line, for anything that pokes past the outline
+const flap = (d, sw = 2.2) => fillP(d, DOUGH) + wash(d, "#ecd2a0", "") + line(d, sw);
+
+// ---- round 2, direction 2, neutral: exactly as drawn then (minus the crimp, which is the variable) ----
+const BODY = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+const BELLY = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+const halfEye = (x, y) => line(`M${x - 7},${y} L${x + 7},${y}`, 2.4) + fillP(`M${x - 4.4},${y} A4.4,4.4 0 0 0 ${x + 4.4},${y}Z`, INK, "wob");
+const wonty = ({ behind = "", top = "" }) =>
+  line("M86,158 L83,182 L76,183 M114,158 L117,182 L124,183", 2.2) + line("M52,132 Q42,138 38,148 M148,132 Q158,138 162,148", 2.2) +
+  behind + fillP(BODY, DOUGH) + wash(BODY, "#ecd2a0", "#c99a5e") + shade(BODY, BELLY, "#c08a52", .4) +
+  line(BODY, 2.6) + top + halfEye(84, 120) + halfEye(116, 120) + line("M96,134 L104,134", 2);
+
+const V = [
+  { name: "Round 2 stitch", line: "The baseline: the zigzag crimp exactly as it was.",
+    draw: () => wonty({ top: line(zig(76, 90, 12, 4, 6), 1.8) }) },
+  { name: "Stitch and corner", line: "Same zigzag; one pinched wrapper corner pokes up at the right end.",
+    draw: () => wonty({ behind: flap("M116,87 C118,82 121,78 127,77 C126,81 127,85 130,90Z", 2),
+      top: line(zig(76, 90, 10, 4, 6), 1.8) + line("M119,85 L124,80", 1.3) }) },
+  { name: "Pinched seam", line: "A short raised seam pinched shut, with three tiny pleats.",
+    draw: () => wonty({ top: flap("M82,88 C90,79 110,79 118,88 C110,85 90,85 82,88Z", 2) +
+      line("M91,83 l-1.5,4 M100,81 l0,5 M109,83 l1.5,4", 1.4) }) },
+  { name: "Wrapper cowlick", line: "A small folded flap curling to one side, like hair that won't lie flat.",
+    draw: () => wonty({ behind: flap("M94,85 C93,77 99,72 109,73 C103,75 101,79 102,85Z", 2),
+      top: line(zig(82, 90, 6, 4, 5), 1.6) + line("M98,81 C98,77 101,75 105,74", 1.2) }) },
+  { name: "Knotted stitch", line: "A shorter zigzag that ends in a tiny twisted knot, thread ends loose.",
+    draw: () => wonty({ top: line(zig(80, 90, 9, 4, 6), 1.8) +
+      line("M115,87 c0,-4 5,-4 5,0 c0,4 5,4 5,0 c0,-4 -5,-4 -5,0 c0,4 -5,4 -5,0Z", 1.6) +
+      line("M125,87 l5,-4 M125,87 l5,3", 1.4) }) },
+  { name: "Mended seam", line: "A sewn-shut seam with cross-stitches, like a patched jacket.",
+    draw: () => wonty({ top: line("M78,90 Q100,84 122,90", 1.6) +
+      line([82, 92, 102, 112].map((x, i) => { const y = [89, 87, 86, 87][i]; return `M${x},${y - 4} l6,8 M${x + 6},${y - 4} l-6,8`; }).join(" "), 1.6) }) },
+];
+
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+const L = "ABCDEF";
+document.getElementById("grid").innerHTML = V.map((v, i) => {
+  if (only && only !== L[i]) return "";
+  const art = v.draw();
+  return `<article class="card">
+    <div class="top"><span class="num">${L[i]}</span><span class="name">${v.name}</span></div>
+    <p class="line">${v.line}</p>
+    <svg class="big" viewBox="20 40 160 160" role="img" aria-label="${v.name}">${art}</svg>
+    <div class="small"><svg viewBox="30 58 140 130" role="img" aria-label="${v.name}, small">${art}</svg><span>at 64 px tall</span></div>
+  </article>`;
+}).join("");
+</script>
+</body>
+</html>

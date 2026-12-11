@@ -1,21 +1,28 @@
 // Your thread's question bank (L72, T150): recall questions made only from content that is already graded and in the
 // app. Three per school, in this order: one about its links, one about its ideas (music: hallmarks), one about its
 // thinkers (music: artists). Every answer item names the content field it was read from, so nothing is invented, and
-// nothing here is hand-written or made by a model: the wording is a fixed template per kind and field.
-import { andList, getField, reasonFor, splitName, FIELD_IDS, firstSentence, type Field, type FieldId, type Link, type Source } from "./content";
+// nothing here is hand-written or made by a model: the wording is a fixed template per kind and field. Built from the
+// content at load, so a school or genre added to the content gets its questions with no list to update.
+import { andList, getField, reasonFor, splitName, FIELD_IDS, firstSentence, type Field, type FieldId, type Link, type Source, type Theme } from "./content";
 
 export type QuestionKind = "link" | "idea" | "who";
 
 /** Which way round a link question asks, always from the question's own school:
+ * - `roots`: what it grew out of (it is the newer end of a "built" or "built-then-against" link)
  * - `against`: what it pushed against (it is the newer end of an "against" or "built-then-against" link)
- * - `roots`: what it grew out of (it is the newer end of a "built", "fused" or "built-then-against" link)
- * - `offspring`: what grew out of it (it is the older end of one of those)
- * - `opposed-by`: what pushed against it (it is the older end of an "against" or "built-then-against" link) */
-export type LinkWay = "against" | "roots" | "offspring" | "opposed-by";
+ * - `offspring`: what grew out of it (it is the older end of a "built" or "built-then-against" link)
+ * - `opposed-by`: what pushed against it (it is the older end of an "against" or "built-then-against" link)
+ * - `fused` (music): what it fused with, either end of a "fused" link; asked only when a genre has no other link.
+ * A "fused" link never counts as grew-out-of (T168): the card says "fused with it", and asking it as a root taught
+ * wrong history (House ← Ambient, Techno → K-pop). */
+export type LinkWay = "roots" | "against" | "offspring" | "opposed-by" | "fused";
+
+/** What the reader is asked to recall: every item, one of them, two of them, or what a hallmark is about. */
+export type RecallAsk = "all" | "one" | "two" | "explain";
 
 /** One part of an answer, read from one place in the content. */
 export type AnswerItem = {
-  /** What the reader should have recalled: a school's name, an idea's name, a person's name. */
+  /** What the reader should have recalled: a school's name, an idea's name, a person's name, a hallmark's line. */
   text: string;
   /** One sourced line that explains it: the link's reason, the idea's first sentence, the person's first sentence. */
   detail: string;
@@ -38,72 +45,108 @@ export type RecallQuestion = {
   /** 0, 1, 2: link, idea, who (T150). Also staggers when a school's questions first come due. */
   order: 0 | 1 | 2;
   way?: LinkWay;
+  recall: RecallAsk;
   ask: string;
   /** Every right answer; recalling one or some is "partly" or "got it", as the reader judges (L73). */
   answers: AnswerItem[];
   /** The answer as one plain statement, for the rows of what you kept. */
   fact: string;
+  /** Music idea questions only: the question about one hallmark, by its name. `forReader` swaps it in once the reader
+   * has opened that hallmark (its text shows on the card only when opened). */
+  byTheme?: Record<string, { ask: string; answers: AnswerItem[]; fact: string }>;
+  /** The hallmark a resolved idea question is about. */
+  theme?: string;
 };
 
-const WAYS: LinkWay[] = ["against", "roots", "offspring", "opposed-by"];
-/** Prefer the first way with at most this many answers; past it a question asks for a long list. */
+const WAYS: Exclude<LinkWay, "fused">[] = ["roots", "against", "offspring", "opposed-by"];
+/** Up to this many answers the question asks for them all; past it, it asks for two (S3). */
 const MAX_ANSWERS = 4;
 
-/** A name inside a sentence: "The Enlightenment and Kant" → "the Enlightenment and Kant". */
-const inline = (name: string) => name.replace(/^The /, "the ");
+// ---------- names inside sentences ----------
+
+/** A name inside a sentence: "The Enlightenment and Kant" → "the Enlightenment and Kant"; a philosophy school named
+ * for its people as a plural ("Presocratics") and a revival or movement take "the" (S7). Genre names keep their
+ * capitals. */
+function inline(name: string, field: FieldId): string {
+  if (/^The /.test(name)) return name.replace(/^The /, "the ");
+  if (field === "philosophy" && /^[A-Z][a-z]+(ics|ists|ians)$/.test(name)) return `the ${name}`;
+  // a name for an event, not a style ("American folk music revival") takes "the" too
+  if (/ (revival|movement)$/i.test(name)) return `the ${name}`;
+  return name;
+}
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** A list in a sentence: "A, B and C"; with semicolons when a name has its own "and" ("Socrates and Plato;
+ * Epicureanism") or a comma ("A big, costly sound"), so "Rhythm and blues, Rock and roll and Soul music" can't
+ * read as five things (S8). */
+const listOf = (names: string[]) => (names.some((n) => / and |,/.test(n)) ? names.join("; ") : andList(names));
+const possessive = (x: string) => (/s$/.test(x) ? `${x}’` : `${x}’s`);
+
+// ---------- link questions ----------
 
 const isAgainst = (l: Link) => l.type === "against" || l.type === "built-then-against";
-const isBuilt = (l: Link) => l.type !== "against";
+const isBuilt = (l: Link) => l.type === "built" || l.type === "built-then-against";
 
 function linksFor(f: Field, id: string, way: LinkWay): { link: Link; index: number }[] {
   return f.links
     .map((link, index) => ({ link, index }))
     .filter(({ link }) =>
-      way === "against" ? link.to === id && isAgainst(link)
-        : way === "roots" ? link.to === id && isBuilt(link)
+      way === "roots" ? link.to === id && isBuilt(link)
+        : way === "against" ? link.to === id && isAgainst(link)
           : way === "offspring" ? link.from === id && isBuilt(link)
-            : link.from === id && isAgainst(link));
+            : way === "opposed-by" ? link.from === id && isAgainst(link)
+              : (link.from === id || link.to === id) && link.type === "fused");
 }
 
+type AskWay = LinkWay | "both";
 /** The question's wording per field and way. The question's school is always the subject or object as the link reads
- * (T43: a link is shown from both ends, so the question must name the right end as the root). */
-const ASK: Record<FieldId, Record<LinkWay | "built-then-against", (x: string) => string>> = {
+ * (T43: a link is shown from both ends, so the question must name the right end as the root). `both` is a
+ * "built-then-against" link alone: the question says both halves, as the link does. */
+const ASK: Record<FieldId, Record<AskWay, { all: (x: string) => string; two: (x: string) => string }>> = {
   philosophy: {
-    "built-then-against": (x) => `What did ${x} grow out of, then push against?`,
-    against: (x) => `What did ${x} push against?`,
-    roots: (x) => `What did ${x} grow out of?`,
-    offspring: (x) => `What grew out of ${x}?`,
-    "opposed-by": (x) => `What pushed back on ${x}?`,
+    roots: { all: (x) => `What did ${x} grow out of?`, two: (x) => `Name two schools ${x} grew out of.` },
+    both: { all: (x) => `What did ${x} grow out of, then push against?`, two: (x) => `Name two schools ${x} grew out of, then pushed against.` },
+    against: { all: (x) => `What did ${x} push against?`, two: (x) => `Name two schools ${x} pushed against.` },
+    offspring: { all: (x) => `What grew out of ${x}?`, two: (x) => `Name two schools that grew out of ${x}.` },
+    "opposed-by": { all: (x) => `What pushed back on ${x}?`, two: (x) => `Name two schools that pushed back on ${x}.` },
+    fused: { all: (x) => `What did ${x} fuse with?`, two: (x) => `Name two schools ${x} fused with.` },
   },
   music: {
-    "built-then-against": (x) => `What did ${x} grow out of, then react against?`,
-    against: (x) => `What did ${x} react against?`,
-    roots: (x) => `Where did ${x} come from?`,
-    offspring: (x) => `What grew out of ${x}?`,
-    "opposed-by": (x) => `What reacted against ${x}?`,
+    roots: { all: (x) => `Where did ${x} come from?`, two: (x) => `Name two genres ${x} came from.` },
+    both: { all: (x) => `What did ${x} grow out of, then react against?`, two: (x) => `Name two genres ${x} grew out of, then reacted against.` },
+    against: { all: (x) => `What did ${x} react against?`, two: (x) => `Name two genres ${x} reacted against.` },
+    offspring: { all: (x) => `What grew out of ${x}?`, two: (x) => `Name two genres that grew out of ${x}.` },
+    "opposed-by": { all: (x) => `What reacted against ${x}?`, two: (x) => `Name two genres that reacted against ${x}.` },
+    fused: { all: (x) => `What did ${x} fuse with?`, two: (x) => `Name two genres ${x} fused with.` },
   },
 };
 
-function factFor(field: FieldId, way: LinkWay, both: boolean, x: string, names: string[]): string {
-  const list = andList(names.map(inline));
+function factFor(field: FieldId, way: AskWay, x: string, names: string[]): string {
+  const list = listOf(names.map((n) => inline(n, field)));
+  const xi = inline(x, field);
   const pushed = field === "music" ? "reacted" : "pushed";
-  if (way === "against" && both) return `${x} grew out of ${list}, then ${pushed} against ${names.length > 1 ? "them" : "it"}`;
-  if (way === "against") return `${x} ${pushed} against ${list}`;
-  if (way === "roots") return `${x} grew out of ${list}`;
-  if (way === "offspring") return `${sentence(list)} grew out of ${inline(x)}`;
-  return `${list} ${pushed} against ${inline(x)}`;
+  if (way === "both") return `${sentence(xi)} grew out of ${list}, then ${pushed} against ${names.length > 1 ? "them" : "it"}`;
+  if (way === "against") return `${sentence(xi)} ${pushed} against ${list}`;
+  if (way === "roots") return `${sentence(xi)} grew out of ${list}`;
+  if (way === "offspring") return `${sentence(list)} grew out of ${xi}`;
+  if (way === "fused") return `${sentence(xi)} fused with ${list}`;
+  return `${sentence(list)} ${pushed} against ${xi}`;
 }
 
-/** The link question: the first way, in WAYS order, with 1 to MAX_ANSWERS answers; if every way has more, the one
- * with the fewest. Roots before offspring, because where a school came from is its own story on the card. */
+/** The link question (T168): the first way, roots → against → offspring → opposed-by, with 1 to MAX_ANSWERS answers;
+ * if every way has more, the one with the fewest, asked as "Name two". A genre with only fused links asks what it
+ * fused with. */
 function linkQuestion(f: Field, id: string, x: string): RecallQuestion | null {
-  const options = WAYS.map((way) => ({ way, ls: linksFor(f, id, way) })).filter((o) => o.ls.length > 0);
+  const options = WAYS.map((way) => ({ way: way as LinkWay, ls: linksFor(f, id, way) })).filter((o) => o.ls.length > 0);
+  if (!options.length) {
+    const fused = linksFor(f, id, "fused");
+    if (fused.length) options.push({ way: "fused", ls: fused });
+  }
   if (!options.length) return null;
   const pick = options.find((o) => o.ls.length <= MAX_ANSWERS) ?? [...options].sort((a, b) => a.ls.length - b.ls.length)[0];
-  const older = pick.way === "against" || pick.way === "roots"; // the answers are the older ends
   const answers: AnswerItem[] = pick.ls.map(({ link, index }) => {
-    const other = older ? link.from : link.to;
+    // roots and against: the answers are the older ends; offspring and opposed-by the newer; fused the other end
+    const other = pick.way === "roots" || pick.way === "against" ? link.from
+      : pick.way === "fused" ? (link.from === id ? link.to : link.from) : link.to;
     const s = f.getSchool(other)!;
     return {
       text: f.nameOf(s),
@@ -114,63 +157,99 @@ function linkQuestion(f: Field, id: string, x: string): RecallQuestion | null {
       sources: link.sources,
     };
   });
-  // "built-then-against" alone (Post-punk and Punk rock): the question says both halves, as the link does
-  const both = pick.way === "against" && pick.ls.every(({ link }) => link.type === "built-then-against");
+  const both = (pick.way === "against" || pick.way === "roots") && pick.ls.every(({ link }) => link.type === "built-then-against");
+  const way: AskWay = both ? "both" : pick.way;
+  const two = answers.length > MAX_ANSWERS;
+  const xi = inline(x, f.id);
   return {
     id: `${f.id}:${id}:link`, field: f.id, school: id, kind: "link", order: 0, way: pick.way,
-    ask: ASK[f.id][both ? "built-then-against" : pick.way](inline(x)),
+    recall: two ? "two" : "all",
+    ask: two ? ASK[f.id][way].two(xi) : ASK[f.id][way].all(xi),
     answers,
-    fact: factFor(f.id, pick.way, both, x, answers.map((a) => a.text)),
+    fact: factFor(f.id, way, x, answers.map((a) => a.text)),
   };
 }
 
-/** Philosophy: "Name one big idea of Stoicism." — any of its themes' names is an answer. Music's hallmarks are titled
- * as moments in a genre's story ("The Belleville Three", "Bristol, 1927"), so "name one" has no fair answer there:
- * it asks what its first hallmark is about instead, and the answer is that hallmark's own text. */
+// ---------- idea questions ----------
+
+/** A theme's name is a fair "name one" answer only if it names something; "Who was the real Socrates?" doesn't (S6). */
+const nameable = (t: Theme) => !!t.name && !!t.text && !/\?\s*$/.test(t.name);
+
+/** Philosophy: "Name one big idea of Stoicism." Any of its themes' names is an answer, and the names show on the card
+ * without opening anything. Music: "Name one of Disco's hallmarks." by default; once the reader has opened a hallmark
+ * (whose text shows on the card only then), `forReader` asks what that one is about, answered by its own text (S4). */
 function ideaQuestion(f: Field, id: string, x: string): RecallQuestion | null {
   const s = f.getSchool(id)!;
-  const themes = s.themes.filter((t) => t.name && t.text);
+  const themes = s.themes.filter(nameable);
   if (!themes.length) return null;
-  const base = { id: `${f.id}:${id}:idea`, field: f.id, school: id, kind: "idea" as const, order: 1 as const };
-  const path = (t: (typeof themes)[number]) => `${f.id}/schools.json ${id}.themes[${s.themes.indexOf(t)}]`;
-  if (f.id === "music") {
-    // shortcut: always the genre's first hallmark, opened or not; pick one of the hallmarks the reader opened (progress `ideas`) once the panel can pass them in.
-    const t = themes[0];
+  const xi = inline(x, f.id);
+  const path = (t: Theme) => `${f.id}/schools.json ${id}.themes[${s.themes.indexOf(t)}]`;
+  const names: AnswerItem[] = themes.map((t) => ({ text: t.name, detail: firstSentence(t.text), from: path(t), sources: t.sources }));
+  const base = { id: `${f.id}:${id}:idea`, field: f.id, school: id, kind: "idea" as const, order: 1 as const, recall: "one" as const };
+  if (f.id !== "music") {
+    return { ...base, ask: `Name one big idea of ${xi}.`, answers: names, fact: `Big ideas of ${xi}: ${listOf(themes.map((t) => t.name))}` };
+  }
+  const byTheme: NonNullable<RecallQuestion["byTheme"]> = {};
+  for (const t of themes) {
     const first = firstSentence(t.text);
-    return {
-      ...base,
-      ask: `In ${inline(x)}, what is “${t.name}” about?`,
+    byTheme[t.name] = {
+      ask: `In ${xi}, what is “${t.name}” about?`,
       answers: [{ text: first, detail: t.text.trim().slice(first.length).trim(), from: path(t), sources: t.sources }],
       fact: `${t.name}: ${first}`,
     };
   }
   return {
     ...base,
-    ask: `Name one big idea of ${inline(x)}.`,
-    answers: themes.map((t) => ({ text: t.name, detail: firstSentence(t.text), from: path(t), sources: t.sources })),
-    fact: `Big ideas of ${inline(x)}: ${andList(themes.map((t) => t.name))}`,
+    ask: `Name one of ${possessive(xi)} hallmarks.`,
+    answers: names,
+    fact: `Hallmarks of ${xi}: ${listOf(themes.map((t) => t.name))}`,
+    byTheme,
   };
+}
+
+/** The question as this reader gets it: a music idea question asks about the first hallmark they opened (progress
+ * `ideas`, in the order first opened, so it stays the same question up the ladder); otherwise it's the bank's. */
+export function forReader(q: RecallQuestion, openedIdeas: string[] = []): RecallQuestion {
+  if (!q.byTheme) return q;
+  const theme = openedIdeas.find((n) => q.byTheme![n]);
+  return theme ? { ...q, ...q.byTheme[theme], recall: "explain", theme } : q;
+}
+
+// ---------- thinker and artist questions ----------
+
+/** "Epicurus" is given away by "Epicureanism", "Marx" by "Marxism", "Kant" by "The Enlightenment and Kant": a name whose
+ * stem (all but its last two letters, at least four) starts a word of the school's name (S5). */
+function inName(short: string, schoolName: string): boolean {
+  const n = short.toLowerCase().replace(/^the /, "");
+  const stem = n.slice(0, Math.max(4, n.length - 2));
+  return schoolName.toLowerCase().split(/[^\p{L}]+/u).some((w) => w.length >= 4 && w.startsWith(stem));
 }
 
 function whoQuestion(f: Field, id: string, x: string): RecallQuestion | null {
   const s = f.getSchool(id)!;
   const people = s.thinkers.map((t) => f.getThinker(t)).filter((t) => !!t);
-  if (!people.length) return null;
+  const given = people.filter((t) => inName(t.short || t.name, s.name));
+  const rest = people.filter((t) => !given.includes(t));
+  if (!rest.length) return null;
   const music = f.id === "music";
+  const xi = inline(x, f.id);
+  const other = given.length ? ` other than ${andList(given.map((t) => t.short || t.name))}` : "";
   return {
-    id: `${f.id}:${id}:who`, field: f.id, school: id, kind: "who", order: 2,
-    ask: music ? `Name an artist who shaped ${inline(x)}.` : `Name a thinker of ${inline(x)}.`,
-    answers: people.map((t) => ({
+    id: `${f.id}:${id}:who`, field: f.id, school: id, kind: "who", order: 2, recall: "one",
+    ask: music ? `Name an artist who shaped ${xi}${other}.` : `Name a thinker of ${xi}${other}.`,
+    answers: rest.map((t) => ({
       text: t.name,
       detail: firstSentence(t.summary),
       from: `${f.id}/thinkers.json ${t.id}`,
       sources: t.sources,
     })),
-    fact: `${music ? "Artists" : "Thinkers"} of ${inline(x)}: ${andList(people.map((t) => t.name))}`,
+    fact: `${music ? "Artists" : "Thinkers"} of ${xi}: ${listOf(people.map((t) => t.name))}`,
   };
 }
 
-/** A school's questions, in T150's order; a kind the content has nothing for is left out. */
+// ---------- the bank ----------
+
+/** A school's questions, in T150's order; a kind the content has nothing fair for is left out. */
 export function questionsForSchool(f: Field, id: string): RecallQuestion[] {
   const s = f.getSchool(id);
   if (!s) return [];

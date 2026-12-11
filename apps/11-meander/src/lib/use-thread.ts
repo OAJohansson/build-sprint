@@ -31,3 +31,9 @@ export function useThread() {
   const mark = useCallback((q: string, m: Mark | "skip") => { const t = clock(); add(q, m, t); setNow(t); }, [add]);
   return { thread, now, mark, test: !!TEST_MODE };
 }
+
+/** How many of today's questions are still to ask (0, 1 or 2): the map line and the menu entry (L76). */
+export function useRecallDue(): number {
+  const { thread } = useThread();
+  return thread.today.filter((t) => !t.done).length;
+}

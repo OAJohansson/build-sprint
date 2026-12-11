@@ -123,8 +123,9 @@ export function lastMark(states: QuestionState[]): RecallEvent | undefined {
   return states.flatMap((s) => s.marks).sort(byTime).at(-1);
 }
 
-/** A school's standing (T154), from its newest mark: got it → kept; partly or not yet → fading; never marked → not
- * asked yet. So a school asked before and never kept is fading, never "not asked yet". */
+/** A school's standing (T154, L173), from its newest mark: got it → kept; partly or not yet → fading; never marked →
+ * not asked yet. It is also where the school sits while today's question about it is asked: a first ask stays under Not
+ * asked yet, a kept school's next question under Still with you; only partly or not yet make a school Fading. */
 export function standingOf(states: QuestionState[]): Standing {
   const last = lastMark(states);
   return !last ? "not-asked" : last.mark === "got" ? "kept" : "fading";
@@ -202,13 +203,6 @@ export function todayMark(qid: string, events: RecallEvent[], now: Date): Recall
   return events.filter((e) => e.q === qid && localDay(e.at) === today).sort(byTime).at(-1)?.mark;
 }
 
-/** Where a school shows in the thread today. While one of today's questions is about it and hasn't been kept (still to
- * ask, put off, partly, not yet) it sits under Fading with its question; otherwise its standing (T154). */
-export function shownStanding(states: QuestionState[], today: QuestionState | undefined, events: RecallEvent[], now: Date): Standing {
-  if (today && todayMark(today.q.id, events, now) !== "got") return "fading";
-  return standingOf(states);
-}
-
 /** A school's next turn after today: its earliest question's day, and anything already waiting counts as tomorrow. */
 export function nextTurn(states: QuestionState[], now: Date): string | undefined {
   const today = localDay(now);
@@ -225,4 +219,11 @@ export function openedWhen(at: string, now: Date): string {
   if (n < 7) { const [y, m, d] = dayParts(day); return `on ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}`; }
   if (n === 7) return "a week ago";
   return `${n} days ago`;
+}
+
+/** "asks again today", "asks again tomorrow", "asks again in 5 days": whose turn it is, said one way on every waiting
+ * row (Y5). */
+export function asksAgain(day: string, now: Date): string {
+  const n = daysBetween(localDay(now), day);
+  return `asks again ${n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
 }

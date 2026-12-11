@@ -11,6 +11,7 @@ import { ThreadPanel } from "./thread-panel";
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
 import { MenuBar } from "./menu-bar";
+import { RecallLine } from "./recall-line";
 import { MenuButton, SideMenu, TopicButton } from "./side-menu";
 import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
@@ -216,6 +217,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
       </header>
       <MenuBar nav={nav} phone />
       <main>
+        {globe && <RecallLine nav={nav} phone />}
         {globe && (
           <div className={pickedGroup ? "phone-globe picked" : "phone-globe"} ref={globeBox}>
             <div className="spin-phone">

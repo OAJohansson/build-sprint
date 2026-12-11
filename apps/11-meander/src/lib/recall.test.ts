@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, shownStanding,
+  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, asksAgain,
   standingOf, todayMark, todaysQuestions,
   type QuestionRef, type RecallEvent,
 } from "./recall";
@@ -153,15 +153,22 @@ describe("today's thread", () => {
     expect(todayMark(before[1], events, new Date(2026, 11, 11, 0, 1))).toBeUndefined(); // midnight: a new day
   });
 
-  it("shown standing: today's unkept question keeps its school under Fading, a got it moves it to kept", () => {
+  it("standing while asked (L173): a first ask stays not asked yet; a kept school stays kept; partly or not yet fade", () => {
     const link = q("music", "disco", 0);
-    const s0 = scheduleOf(link, at(2026, 12, 1), []);
-    expect(shownStanding([s0], s0, [], now)).toBe("fading");
-    const skip = [ev(link.id, at(2026, 12, 10, 18, 31), "skip")];
-    expect(shownStanding([scheduleOf(link, at(2026, 12, 1), skip)], s0, skip, now)).toBe("fading");
-    const got = [ev(link.id, at(2026, 12, 10, 18, 31), "got")];
-    expect(shownStanding([scheduleOf(link, at(2026, 12, 1), got)], s0, got, now)).toBe("kept");
-    expect(shownStanding([s0], undefined, [], now)).toBe("not-asked");
+    const idea = q("music", "disco", 1);
+    const o = at(2026, 12, 1);
+    const st = (events: RecallEvent[]) => standingOf([scheduleOf(link, o, events), scheduleOf(idea, o, events)]);
+    expect(st([])).toBe("not-asked"); // its first question is due today
+    expect(st([ev(link.id, at(2026, 12, 10, 18, 31), "skip")])).toBe("not-asked");
+    expect(st([ev(link.id, at(2026, 12, 3), "got")])).toBe("kept"); // its idea question is asked next, still kept
+    expect(st([ev(link.id, at(2026, 12, 3), "got"), ev(idea.id, at(2026, 12, 10, 18, 31), "notyet")])).toBe("fading");
+  });
+
+  it("asks again: today, tomorrow, in N days, across midnight", () => {
+    expect(asksAgain("2026-12-10", now)).toBe("asks again today");
+    expect(asksAgain("2026-12-11", new Date(2026, 11, 10, 23, 59))).toBe("asks again tomorrow");
+    expect(asksAgain("2026-12-11", new Date(2026, 11, 11, 0, 1))).toBe("asks again today");
+    expect(asksAgain("2026-12-15", now)).toBe("asks again in 5 days");
   });
 
   it("next turn: waiting counts as tomorrow, across a month end", () => {

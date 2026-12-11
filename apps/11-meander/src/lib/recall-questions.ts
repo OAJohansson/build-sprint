@@ -74,6 +74,19 @@ function inline(name: string, field: FieldId): string {
   if (/ (revival|movement)$/i.test(name)) return `the ${name}`;
   return name;
 }
+/** A genre's name in a question or answer. Most use the short name ("Disco"); one that could be read as another kind
+ * of music keeps the content's own qualifier (Y8): when that qualifier is itself a genre in the app ("Hardcore
+ * (techno)", not hardcore punk), or when the short name plus "s" is another genre ("Afrobeat (Fela Kuti era)" beside
+ * Afrobeats). A rule on the content, so new genres are covered without a list. */
+export function recallName(f: Field, id: string): string {
+  const s = f.getSchool(id);
+  if (!s) return id;
+  const { short, aside } = splitName(s.name);
+  if (f.id !== "music") return f.nameOf(s);
+  if (!aside) return short;
+  const shorts = new Set(f.schools.map((o) => splitName(o.name).short.toLowerCase()));
+  return shorts.has(aside.toLowerCase()) || shorts.has(`${short.toLowerCase()}s`) ? s.name : short;
+}
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** A list in a sentence: "A, B and C"; with semicolons when a name has its own "and" ("Socrates and Plato;
  * Epicureanism") or a comma ("A big, costly sound"), so "Rhythm and blues, Rock and roll and Soul music" can't
@@ -148,9 +161,8 @@ function linkQuestion(f: Field, id: string, x: string): RecallQuestion | null {
     // roots and against: the answers are the older ends; offspring and opposed-by the newer; fused the other end
     const other = pick.way === "roots" || pick.way === "against" ? link.from
       : pick.way === "fused" ? (link.from === id ? link.to : link.from) : link.to;
-    const s = f.getSchool(other)!;
     return {
-      text: f.nameOf(s),
+      text: recallName(f, other),
       detail: link.reason ?? "",
       gloss: reasonFor(link, id) || undefined,
       from: `${f.id}/links.json links[${index}]`,
@@ -201,7 +213,7 @@ function ideaQuestion(f: Field, id: string, x: string): RecallQuestion | null {
   }
   return {
     ...base,
-    ask: `Name one of ${possessive(xi)} hallmarks.`,
+    ask: xi.endsWith(")") ? `Name one of the hallmarks of ${xi}.` : `Name one of ${possessive(xi)} hallmarks.`,
     answers: names,
     fact: `Hallmarks of ${xi}: ${listOf(themes.map((t) => t.name))}`,
     byTheme,
@@ -254,7 +266,7 @@ function whoQuestion(f: Field, id: string, x: string): RecallQuestion | null {
 export function questionsForSchool(f: Field, id: string): RecallQuestion[] {
   const s = f.getSchool(id);
   if (!s) return [];
-  const x = splitName(s.name).short;
+  const x = f.id === "music" ? recallName(f, id) : splitName(s.name).short;
   return [linkQuestion(f, id, x), ideaQuestion(f, id, x), whoQuestion(f, id, x)].filter((q): q is RecallQuestion => !!q);
 }
 

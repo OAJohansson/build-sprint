@@ -4,7 +4,7 @@
 import { getField, type FieldId } from "./content";
 import { QUESTION_BANK, forReader, questionById, type RecallQuestion } from "./recall-questions";
 import {
-  lastRecalled, nextTurn, scheduleAll, shownStanding, todayMark, todaysQuestions,
+  lastRecalled, nextTurn, scheduleAll, standingOf, todayMark, todaysQuestions,
   type QuestionState, type RecallEvent, type Standing,
 } from "./recall";
 
@@ -49,6 +49,8 @@ export type Thread = {
   /** The next school the thread will ask about, and when (for "The thread asks about Techno tomorrow."). */
   next?: { name: string; day: string };
   anyKept: boolean;
+  /** Every one of today's questions is marked or put off (and there was at least one). */
+  doneToday: boolean;
 };
 
 const ORDER: Standing[] = ["fading", "kept", "not-asked"];
@@ -75,17 +77,26 @@ export function buildThread({ opened, ideas, events, now }: ThreadInput): Thread
     const t = today.find((x) => x.q.field === fieldId && x.q.school === id);
     entries.push({
       key, field: fieldId, id, name: f.nameOf(school), topic: f.words.field, openedAt: at, states: qs,
-      standing: shownStanding(qs, t?.state, events, now), today: t, lastGot: lastRecalled(qs), nextDay: nextTurn(qs, now),
+      standing: standingOf(qs), today: t, lastGot: lastRecalled(qs), nextDay: nextTurn(qs, now),
     });
   }
   const newest = (a: ThreadEntry, b: ThreadEntry) => (a.openedAt < b.openedAt ? 1 : a.openedAt > b.openedAt ? -1 : 0);
+  const gotFirst = (a: ThreadEntry, b: ThreadEntry) => ((a.lastGot ?? "") < (b.lastGot ?? "") ? 1 : (a.lastGot ?? "") > (b.lastGot ?? "") ? -1 : newest(a, b));
+  // today's questions go to the top of their group, in the order they're asked (L173); then each group's own order
   const todayIndex = (e: ThreadEntry) => (e.today ? today.indexOf(e.today) : Infinity);
+  const first = (rest: (a: ThreadEntry, b: ThreadEntry) => number) => (a: ThreadEntry, b: ThreadEntry) =>
+    todayIndex(a) === todayIndex(b) ? rest(a, b) : todayIndex(a) < todayIndex(b) ? -1 : 1;
   const sorters: Record<Standing, (a: ThreadEntry, b: ThreadEntry) => number> = {
-    fading: (a, b) => todayIndex(a) - todayIndex(b) || newest(a, b),
-    kept: (a, b) => ((a.lastGot ?? "") < (b.lastGot ?? "") ? 1 : (a.lastGot ?? "") > (b.lastGot ?? "") ? -1 : newest(a, b)),
-    "not-asked": newest,
+    fading: first(newest),
+    // a school just recalled goes first in Still with you (L76): its "got it" is the newest
+    kept: first(gotFirst),
+    "not-asked": first(newest),
   };
-  const groups = ORDER.map((st) => ({ st, es: entries.filter((e) => e.standing === st).sort(sorters[st]) })).filter((g) => g.es.length);
+  // the group holding the question still to ask leads the panel, so it is the first thing you meet
+  const lead = today.find((t) => !t.done);
+  const leadSt = lead ? entries.find((e) => e.today === lead)?.standing : undefined;
+  const order = leadSt ? [leadSt, ...ORDER.filter((st) => st !== leadSt)] : ORDER;
+  const groups = order.map((st) => ({ st, es: entries.filter((e) => e.standing === st).sort(sorters[st]) })).filter((g) => g.es.length);
 
   // The next ask after today's: the earliest school's next turn, today's open questions left out.
   let next: Thread["next"];
@@ -93,5 +104,5 @@ export function buildThread({ opened, ideas, events, now }: ThreadInput): Thread
     if (e.today && !e.today.done) continue;
     if (e.nextDay && (!next || e.nextDay < next.day)) next = { name: e.name, day: e.nextDay };
   }
-  return { entries, groups, today, next, anyKept: entries.some((e) => !!e.lastGot) };
+  return { entries, groups, today, next, anyKept: entries.some((e) => !!e.lastGot), doneToday: today.length > 0 && today.every((t) => !!t.done) };
 }

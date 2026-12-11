@@ -15,6 +15,7 @@ import { TimelineView } from "./timeline-view";
 import { FirstPage, Knot } from "./skeleton";
 import type { Nav } from "./meander";
 import { GlobeIndex, SpinGlobe } from "./spin-globe";
+import { RecallLine } from "./recall-line";
 
 const W = 1440, H = 900;
 /** Where labels must not go: the header band, the list on the left (overview only) and the card (when open). */
@@ -68,6 +69,8 @@ export function GlobeView({ nav }: { nav: Nav }) {
   const setPicked = (id: string | null) => setPickState({ field: field.id, id });
   const [turn, setTurnTo] = useState<{ v: Vec3; n: number; field: string } | null>(null);
   const [edge, setEdge] = useState<{ field: string; x: number } | null>(null);
+  // with Your thread open the globe takes the place it takes beside a school's card (Y11), so panel and globe sit side
+  // by side instead of the panel covering the globe's right side
   const overview = overviewAt(edge?.field === field.id ? edge.x : 274);
   const turnTo = turn?.field === field.id ? turn : null;
 
@@ -176,6 +179,7 @@ export function GlobeView({ nav }: { nav: Nav }) {
           <TopicButton name={field.words.field} open={menuOpen} onClick={toggleMenu} />
           <MenuBar nav={nav} />
         </header>
+        {!timeline && !inside && <RecallLine nav={nav} />}
 
         {showList && (
           <GlobeIndex key={`list-${field.id}`} field={field} states={states} onPick={setPicked} onEdge={(x) => setEdge({ field: field.id, x })} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1, field: field.id }))} />
@@ -184,7 +188,7 @@ export function GlobeView({ nav }: { nav: Nav }) {
         <SpinGlobe
           key={field.id}
           field={field} focus={focus} states={states} onOpen={openFromGlobe} onHover={setHovered}
-          C={C} R={R} overview={overview} W={W} H={H} inert={inside || timeline} picked={focus ? null : picked} turnTo={turnTo} idPrefix="desk"
+          C={C} R={R} overview={threadOpen ? undefined : overview} W={W} H={H} inert={inside || timeline} picked={focus ? null : picked} turnTo={turnTo} idPrefix="desk"
           fixed={[HEADER, ...(hasCard ? [CARD] : []), ...(showList ? [LIST] : [])]}
         >
           {titleEl}

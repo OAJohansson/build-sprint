@@ -20,7 +20,7 @@ const ago = (now: Date, days: number, h: number, m = 0) => {
 };
 const themes = (field: FieldId, id: string, n: number) => (getField(field).getSchool(id)?.themes ?? []).slice(0, n).map((t) => t.name);
 
-/** The prototype's week (thread-proto.ts), relative to now instead of a fixed date. */
+/** The design prototype's week, relative to now instead of a fixed date. */
 function week(now: Date): TestData {
   const opened: [FieldId, string, number, number, number][] = [
     ["philosophy", "stoicism", 9, 20, 5],

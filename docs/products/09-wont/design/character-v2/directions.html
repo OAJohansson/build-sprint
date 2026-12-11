@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty: character sheets v2 (2, 4, 10)</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 32px 64px; color: var(--ink);
+    background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { max-width: 1216px; margin: 0 auto 24px; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 80ch; }
+  section {
+    max-width: 1216px; margin: 0 auto 24px; background: var(--paper) var(--grain);
+    border-radius: 16px; padding: 22px 26px 22px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18);
+  }
+  .top { display: flex; align-items: baseline; gap: 10px; }
+  .num { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+  h2 { font-size: 20px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  .tag { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .line { margin: 2px 0 14px; color: #4a3f37; }
+  h3 { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 18px 0 8px; }
+  h3:first-of-type { margin-top: 0; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .beats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .beats svg { width: 100%; aspect-ratio: 1; display: block; }
+  .row { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+  .lock-h { width: 380px; height: 127px; display: block; }
+  .lock-s { width: 170px; height: 185px; display: block; }
+  .tile { width: 150px; height: 150px; display: block; border-radius: 12px; }
+  .master { width: 180px; height: 180px; display: block; }
+  .wall { border-radius: 14px; padding: 16px 18px 12px; display: grid; gap: 14px; min-width: 250px; }
+  .wall.light { background: linear-gradient(160deg, #e9e3d6, #cfd8d4); }
+  .wall.dark { background: linear-gradient(160deg, #23262c, #3a3530); }
+  .homerow { display: flex; gap: 22px; align-items: flex-end; }
+  .app { display: grid; justify-items: center; gap: 4px; font-size: 11px; }
+  .wall.light .app { color: #2a2420; }
+  .wall.dark .app { color: #f1ece4; }
+  .wall .size { font-size: 11px; opacity: .7; }
+  .wall.light .size { color: #2a2420; } .wall.dark .size { color: #f1ece4; }
+  .note { font-size: 12px; color: var(--muted); max-width: 70ch; margin-top: 8px; }
+  .hand { font-family: "Bradley Hand", "Chalkboard SE", "Segoe Print", cursive; }
+  body.solo header { display: none; }
+  body.solo { padding: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty: character sheets, round 2</h1>
+  <p>The owner's three picks from round 1, developed for a final choice. Not ranked. Every handwritten line on a character and every wordmark is <strong>draft copy and placeholder lettering</strong>.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobBold" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobText" x="-5%" y="-20%" width="110%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="6" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+  </defs>
+</svg>
+
+<main id="main"></main>
+
+<script>
+const INK = "#2a2420", PAPER = "#fcf9f3", DOUGH = "#f6e8cc", NIGHT = "#f1e4cb";
+let LC = INK; // current line colour (swapped for the on-ink variants)
+let uid = 0;
+const withLine = (col, fn) => { const prev = LC; LC = col; const out = fn(); LC = prev; return out; };
+
+const line = (d, sw = 2.6, f = "wob", col = LC, extra = "") =>
+  `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${f ? ` filter="url(#${f})"` : ""} ${extra}/>`;
+const fillP = (d, col, f = "", extra = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""} ${extra}/>`;
+const wash = (d, col, edge) =>
+  `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const shade = (clipD, d, col, op = 0.5) => {
+  const id = "c" + ++uid;
+  return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})" opacity="${op}"><g filter="url(#wash)"><path d="${d}" fill="${col}"/></g></g>`;
+};
+const clip = (clipD, inner) => { const id = "c" + ++uid; return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const dot = (x, y, r = 3.2, f = "wob", col = LC) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${col}"${f ? ` filter="url(#${f})"` : ""}/>`;
+const halfEye = (x, y, s = 1, look = 0, sw = 2.4, f = "wob") =>
+  line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, sw, f) +
+  fillP(`M${x - 4.4 * s + look},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s + look},${y}Z`, LC, f);
+const text = (x, y, t, size = 13, r = 0, col = LC) =>
+  `<text class="hand" x="${x}" y="${y}" font-size="${size}" fill="${col}" transform="rotate(${r} ${x} ${y})">${t}</text>`;
+const arrow = (d, tip) => line(d, 1.5) + line(tip, 1.5);
+const rot = (deg, cx, cy, inner) => `<g transform="rotate(${deg} ${cx} ${cy})">${inner}</g>`;
+const tr = (t, inner) => `<g transform="${t}">${inner}</g>`;
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+const tileSvg = (bg, inner, s, cx, cy) =>
+  `<rect width="100" height="100" rx="22" fill="${bg}"/><g transform="translate(50,52) scale(${s}) translate(${-cx},${-cy})">${inner}</g>`;
+const placeholder = (dark) => `<rect width="100" height="100" rx="22" fill="${dark ? "#5b5f66" : "#bdbab3"}"/>`;
+const svg = (inner, label, cls = "", vb = "0 0 200 200", style = "") => `<svg class="${cls}" viewBox="${vb}" role="img" aria-label="${label}" style="${style}">${inner}</svg>`;
+const BEATS = ["Neutral", "Kept a promise", "After a miss", "Riding out an urge", "Graduation", "Rest day"];
+
+const D = [];
+
+// ====================== 2 Doing His Best ======================
+{
+  const body = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+  const crimp = zig(76, 90, 12, 4, 6);
+  const belly = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+  const LEGS = "M86,158 L83,182 L76,183 M114,158 L117,182 L124,183";
+  const ARMS = "M52,132 Q42,138 38,148 M148,132 Q158,138 162,148";
+  const fig = ({ eyes, mouth = line("M96,134 L104,134", 2), arms = ARMS, legs = LEGS, over = "", blush = false }) =>
+    line(legs, 2.2) + line(arms, 2.2) + fillP(body, DOUGH) + wash(body, "#ecd2a0", "#c99a5e") + shade(body, belly, "#c08a52", .4) +
+    line(body, 2.6) + line(crimp, 1.8) +
+    (blush ? fillP("M72,131 a6,3.2 0 1,0 12,0 a6,3.2 0 1,0 -12,0Z M116,131 a6,3.2 0 1,0 12,0 a6,3.2 0 1,0 -12,0Z", "#e6a48d", "wash", 'opacity=".8"') : "") +
+    eyes + mouth + over;
+  const half = (look = 0, y = 120) => halfEye(84, y, 1, look) + halfEye(116, y, 1, look);
+  const closed = line("M77,121 Q84,125 91,121 M109,121 Q116,125 123,121", 2.2);
+  const beat = (b) => {
+    switch (b) {
+      case 0: return fig({ eyes: half() });
+      case 1: return fig({ eyes: half(0, 119), blush: true, mouth: line("M95,133 Q100,137 105,133", 2),
+        arms: "M52,126 L40,136 L52,144 M148,126 L160,136 L148,144" });
+      case 2: return fig({ eyes: half(-2.2), arms: "M52,132 Q42,138 38,148 M148,128 Q158,118 160,104 M156,102 L160,104 L163,100",
+        over: rot(-22, 120, 98, `<rect x="110" y="94" width="20" height="8" rx="3" fill="#f3d9c4" stroke="${LC}" stroke-width="1.4" filter="url(#wob)"/>`) }) +
+        text(14, 40, "back. obviously.", 15, -4) + arrow("M60,48 C66,58 70,66 72,80", "M66,76 L72,81 L76,74");
+      case 3: return line("M38,100 Q30,121 38,142 M162,100 Q170,121 162,142", 1.6, "wob", LC, 'opacity=".45"') +
+        line("M28,94 Q18,121 28,148 M172,94 Q182,121 172,148", 1.3, "wob", LC, 'opacity=".25"') +
+        fig({ eyes: closed, mouth: `<circle cx="100" cy="135" r="2.4" fill="none" stroke="${LC}" stroke-width="1.8" filter="url(#wob)"/>`,
+          arms: "M52,130 Q62,146 90,148 M148,130 Q138,146 110,148" }) + text(64, 40, "in. out.", 15, -3);
+      case 4: return line("M34,64 l7,-4", 2.6, "wob", "#b5643e") + line("M160,58 l6,5", 2.6, "wob", "#8fa874") + line("M172,96 l7,1", 2.6, "wob", "#a9c2cf") + line("M30,104 l6,3", 2.6, "wob", "#d9b45a") +
+        fig({ eyes: half(0, 119), blush: true, mouth: line("M95,133 Q100,137 105,133", 2),
+          arms: "M52,132 Q42,138 38,148 M148,128 Q160,114 158,100", over:
+          dot(158, 97, 3.6) + rot(-8, 102, 84, fillP("M70,80 L102,69 L134,80 L102,91Z", LC, "wob") + fillP("M88,83 L88,93 Q102,99 116,93 L116,83Z", LC, "wob") +
+          line("M102,80 L128,84 L130,99", 1.6) + dot(130, 101, 2.4)) });
+      case 5: return line("M30,187 L172,187", 1.4, "wob", LC, 'opacity=".4"') +
+        tr("translate(0,16)", fig({ eyes: closed, mouth: line("M97,135 L103,135", 1.8),
+          legs: "M84,156 L72,170 L62,170 M116,156 L128,170 L138,170", arms: "M52,134 Q46,146 48,156 M148,134 Q154,146 152,156" })) +
+        text(140, 74, "z", 16) + text(154, 60, "z", 12);
+    }
+  };
+  const night = () => withLine(NIGHT, () => fig({ eyes: withLine(INK, () => half()), mouth: withLine(INK, () => line("M96,134 L104,134", 2)) }));
+  const iconFace = (bg = "#8fa874") => tileSvg(bg, fillP(body, DOUGH) + line(body, 5.5) + line(crimp, 3.6) + halfEye(84, 122, 1.4, 0, 5) + halfEye(116, 122, 1.4, 0, 5), .7, 100, 121);
+  D.push({ n: 2, name: "Doing His Best", tag: "A + B, the L44 blend", line: "Deadpan, unbothered, quietly pleased you're here.",
+    beat, neutral: () => beat(0), night, icon: () => iconFace(),
+    font: `"Chalkboard SE", "Comic Sans MS", cursive`, fontNote: "Chalkboard SE (system font placeholder) roughened with the same wobble filter",
+    wordCol: INK, wordWeight: 700,
+    lockMark: () => svg(beat(0), "mark"), inkNote: "On ink as drawn, the ink legs, arms and outline vanish into the background. The night version swaps the line to warm cream; the body reads either way." });
+}
+
+// ====================== 4 The Dot ======================
+{
+  const blob = "M100,74 C138,74 160,102 160,132 C160,160 134,172 100,172 C66,172 40,160 40,132 C40,102 62,74 100,74Z";
+  const knot = "M89,77 C84,60 95,52 100,61 C105,52 116,60 111,77Z";
+  const RUST = "#b5643e", RUSTD = "#8e4a2e";
+  const ell = (x, y, rx, ry) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${INK}"/>`;
+  const fig = ({ sx = 1, sy = 1, tilt = 0, knotRot = 0, eyes = [[86, 124, 5.4, 5.4], [114, 124, 5.4, 5.4]], lift = 0, field = true, under = "", over = "" }) =>
+    (field ? `<rect x="14" y="14" width="172" height="172" rx="34" fill="${RUST}" filter="url(#wob)"/>` : "") + under +
+    tr(`translate(0,${-lift}) rotate(${tilt} 100 172) translate(100,172) scale(${sx},${sy}) translate(-100,-172)`,
+      rot(knotRot, 100, 76, fillP(knot, DOUGH)) + fillP(blob, DOUGH) +
+      fillP("M93,76 Q100,80 107,76", "none", "", `stroke="#d8b98a" stroke-width="2" stroke-linecap="round"`) +
+      eyes.map(e => ell(...e)).join("")) + over;
+  const beat = (b, field = true) => {
+    switch (b) {
+      case 0: return fig({ field });
+      case 1: return fig({ field, sx: 1.05, sy: .96, knotRot: -10, eyes: [[86, 123, 5.8, 2.3], [114, 123, 5.8, 2.3]] });
+      case 2: return fig({ field, tilt: -6, knotRot: 38, eyes: [[92, 118, 5.4, 5.4], [120, 117, 5.4, 5.4]],
+        over: fillP("M150,92 C146,98 146,102 150,102 C154,102 154,98 150,92Z", DOUGH) });
+      case 3: return fig({ field, sx: .97, sy: 1.07, eyes: [[86, 126, 5.4, 1.5], [114, 126, 5.4, 1.5]],
+        under: `<g transform="translate(100,128) scale(1.16) translate(-100,-128)"><path d="${blob}" fill="none" stroke="${DOUGH}" stroke-width="1.6" opacity=".35"/></g>` +
+               `<g transform="translate(100,128) scale(1.3) translate(-100,-128)"><path d="${blob}" fill="none" stroke="${DOUGH}" stroke-width="1.2" opacity=".18"/></g>` });
+      case 4: return fig({ field, lift: 16, sx: .95, sy: 1.06, eyes: [[88, 115, 5.4, 5.4], [116, 115, 5.4, 5.4]],
+        under: `<ellipse cx="100" cy="174" rx="40" ry="5" fill="${RUSTD}" opacity=".55"/>`,
+        over: line("M100,28 L100,38 M76,38 L82,45 M124,38 L118,45", 3, "wob", DOUGH) });
+      case 5: return fig({ field, sx: 1.1, sy: .78, knotRot: 72, eyes: [[84, 128, 5.2, 1.2], [116, 128, 5.2, 1.2]] }) +
+        text(142, 70, "z", 18, 0, DOUGH) + text(156, 54, "z", 13, 0, DOUGH);
+    }
+  };
+  const iconDot = () => tileSvg(RUST, fillP(knot, DOUGH) + fillP(blob, DOUGH) + ell(86, 124, 6, 6) + ell(114, 124, 6, 6), .5, 100, 116);
+  // 4's flat style applied to 2's face
+  const body2 = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+  const hybrid = () => tileSvg(RUST, fillP(body2, DOUGH) + line(zig(76, 90, 12, 4, 6), 3.6, "", "#d8b98a") +
+    `<path d="M74,122 L94,122 M106,122 L126,122" stroke="${INK}" stroke-width="4.5" stroke-linecap="round"/>` +
+    `<path d="M78,122 A6,6 0 0 0 90,122Z M110,122 A6,6 0 0 0 122,122Z" fill="${INK}"/>`, .62, 100, 121);
+  D.push({ n: 4, name: "The Dot", tag: "C Bold flat, the simple one", line: "Two dots and a twist; says everything by looking.",
+    beat, neutral: (onInk) => beat(0, false), icon: iconDot, hybrid,
+    font: `"Arial Rounded MT Bold", "Arial Rounded MT", system-ui, sans-serif`, fontNote: "Arial Rounded MT Bold (system font placeholder), very light wobble",
+    wordCol: INK, wordWeight: 700,
+    lockMark: () => svg(iconDot(), "mark", "", "0 0 100 100"),
+    inkNote: "No line, so nothing to swap: the dough body carries itself on ink. On paper without its colour field the dough nearly disappears, so The Dot needs the rust field (or a fine tan edge) on light screens." });
+}
+
+// ====================== 10 Sketchbook ======================
+{
+  const body = "M56,126 C52,98 78,84 98,88 C112,80 140,90 146,116 C154,146 132,166 100,164 C70,166 58,150 56,126Z";
+  const tuft = "M90,88 C88,74 98,70 100,80 C104,68 116,74 110,88";
+  const hatch = "M104,166 L150,120 M94,166 L150,110 M118,164 L152,130 M84,164 L146,102";
+  const LEGS = "M84,162 L82,186 L75,187 M114,162 L116,186 L123,187";
+  const lines3 = (d, sw) => line(d, sw, "wobBold") + tr("translate(1.6,-1.1)", line(d, sw * .7, "wobBold", LC, 'opacity=".7"')) + tr("translate(-1.2,1.3)", line(d, sw * .5, "wobBold", LC, 'opacity=".5"'));
+  const fig = ({ look = 0, eyes, mouth = line("M95,137 Q100,139 105,136", 1.8, "wobBold"), legs = LEGS, arms = "", over = "", fill = true, hatchCol = LC }) =>
+    (fill ? fillP(body, PAPER) : "") + clip(body, `<g opacity=".55">${line(hatch, 1.2, "wobBold", hatchCol)}</g>`) +
+    lines3(body, 2.4) + lines3(tuft, 2) +
+    (eyes ?? (halfEye(84, 122, 1, look, 2.2, "wobBold") + halfEye(114, 120, 1.3, look, 2.2, "wobBold"))) +
+    mouth + line(legs, 2, "wobBold") + (arms ? line(arms, 2, "wobBold") : "") + over;
+  const closed = line("M77,123 Q84,127 91,123 M105,121 Q114,126 123,121", 2.2, "wobBold");
+  const beat = (b, notes = true) => {
+    switch (b) {
+      case 0: return fig({}) + (notes ? text(70, 40, "lopsided, on purpose", 12, 4) + arrow("M140,52 C140,64 136,74 128,86", "M127,79 L127,87 L134,85") : "");
+      case 1: return fig({ look: 0, mouth: line("M94,136 Q100,141 106,135", 1.9, "wobBold"),
+        arms: "M58,136 L44,128 M144,132 L158,124" }) +
+        (notes ? text(16, 44, "did the thing.", 14, -4) + arrow("M58,52 C64,62 66,72 66,92", "M61,87 L66,93 L70,86") : "");
+      case 2: return fig({ look: 2, mouth: line("M94,138 Q97,135 100,138 Q103,141 106,137", 1.8, "wobBold"),
+        legs: "M84,162 L80,186 L74,187 M114,162 L112,186 L118,188", over: line("M142,96 L150,92 M146,104 L154,102", 1.5, "wobBold") }) +
+        (notes ? text(10, 42, "missed tuesday", 13, -5) + text(16, 58, "came back anyway", 13, -5) + arrow("M78,62 C84,70 86,78 86,96", "M81,91 L86,97 L90,90") +
+          text(84, 196, "slightly squashed", 12, -4) + arrow("M150,182 C146,168 142,162 140,156", "M139,163 L140,155 L147,158") : "");
+      case 3: return fig({ eyes: closed, mouth: `<circle cx="100" cy="138" r="2.6" fill="none" stroke="${LC}" stroke-width="1.8" filter="url(#wobBold)"/>`,
+        arms: "M58,132 Q74,150 96,144 M144,128 Q128,150 104,144" }) +
+        (notes ? text(108, 40, "breathing.", 13, 5) + text(116, 56, "it's fine.", 13, 5) + arrow("M126,64 C122,72 120,78 118,88", "M114,83 L118,89 L123,84") : "");
+      case 4: return fig({ look: -1, mouth: line("M94,136 Q100,141 106,135", 1.9, "wobBold"),
+        arms: "M58,136 L44,128 M144,124 L158,100",
+        over: fillP("M62,142 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0Z", PAPER) + lines3("M62,142 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0Z", 1.8) + line("M66,150 L61,166 M76,150 L81,166", 1.8, "wobBold") +
+          line("M152,92 l-4,-7 M162,94 l3,-8 M166,104 l8,-2", 1.6, "wobBold") }) +
+        (notes ? text(10, 44, "done. for good.", 14, -4) + arrow("M36,54 C36,80 46,110 60,134", "M53,130 L60,135 L61,127") : "");
+      case 5: return tr("translate(0,14)", fig({ eyes: closed, mouth: line("M96,138 L104,138", 1.8, "wobBold"), legs: "" })) +
+        fillP("M38,166 Q100,156 164,164 L168,192 L34,192Z", PAPER) + lines3("M38,166 Q100,156 164,164 L168,192 M38,166 L34,192", 2) +
+        `<g opacity=".5">${line("M48,176 L156,172 M46,186 L160,182", 1.2, "wobBold")}</g>` +
+        (notes ? text(110, 70, "day off.", 15, -3) + text(150, 104, "z", 14) + text(162, 92, "z", 11) : "");
+    }
+  };
+  const night = () => withLine(NIGHT, () => fig({ hatchCol: INK, eyes: withLine(INK, () => halfEye(84, 122, 1, 0, 2.2, "wobBold") + halfEye(114, 120, 1.3, 0, 2.2, "wobBold")),
+    mouth: withLine(INK, () => line("M95,137 Q100,139 105,136", 1.8, "wobBold")) }));
+  const lineOnly = () => withLine(NIGHT, () => fig({ fill: false }));
+  const iconSimple = () => tileSvg(PAPER, line(body, 7, "wobBold") + line(tuft, 6, "wobBold") + halfEye(84, 124, 1.4, 0, 5.5, "wobBold") + halfEye(114, 122, 1.7, 0, 5.5, "wobBold"), .58, 100, 122);
+  const iconSketch = () => tileSvg(PAPER, fig({}), .5, 100, 128);
+  D.push({ n: 10, name: "Sketchbook", tag: "B Deadpan doodle", line: "A doodle in the margin who labels his own flaws.",
+    beat, neutral: () => beat(0, false), night, lineOnly, icon: iconSimple, iconSketch,
+    font: `"Bradley Hand", "Segoe Print", cursive`, fontNote: "Bradley Hand Bold (system font placeholder) with the bold wobble, drawn twice slightly offset like the line",
+    wordCol: INK, wordWeight: 700, doubled: true,
+    lockMark: () => svg(beat(0, false), "mark"),
+    inkNote: "As drawn on ink, the line disappears and only the paper-white body shows. The night version keeps the paper body and puts the line in warm cream around it. Without the body fill he would be a cream line drawing on ink (third tile)." });
+}
+
+// ---------------- render ----------------
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+
+const word = (d, x, y, size, anchor = "start") => {
+  const f = d.n === 10 ? "wobBold" : "wobText";
+  const t = (dx, dy, op) => `<text x="${x + dx}" y="${y + dy}" font-size="${size}" font-weight="${d.wordWeight}" text-anchor="${anchor}" fill="${d.wordCol}" opacity="${op}" style='font-family:${d.font}' filter="url(#${f})">Wonty</text>`;
+  return d.doubled ? t(1.6, -1.2, .45) + t(0, 0, 1) : t(0, 0, 1);
+};
+const lockH = (d) => `<svg class="lock-h" viewBox="0 0 420 140" role="img" aria-label="${d.name} horizontal lockup">` +
+  (d.n === 4 ? `<svg x="14" y="22" width="96" height="96" viewBox="0 0 100 100">${d.icon()}</svg>` : `<svg x="0" y="4" width="132" height="132" viewBox="20 30 160 160">${d.neutral()}</svg>`) +
+  word(d, d.n === 4 ? 128 : 140, 92, 64) + `</svg>`;
+const lockS = (d) => `<svg class="lock-s" viewBox="0 0 220 240" role="img" aria-label="${d.name} stacked lockup">` +
+  (d.n === 4 ? `<svg x="60" y="18" width="100" height="100" viewBox="0 0 100 100">${d.icon()}</svg>` : `<svg x="40" y="0" width="140" height="140" viewBox="20 30 160 160">${d.neutral()}</svg>`) +
+  word(d, 110, 196, 52, "middle") + `</svg>`;
+
+const home = (d, dark, iconFn = d.icon) => {
+  const app = (inner, size, label) => `<div class="app"><svg width="${size}" height="${size}" viewBox="0 0 100 100" aria-label="${label}">${inner}</svg><span>${label}</span></div>`;
+  const row = (size) => `<div><div class="size">${size} px</div><div class="homerow">${app(placeholder(dark), size, "App")}${app(iconFn(), size, "Wonty")}${app(placeholder(dark), size, "App")}</div></div>`;
+  return `<div class="wall ${dark ? "dark" : "light"}">${row(48)}${row(32)}</div>`;
+};
+
+const inkTiles = (d) => {
+  const t = (bg, inner, cap) => `<figure>${svg(inner, cap, "tile", "0 0 200 200", `background:${bg}`)}<figcaption>${cap}</figcaption></figure>`;
+  let out = t(PAPER, d.neutral(), "On paper") + t(INK, d.neutral(), "On ink, as drawn");
+  if (d.n === 2) out += t(INK, d.night(), "On ink, night line");
+  if (d.n === 10) out += t(INK, d.night(), "On ink, night line") + t(INK, d.lineOnly(), "On ink, line only");
+  if (d.n === 4) out += t(PAPER, d.beat(0, true), "On paper, with its field");
+  return out;
+};
+
+document.getElementById("main").innerHTML = D.filter(d => !only || +only === d.n).map(d => `
+<section id="d${d.n}">
+  <div class="top"><span class="num">${String(d.n).padStart(2, "0")}</span><h2>${d.name}</h2><span class="tag">${d.tag}</span></div>
+  <p class="line">${d.line}</p>
+
+  <h3>Expression range</h3>
+  <div class="beats">${BEATS.map((b, i) => `<figure>${svg(d.beat(i), d.name + ", " + b)}<figcaption>${b}</figcaption></figure>`).join("")}</div>
+
+  <h3>Logo lockup</h3>
+  <div class="row">
+    <figure>${lockH(d)}<figcaption>Horizontal</figcaption></figure>
+    <figure>${lockS(d)}<figcaption>Stacked</figcaption></figure>
+  </div>
+  <p class="note">Wordmark: ${d.fontNote}. To be hand-lettered as SVG paths if this direction is picked.</p>
+
+  <h3>App icon</h3>
+  <div class="row">
+    <figure>${svg(d.icon(), d.name + " icon master", "master", "0 0 100 100")}<figcaption>1024 master (shown at 180)${d.n === 10 ? ", one bold line" : d.n === 2 ? ", face only" : ""}</figcaption></figure>
+    ${d.n === 10 ? `<figure>${svg(d.iconSketch(), "full sketch icon", "master", "0 0 100 100")}<figcaption>Full sketch, for comparison</figcaption></figure>` : ""}
+    ${home(d, false)}
+    ${home(d, true)}
+  </div>
+  ${d.n === 10 ? `<div class="row" style="margin-top:12px">${home(d, false, d.iconSketch)}<p class="note" style="align-self:center">The full sketch at 48 and 32, for honesty: the doubled line and hatching turn to grey fuzz. The one-line icon above is the one meant for the home screen.</p></div>` : ""}
+  ${d.n === 4 ? `<div class="row" style="margin-top:12px;align-items:center"><figure>${svg(d.hybrid(), "The Dot style with Doing His Best face", "master", "0 0 100 100", "width:120px;height:120px")}<figcaption>4's icon style, 2's face</figcaption></figure>
+    <div class="app" style="color:var(--muted)"><svg width="48" height="48" viewBox="0 0 100 100">${d.hybrid()}</svg>48</div>
+    <p class="note" style="align-self:center">Could 4's icon serve 2 or 10? For 2, yes: flat dough on the rust field with the half-lids keeps 2's face and gains 4's clarity at 48. It does lose 2's wash and wobble, so the icon and the character would feel like cousins rather than the same drawing. For 10, no: a flat filled shape is the opposite of a line doodle, so 10 keeps its own one-line icon.</p></div>` : ""}
+
+  <h3>On ink and on paper</h3>
+  <div class="row">${inkTiles(d)}</div>
+  <p class="note">${d.inkNote}</p>
+</section>`).join("");
+</script>
+</body>
+</html>

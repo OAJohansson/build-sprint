@@ -125,7 +125,7 @@ the owner's own week of use, read from localStorage at the final review.
 | T2 | Still play: tester never calls it homework, a test or a chore | user-tester | 3 of 3 runs | |
 | T3 | Never in the way: no question in front of the map, globe or a card; skip is one action | user-tester | every view | |
 | T4 | Accuracy: every question and answer traces to a graded link, idea or thinker | independent grader | 100%, 0 invented | |
-| T5 | Honest progress: the top line counts what you recalled; opened is shown apart | design-critic + user-tester | yes | |
+| T5 | Honest progress: the groups (Fading / Still with you / Not asked yet) come from recall marks, not opens; no count of opens or a running total (reworded 12 Dec: the canvas dropped the top line, L76) | design-critic + user-tester | yes | |
 | T6 | Time logic: due dates and gaps unit-tested (normal, midnight, month end, empty, long gap) | `pnpm -F 11-meander test` | all pass | |
 | T7 | Retention (owner): questions asked again ≥ 2 days later, self-marked "got it" | owner's use | ≥ 60% by day 7 | |
 | T8 | Answered at all (owner, riskiest assumption): shown questions answered, not skipped | owner's use | ≥ 50%, on ≥ 3 days | |

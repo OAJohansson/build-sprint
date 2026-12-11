@@ -180,3 +180,49 @@ export function asksAbout(name: string, day: string, now: Date): string {
   const n = daysBetween(localDay(now), day);
   return `asks about ${name} ${n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
 }
+
+// ---------- today's thread (the panel) ----------
+
+/** Today's questions in the order they were asked: those already marked or put off today first, then the ones still
+ * to ask, at most PER_DAY in all. Stays the same all day, so a row's question doesn't change under you. */
+export function todaysQuestions(states: QuestionState[], events: RecallEvent[], now: Date): QuestionState[] {
+  const today = localDay(now);
+  const byId = new Map(states.map((s) => [s.q.id, s]));
+  const handled: QuestionState[] = [];
+  for (const e of [...events].sort(byTime)) {
+    const s = localDay(e.at) === today ? byId.get(e.q) : undefined;
+    if (s && !handled.includes(s)) handled.push(s);
+  }
+  return [...handled, ...dueToday(states, events, now)];
+}
+
+/** The newest thing done to a question today (a mark or "skip"), if anything. */
+export function todayMark(qid: string, events: RecallEvent[], now: Date): RecallEvent["mark"] | undefined {
+  const today = localDay(now);
+  return events.filter((e) => e.q === qid && localDay(e.at) === today).sort(byTime).at(-1)?.mark;
+}
+
+/** Where a school shows in the thread today. While one of today's questions is about it and hasn't been kept (still to
+ * ask, put off, partly, not yet) it sits under Fading with its question; otherwise its standing (T154). */
+export function shownStanding(states: QuestionState[], today: QuestionState | undefined, events: RecallEvent[], now: Date): Standing {
+  if (today && todayMark(today.q.id, events, now) !== "got") return "fading";
+  return standingOf(states);
+}
+
+/** A school's next turn after today: its earliest question's day, and anything already waiting counts as tomorrow. */
+export function nextTurn(states: QuestionState[], now: Date): string | undefined {
+  const today = localDay(now);
+  const day = states.map((s) => s.dueDay).sort()[0];
+  return day === undefined ? undefined : day <= today ? addDays(today, 1) : day;
+}
+
+/** "today", "yesterday", "on Tuesday" within the week, "a week ago", then "12 days ago" (for "opened …"). */
+export function openedWhen(at: string, now: Date): string {
+  const day = localDay(at);
+  const n = daysBetween(day, localDay(now));
+  if (n <= 0) return "today";
+  if (n === 1) return "yesterday";
+  if (n < 7) { const [y, m, d] = dayParts(day); return `on ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}`; }
+  if (n === 7) return "a week ago";
+  return `${n} days ago`;
+}

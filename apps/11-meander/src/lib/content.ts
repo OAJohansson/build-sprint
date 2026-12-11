@@ -98,6 +98,8 @@ export type Link = {
   /** The same gloss as read from the older school ("from"); when missing, `label` is used from both ends. */
   labelFromOlder?: string;
   reason?: string;
+  /** An influence, not a root (L171): drawn on the card as usual, but recall never asks it as "grew out of". */
+  notRoot?: boolean;
   sources: Source[];
   sample?: boolean;
 };

@@ -55,3 +55,11 @@ export function useLocalStorage<T>(key: string, fallback: T) {
 
   return [value, setValue] as const;
 }
+
+/** Write a key from outside its hook (another topic's history, say), telling every hook that reads it. */
+export function writeLocal<T>(key: string, fallback: T, next: (prev: T) => T) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(next(read(key, fallback))));
+  } catch {}
+  listeners.forEach((l) => l());
+}

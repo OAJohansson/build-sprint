@@ -8530,7 +8530,7 @@
   "hallmarks": [
    {
     "title": "Disco goes electronic",
-    "text": "The closest forerunner came at the end of the disco era, when Michael Jackson and Quincy Jones added electronic touches for a smoother, dance-floor-friendly style on Off the Wall (1979). Janet Jackson's Control (1986), with producers Jimmy Jam and Terry Lewis, fused funk and disco rhythm with synthesizers and a rap sensibility.",
+    "text": "Contemporary R&B's closest forerunner came at the end of the disco era, when Michael Jackson and Quincy Jones added electronic touches for a smoother, dance-floor-friendly style on Off the Wall (1979). Janet Jackson's Control (1986), with producers Jimmy Jam and Terry Lewis, fused funk and disco rhythm with synthesizers and a rap sensibility.",
     "artists": [
      "Janet Jackson"
     ],
@@ -15259,7 +15259,7 @@
    },
    {
     "title": "Ignorable and interesting",
-    "text": "Eno coined the term to set his music apart from canned background music like Muzak. In his notes to Music for Airports he said ambient should allow many levels of attention, be 'as ignorable as it is interesting', and induce calm and a space to think.",
+    "text": "Brian Eno coined the term 'ambient music' to set his music apart from canned background music like Muzak. In his notes to Music for Airports he said ambient should allow many levels of attention, be 'as ignorable as it is interesting', and induce calm and a space to think.",
     "artists": [
      "Brian Eno"
     ],
@@ -21966,7 +21966,7 @@
    },
    {
     "title": "The idol system",
-    "text": "The band's success with teenagers turned the industry toward teen pop. Lee Soo-man of SM Entertainment developed the Korean idol system, adapting a trainee model from Japan's idol industry: young recruits train for years in singing, dancing, languages and media skills before a debut. H.O.T. (1996) was one of the first idol boy bands.",
+    "text": "Seo Taiji and Boys' success with teenagers turned the industry toward teen pop. Lee Soo-man of SM Entertainment developed the Korean idol system, adapting a trainee model from Japan's idol industry: young recruits train for years in singing, dancing, languages and media skills before a debut. H.O.T. (1996) was one of the first idol boy bands.",
     "artists": [
      "H.O.T."
     ],
@@ -26096,7 +26096,7 @@
    {
     "from": "son-cubano",
     "to": "funk",
-    "kind": "grew_out_of",
+    "kind": "fused_with",
     "neighbour": "funk",
     "neighbour_name": "Funk",
     "direction": "out",
@@ -30249,7 +30249,7 @@
    {
     "from": "synth-pop",
     "to": "industrial-music",
-    "kind": "grew_out_of",
+    "kind": "fused_with",
     "neighbour": "synth-pop",
     "neighbour_name": "Synth-pop",
     "direction": "in",
@@ -30269,7 +30269,7 @@
    {
     "from": "punk-rock",
     "to": "industrial-music",
-    "kind": "grew_out_of",
+    "kind": "fused_with",
     "neighbour": "punk-rock",
     "neighbour_name": "Punk rock",
     "direction": "in",

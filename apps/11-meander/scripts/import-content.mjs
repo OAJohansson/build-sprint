@@ -80,6 +80,7 @@ for (const s of full) {
     thinkers: s.thinkers.map((t) => tid(t.name)),
     sources: src(s.sources), sample: false,
   });
+  // `not_root` (L171): an influence, not a root; it stays on the card but recall never asks it as "grew out of".
   // Each link appears at both ends in full.json; take it once, from the school that is its "from" (direction "out").
   // full.json reads from → to as "from built on / pushed against to"; the app stores from = older, to = newer.
   for (const l of s.links ?? []) {
@@ -87,7 +88,7 @@ for (const s of full) {
     if (!ids.has(l.neighbour)) { problems.push(`${s.id}: link to unknown school "${l.neighbour}"`); continue; }
     const type = { built_on: "built", pushed_against: "against", built_on_then_pushed_against: "built-then-against" }[l.kind];
     if (!type) { problems.push(`${s.id} → ${l.neighbour}: unknown link kind "${l.kind}"`); continue; }
-    links.push({ from: l.neighbour, to: s.id, type, label: l.label ?? "", ...(l.label_from_older ? { labelFromOlder: l.label_from_older } : {}), reason: l.reason ?? "", sources: src(l.sources), sample: false });
+    links.push({ from: l.neighbour, to: s.id, type, label: l.label ?? "", ...(l.label_from_older ? { labelFromOlder: l.label_from_older } : {}), ...(l.not_root ? { notRoot: true } : {}), reason: l.reason ?? "", sources: src(l.sources), sample: false });
   }
 }
 // Titles for Further reading (#39): url -> the entry's title. From the research's source list ("SEP: Plato"), else

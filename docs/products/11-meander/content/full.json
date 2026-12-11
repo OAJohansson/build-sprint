@@ -10045,6 +10045,7 @@
         "neighbour_name": "Analytic Philosophy",
         "direction": "in",
         "kind": "built_on",
+        "not_root": true,
         "label": "Quine's pragmatist themes",
         "reason": "C. I. Lewis and Quine developed pragmatist themes inside the analytic tradition.",
         "sources": [
@@ -11172,6 +11173,7 @@
         "neighbour_name": "Pragmatism",
         "direction": "out",
         "kind": "built_on",
+        "not_root": true,
         "label": "Quine's pragmatist themes",
         "reason": "C. I. Lewis and Quine developed pragmatist themes inside the analytic tradition.",
         "sources": [

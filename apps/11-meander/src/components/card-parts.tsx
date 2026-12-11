@@ -1,11 +1,9 @@
 "use client";
 
 // The card's contents, shared by the desktop card and the phone screen: a school's sections,
-// a thinker, the "Your thread" panel (handoff "The card", "Your thread"; progress #37) and Further reading (#39).
+// a thinker and Further reading (#39). Your thread has its own file (thread-panel.tsx).
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ledeOf, listenUrl, reasonFor, splitName, type Field, type Recording, type School, type Thinker } from "@/lib/content";
-import { begunLine, detailLine, stateLabel, threadProgress } from "@/lib/progress";
-import { nextFromHere } from "@/lib/next";
+import { ledeOf, listenUrl, splitName, type Field, type Recording, type School, type Thinker } from "@/lib/content";
 import { timelineRows } from "@/lib/timeline";
 import { furtherReading, type Reading } from "@/lib/reading";
 import { copyText } from "@/lib/copy";
@@ -316,7 +314,7 @@ export function ThinkerSections({ thinker, nav, headingRef }: { thinker: Thinker
 
 const perField = new Map<string, { ideas: { id: string; ideas: string[] }[]; earliest: string[] }>();
 /** Each school's ideas, and every school earliest on the timeline first (schools the timeline doesn't know go last, in content order). */
-function threadInputs(f: Field) {
+export function threadInputs(f: Field) {
   let v = perField.get(f.id);
   if (!v) {
     const t = timelineRows(f.schools, undefined, f.spans, f.eras).map((r) => r.item.id);
@@ -327,73 +325,4 @@ function threadInputs(f: Field) {
     perField.set(f.id, v);
   }
   return v;
-}
-
-/** Your thread (#37, F1): where to go next, how far you are, then the schools you've begun, most recent first. */
-export function ThreadSections({ nav, headingRef }: { nav: Nav; headingRef?: React.Ref<HTMLHeadingElement> }) {
-  const { words, links, getSchool, verbFor, metaLine } = nav.field;
-  const inputs = threadInputs(nav.field);
-  const t = threadProgress(nav.progress, inputs.ideas);
-  const next = nextFromHere(t.rows.map((r) => r.id), links, inputs.earliest);
-  const detail = detailLine(t, words.allSeen);
-  return (
-    <>
-      <button type="button" className="x" onClick={nav.closeThread}>Close</button>
-      <h2 className="sec" tabIndex={-1} ref={headingRef}>Your thread</h2>
-      <p className="tsum">{begunLine(t, words.school, words.schools)}</p>
-      {detail && <p className="tsub">{detail}</p>}
-      {next.picks.length > 0 && (
-        <>
-          <h3 className="tkick">{next.mode === "next" ? "Next from here" : t.rows.length ? "Not started yet" : "Start at the beginning"}</h3>
-          <ul className="nextl">
-            {next.picks.map((p) => {
-              const s = getSchool(p.id);
-              const via = p.via ? getSchool(p.via) : undefined;
-              if (!s) return null;
-              // "inspired Existentialism · Husserl's method applied": the link read from the begun school
-              const verb = p.link && via ? verbFor(p.link, via.id).replace(/\bit\b/g, splitName(via.name).short) : "";
-              const why = p.link && via ? reasonFor(p.link, via.id) : "";
-              return (
-                <li key={p.id}>
-                  <button type="button" onClick={() => nav.openSchool(p.id)}>
-                    <i aria-hidden="true" />
-                    <span>
-                      <b>{nav.field.nameOf(s)}</b>
-                      <small>{verb ? [verb, why].filter(Boolean).join(" · ") : metaLine(s)}</small>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-      {t.rows.length === 0 ? (
-        <p className="pending">{words.threadEmpty}</p>
-      ) : (
-        <>
-          <h3 className="tkick">Started</h3>
-          <ul className="prog">
-            {t.rows.map((r) => {
-              const s = getSchool(r.id);
-              if (!s) return null;
-              return (
-                <li key={r.id}>
-                  <button type="button" onClick={() => nav.openSchool(r.id)}>
-                    <i className={r.state} aria-hidden="true" />
-                    <span className="nm">{nav.field.nameOf(s)}<span className="sr-only">, {stateLabel(r.state, words.allSeen)}</span></span>
-                    {r.total > 0 && <span className="ct">{r.seen} of {r.total} {r.total === 1 ? words.idea : words.ideas}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="legend" aria-hidden="true">
-            <span><i className="started" />started</span>
-            <span><i className="explored" />{words.allSeen}</span>
-          </p>
-        </>
-      )}
-    </>
-  );
 }

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getField, isFieldId, type Field, type FieldId } from "@/lib/content";
 import { addVisit, type Visit } from "@/lib/visits";
 import { forField, seeIdea, stateOf, storageKeys, touchSchool, type Progress, type SchoolState } from "@/lib/progress";
-import { useLocalStorage } from "@/lib/use-local-storage";
+import { useLocalStorage, writeLocal } from "@/lib/use-local-storage";
 import { GlobeView } from "./globe-view";
 import { PhoneView } from "./phone-view";
 
@@ -35,6 +35,8 @@ export type Nav = {
   /** Not started, started or explored, per school id. */
   states: Map<string, SchoolState>;
   openSchool: (id: string) => void;
+  /** Open a school in any topic (Your thread lists every topic): switches topic first when it's the other one. */
+  openIn: (field: FieldId, id: string) => void;
   openThinker: (id: string) => void;
   backToSchool: () => void;
   overview: () => void;
@@ -159,6 +161,20 @@ export function Meander() {
     [field.id, focus, overview, setStoredField],
   );
 
+  // Opening a school in the other topic (from Your thread, which lists every topic) switches topic first and records
+  // the visit under that topic's own keys.
+  const openIn = useCallback(
+    (fid: FieldId, id: string) => {
+      if (fid === field.id) { openSchool(id); return; }
+      showField(fid);
+      setFocus(id);
+      const k = storageKeys(fid);
+      writeLocal<Visit[]>(k.visits, NO_VISITS, (v) => addVisit(Array.isArray(v) ? v : [], "school", id));
+      writeLocal<Progress>(k.progress, NO_PROGRESS, (p) => touchSchool(safe(p), id));
+    },
+    [field.id, openSchool, showField],
+  );
+
   const nav: Nav = useMemo(
     () => ({
       field,
@@ -175,6 +191,7 @@ export function Meander() {
       progress,
       states,
       openSchool,
+      openIn,
       openThinker,
       overview,
       backToSchool: () => setThinker(null),
@@ -187,7 +204,7 @@ export function Meander() {
       stepOut: () => { setPick(null); setInside(false); },
       togglePick: (i) => { if (pick !== i) see(i); setPick(pick === i ? null : i); },
     }),
-    [field, showField, view, focus, thinker, openTheme, threadOpen, inside, pick, visits, progress, states, openSchool, openThinker, overview, stepBack, see],
+    [field, showField, view, focus, thinker, openTheme, threadOpen, inside, pick, visits, progress, states, openSchool, openIn, openThinker, overview, stepBack, see],
   );
 
   // Esc closes the innermost thing: Your thread, then a picked idea, then the skeleton, then an open theme,

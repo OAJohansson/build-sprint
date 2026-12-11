@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, recalledWhen, scheduleAll, scheduleOf, standingOf,
+  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, shownStanding,
+  standingOf, todayMark, todaysQuestions,
   type QuestionRef, type RecallEvent,
 } from "./recall";
 import { QUESTION_BANK } from "./recall-questions";
@@ -137,3 +138,44 @@ describe("recall spacing", () => {
   });
 });
 
+
+describe("today's thread", () => {
+  const opened = { "philosophy:stoicism": at(2026, 12, 1), "music:disco": at(2026, 12, 1), "music:funk": at(2026, 12, 1) };
+  const now = new Date(2026, 11, 10, 18, 30);
+
+  it("today's questions keep their order after a mark, and the marked one shows its mark", () => {
+    const before = todaysQuestions(scheduleAll(QUESTION_BANK, opened, []), [], now).map((s) => s.q.id);
+    expect(before).toHaveLength(2);
+    const events = [ev(before[1], at(2026, 12, 10, 18, 31), "got")];
+    const states = scheduleAll(QUESTION_BANK, opened, events);
+    expect(todaysQuestions(states, events, now).map((s) => s.q.id)).toEqual([before[1], before[0]]);
+    expect(todayMark(before[1], events, now)).toBe("got");
+    expect(todayMark(before[1], events, new Date(2026, 11, 11, 0, 1))).toBeUndefined(); // midnight: a new day
+  });
+
+  it("shown standing: today's unkept question keeps its school under Fading, a got it moves it to kept", () => {
+    const link = q("music", "disco", 0);
+    const s0 = scheduleOf(link, at(2026, 12, 1), []);
+    expect(shownStanding([s0], s0, [], now)).toBe("fading");
+    const skip = [ev(link.id, at(2026, 12, 10, 18, 31), "skip")];
+    expect(shownStanding([scheduleOf(link, at(2026, 12, 1), skip)], s0, skip, now)).toBe("fading");
+    const got = [ev(link.id, at(2026, 12, 10, 18, 31), "got")];
+    expect(shownStanding([scheduleOf(link, at(2026, 12, 1), got)], s0, got, now)).toBe("kept");
+    expect(shownStanding([s0], undefined, [], now)).toBe("not-asked");
+  });
+
+  it("next turn: waiting counts as tomorrow, across a month end", () => {
+    const link = q("music", "disco", 0);
+    expect(nextTurn([scheduleOf(link, at(2026, 11, 20), [])], new Date(2026, 10, 30, 22))).toBe("2026-12-01");
+    expect(nextTurn([scheduleOf(link, at(2026, 11, 29), [])], new Date(2026, 10, 30, 22))).toBe("2026-12-01");
+    expect(nextTurn([], now)).toBeUndefined();
+  });
+
+  it("opened when", () => {
+    expect(openedWhen(at(2026, 12, 10, 0, 1), now)).toBe("today");
+    expect(openedWhen(at(2026, 12, 9, 23, 59), now)).toBe("yesterday");
+    expect(openedWhen(at(2026, 12, 7), now)).toBe("on Monday");
+    expect(openedWhen(at(2026, 12, 3), now)).toBe("a week ago");
+    expect(openedWhen(at(2026, 11, 28), now)).toBe("12 days ago");
+  });
+});

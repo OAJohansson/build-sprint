@@ -2183,7 +2183,7 @@
     {
       "from": "son-cubano",
       "to": "funk",
-      "type": "built",
+      "type": "fused",
       "label": "son's singing bass lines",
       "reason": "Arsenio Rodríguez's son conjunto gave the bass its own melodic riff (tumbao), an idea later called critical to Motown, rock and funk.",
       "sources": [
@@ -2621,7 +2621,7 @@
     {
       "from": "synth-pop",
       "to": "industrial-music",
-      "type": "built",
+      "type": "fused",
       "label": "synth-pop into EBM",
       "reason": "The synth-pop of The Human League and Fad Gadget is among the influences on EBM.",
       "sources": [
@@ -2639,7 +2639,7 @@
     {
       "from": "punk-rock",
       "to": "industrial-music",
-      "type": "built",
+      "type": "fused",
       "label": "punk gets electronic",
       "reason": "EBM grew out of both punk and industrial cultures, as an electronic kind of punk mixed with industrial sounds.",
       "sources": [

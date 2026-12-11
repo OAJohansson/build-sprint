@@ -6,7 +6,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ledeOf, splitName, traditionOf } from "@/lib/content";
 import { timelineRows } from "@/lib/timeline";
-import { SchoolSections, StepInside, ThinkerSections, ThreadSections } from "./card-parts";
+import { SchoolSections, StepInside, ThinkerSections } from "./card-parts";
+import { ThreadPanel } from "./thread-panel";
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
 import { MenuBar } from "./menu-bar";
@@ -71,8 +72,8 @@ export function PhoneView({ nav }: { nav: Nav }) {
   let body: React.ReactNode;
   if (threadOpen) {
     body = (
-      <section className="pcard" style={{ position: "relative" }} aria-label="Your thread">
-        <ThreadSections nav={nav} headingRef={heading} />
+      <section className="pcard yt-pcard" style={{ position: "relative" }} aria-label="Your thread">
+        <ThreadPanel nav={nav} headingRef={heading} phone />
       </section>
     );
   } else if (thinkerData) {

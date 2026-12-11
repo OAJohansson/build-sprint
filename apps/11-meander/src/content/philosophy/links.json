@@ -707,6 +707,7 @@
       "to": "analytic",
       "type": "built",
       "label": "Quine's pragmatist themes",
+      "notRoot": true,
       "reason": "C. I. Lewis and Quine developed pragmatist themes inside the analytic tradition.",
       "sources": [
         {

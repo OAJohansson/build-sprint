@@ -681,3 +681,84 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 }
 .phone header .mbtn { margin: 0 -6px 0 -10px; }
 .phone .fcur { font-size: 18px; margin: 0; padding: 0 8px 0 0; min-height: 44px; }
+
+/* ---------- Your thread (L75–L76): the T11 Strand ledger, from the round 3 prototype (thread-proto.css, t11) */
+/* the panel's top edge stays put between states; the title and Close stay while the list scrolls under them */
+.card.yt-card { top: 104px; width: 396px; max-height: 760px; overflow: hidden; display: flex; flex-direction: column; padding-bottom: 0; }
+.yt-head { flex: none; }
+.yt-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -28px; padding: 0 28px 18px; scrollbar-width: thin; }
+.yt-scroll.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+/* phone: the header sticks to the top of the screen; its ground matches the page's at that height and softens below */
+.yt-pcard .yt-head { position: sticky; top: 0; z-index: 2; margin: -10px -22px 0; padding: 10px 22px 12px; background: linear-gradient(#1a2725 calc(100% - 12px), rgba(26, 39, 37, 0)); }
+.yt-pcard .yt-head > .x { top: 1px; right: 12px; min-height: 44px; display: flex; align-items: center; }
+
+/* the strand: its stretches (fading, kept, not asked) change how the thread looks */
+.yt-sl { position: relative; margin-top: 6px; }
+.yt-sl svg { position: absolute; left: 0; top: 0; width: 18px; height: 100%; overflow: visible; pointer-events: none; }
+.yt-sl path { fill: none; stroke-linecap: round; }
+.yt-sl path.kept { stroke: var(--brass); stroke-opacity: 0.7; stroke-width: 1.5; }
+.yt-sl path.fading { stroke: var(--brass); stroke-opacity: 0.55; stroke-width: 1.3; stroke-dasharray: 1.5 4.5; }
+.yt-sl path.not-asked { stroke: var(--bone); stroke-opacity: 0.2; stroke-width: 1; }
+.yt-sl .tkick { margin: 16px 0 2px 34px; }
+.yt-sl section:first-of-type .tkick { margin-top: 12px; }
+.yt-sl.empty { min-height: 62px; padding: 6px 0 0 34px; }
+/* knots sit on the first line of the row (names can wrap) */
+.yt-row { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 16px; align-items: start; width: 100%; min-height: 44px; padding: 10px 0 8px; text-align: left; }
+.yt-row:active { transform: none; opacity: 0.8; }
+.yt-row .nm { font: 400 16px/1.25 var(--serif); overflow-wrap: anywhere; min-width: 0; }
+/* the open question leads at heading size; it already names its school */
+.yt-row .nm.ask { font: italic 400 24px/1.2 var(--serif); letter-spacing: -0.01em; color: var(--bone); text-wrap: balance; }
+.yt-row small { display: block; font: 400 13px/1.35 var(--sans); color: var(--quiet); margin-top: 2px; }
+.phone .yt-row .nm { font-size: 18px; }
+.phone .yt-row .nm.ask { font-size: 24px; }
+@media (hover: hover) and (pointer: fine) { .yt-row:hover .nm:not(.ask) { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 4px; } }
+.yt-knot { position: relative; z-index: 1; justify-self: center; border-radius: 50%; margin-top: 5px; }
+.yt-knot.tied { width: 10px; height: 10px; background: var(--brass); box-shadow: 0 0 0 3px var(--lift); }
+/* a fading knot is an open ring the size of a kept one, so the eye lands on what's slipping */
+.yt-knot.loose { width: 10px; height: 10px; border: 1.5px solid var(--brass); background: var(--lift); box-shadow: 0 0 0 3px var(--lift); }
+.yt-knot.plain { width: 7px; height: 7px; margin-top: 6.5px; margin-left: 1.5px; background: rgba(233, 226, 212, 0.5); box-shadow: 0 0 0 3px var(--lift); }
+.yt-row.open > .yt-knot { margin-top: 9.5px; }
+.phone .yt-knot.tied, .phone .yt-knot.plain, .phone .yt-knot.loose { box-shadow: 0 0 0 3px var(--ground); }
+.phone .yt-knot.loose { background: var(--ground); }
+.phone .yt-row > .yt-knot { margin-top: 7px; }
+.phone .yt-row.open > .yt-knot { margin-top: 9.5px; }
+/* "Got it": the knot pulls tight once, where it now sits (at most twice a visit, so it can afford 280 ms) */
+.yt-knot.tied.just { animation: yt-tie 280ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.yt-knot.tied.just::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid var(--brass); animation: yt-cinch 280ms cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+@keyframes yt-tie { from { transform: scale(1.35); } to { transform: scale(1); } }
+@keyframes yt-cinch { from { transform: scale(1.4); opacity: 1; } to { transform: scale(0.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .yt-knot.tied.just { animation: none; }
+  .yt-knot.tied.just::after { animation: yt-fade 200ms ease forwards; }
+}
+@keyframes yt-fade { from { opacity: 1; } to { opacity: 0; } }
+.yt-more { display: block; min-height: 40px; margin-left: 34px; padding: 0; font-size: 14px; color: var(--quiet); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 4px; transition: color 160ms ease; }
+@media (hover: hover) and (pointer: fine) { .yt-more:hover { color: var(--bone); } }
+/* phone: "N more" is a full-width row a thumb can hit */
+.phone .yt-more { width: calc(100% - 34px); min-height: 48px; font-size: 15px; text-align: left; }
+
+/* one recall: reveal, the sourced answer, the marks */
+.yt-recall { padding: 2px 0 14px 34px; }
+.yt-btns { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.yt-go { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(211, 166, 108, 0.55); color: var(--bone); font-size: 14px; transition: background-color 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.yt-skip { min-height: 36px; padding: 0 12px; color: var(--quiet); font-size: 14px; border-radius: 999px; transition: color 160ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .yt-go:hover { background: rgba(211, 166, 108, 0.12); }
+  .yt-skip:hover { color: var(--bone); }
+}
+.yt-ans { margin-top: 12px; padding-left: 12px; border-left: 1.5px solid rgba(211, 166, 108, 0.6); }
+/* every school in the answer line in one tone (L76) */
+.yt-names { font: 400 16px/1.4 var(--serif); color: var(--bone); }
+.yt-why { font-size: 13.5px; line-height: 1.45; color: rgba(233, 226, 212, 0.8); margin-top: 6px; }
+.yt-src { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--quiet); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 4px; overflow-wrap: anywhere; }
+@media (hover: hover) and (pointer: fine) { .yt-src:hover { color: var(--bone); } }
+.yt-src:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; border-radius: 2px; }
+.yt-marks { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; border: 1px solid rgba(233, 226, 212, 0.16); border-radius: 12px; overflow: hidden; }
+.yt-mark { min-height: 40px; text-align: center; font-size: 14px; color: var(--bone); transition: background-color 160ms ease; }
+.yt-mark + .yt-mark { border-left: 1px solid rgba(233, 226, 212, 0.16); }
+.yt-mark:active { transform: none; background: rgba(233, 226, 212, 0.1); }
+.yt-mark:focus-visible { outline-offset: -3px; }
+@media (hover: hover) and (pointer: fine) { .yt-mark:hover { background: rgba(233, 226, 212, 0.06); } }
+/* phone: every recall control at least 44 px tall */
+.phone .yt-go, .phone .yt-skip, .phone .yt-mark { min-height: 44px; }
+.yt-next { margin-top: 26px; }

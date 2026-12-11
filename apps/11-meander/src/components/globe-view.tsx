@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { splitName, themeSummary } from "@/lib/content";
 import { R, centre, type Vec3 } from "@/lib/globe";
-import { SchoolSections, ThinkerSections, ThreadSections } from "./card-parts";
+import { SchoolSections, ThinkerSections } from "./card-parts";
+import { ThreadPanel } from "./thread-panel";
 import { Mark } from "./mark";
 import { MenuBar } from "./menu-bar";
 import { MenuButton, SideMenu, TopicButton } from "./side-menu";
@@ -209,8 +210,8 @@ export function GlobeView({ nav }: { nav: Nav }) {
         )}
 
         {threadOpen ? (
-          <aside className="card" id="thread-panel" aria-label="Your thread" ref={fade}>
-            <ThreadSections nav={nav} headingRef={threadH} />
+          <aside className="card yt-card" id="thread-panel" aria-label="Your thread">
+            <ThreadPanel nav={nav} headingRef={threadH} />
           </aside>
         ) : showThinker && thinkerData ? (
           <aside className="card" key={`t-${thinker}`} aria-label={thinkerData.name} ref={fade}>

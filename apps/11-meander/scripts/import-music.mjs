@@ -110,7 +110,7 @@ for (const g of full) {
       continue;
     }
     seenLink.add(key);
-    links.push({ from, to, type, label: l.label ?? "", reason: l.reason ?? "", sources: src(l.sources), sample });
+    links.push({ from, to, type, label: l.label ?? "", ...(l.not_root ? { notRoot: true } : {}), reason: l.reason ?? "", sources: src(l.sources), sample });
   }
 }
 const tids = thinkers.map((t) => t.id);

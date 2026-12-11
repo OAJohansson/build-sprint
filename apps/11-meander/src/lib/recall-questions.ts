@@ -84,7 +84,8 @@ const possessive = (x: string) => (/s$/.test(x) ? `${x}’` : `${x}’s`);
 // ---------- link questions ----------
 
 const isAgainst = (l: Link) => l.type === "against" || l.type === "built-then-against";
-const isBuilt = (l: Link) => l.type === "built" || l.type === "built-then-against";
+/** Grew out of: "built" or "built-then-against", and not marked as an influence only (L171). */
+const isBuilt = (l: Link) => (l.type === "built" || l.type === "built-then-against") && !l.notRoot;
 
 function linksFor(f: Field, id: string, way: LinkWay): { link: Link; index: number }[] {
   return f.links

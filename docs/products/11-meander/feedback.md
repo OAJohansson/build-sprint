@@ -72,3 +72,9 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 | Y12 | Critic r3 gap 2 | Scrolled text collides with the fixed title (no top edge) | fixed (89264c1), re-check pending |
 | Y13 | Critic r3 gap 5 | Empty-state thread runs into the card's bottom edge | fixed (89264c1), re-check pending |
 | Y14 | User test value | A "This week you recalled …" line as progress over time | backlog |
+| Y15 | Re-test N1 | Tomorrow's promise breaks; the Fading school is never asked | fixing |
+| Y16 | Re-test N2 | After Got it the row reads like Partly ("back tomorrow") | fixing |
+| Y17 | Re-test N3, critic r4 gaps 1–3 | Group order jumps; "Not asked yet" label above a live question; faint knot on a first ask | fixing (L174) |
+| Y18 | Re-test N4 | Map line touches an open card on laptop | fixing |
+| Y19 | Re-test N5 | "Show fewer" only at the bottom | fixing |
+| Y20 | Critic r4 gaps 4, 6 | Field sublines back on every kept row; a second brass dot in the menu | fixing |

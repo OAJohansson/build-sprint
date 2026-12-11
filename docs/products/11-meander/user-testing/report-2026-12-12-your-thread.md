@@ -57,3 +57,21 @@ Guardrails: worst contrast 7.1:1 (laptop), 7.7:1 (phone); phone targets ≥ 44 p
 Earns its place: the single big question and "try, then show"; one tap from a row to its school, across topics. Sam would answer the two questions weekly *if they knew they were there*. Missing: the map line (F2). Progress idea for later: a one-line "This week you recalled Disco, Neoplatonism and Daoism" (backlog).
 
 Screenshots were kept in the session scratchpad, not the repo.
+
+---
+
+# Re-test after fixes (same day, build `89264c1`)
+
+**Verdict:** "Now I notice it. A small amber '2 things to recall' sits in the corner, I tap it, try to remember, check, and I'm done. The answer doesn't give itself away any more." But: "It said Stoicism. Twice."
+
+All ten first-round findings fixed (F10's closing line works but its promise breaks, N1). Jobs: 4 (was 3), 3 (was 2), 4 (4). Map line noticed on first look in 4 of 4 opens; not a nag (never grows past 2, counts down, disappears when done).
+
+| ID | Severity | Finding | Suggestion |
+|---|---|---|---|
+| N1 | major | "The thread asks about Stoicism tomorrow" on two days running; the one Fading school is never asked because newer due questions take both places (seen on days 0, 1, 2, 5, 7) | Fading or promised schools first in the next day's two; only name a school that will be asked |
+| N2 | minor | After Got it the row says "back tomorrow", the same as Partly and Not yet: "Got it didn't count" | Show the question's own gap ("this one in 5 days") apart from the school's next question |
+| N3 | minor | Group order follows the open question; with lots of history "47 more · Not asked yet" sits right under it | Fixed group order, the open question above all groups |
+| N4 | polish | Laptop: the map line touches the top edge of an open school card | Hide it while a card is open |
+| N5 | polish | "Show fewer" only at the bottom of a 3,000 px list | Also by the group heading |
+
+Evals: T1 3/3 (answer hidden in 6/6), T2 3/3, T3 pass, T5 partial (wording updated 12 Dec). Guardrails: contrast ≥ 7.1:1, phone targets ≥ 44 px, no overflow, 0 non-local calls.

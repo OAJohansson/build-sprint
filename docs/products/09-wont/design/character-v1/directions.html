@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty: character directions v1</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 32px 64px; color: var(--ink);
+    background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  header { max-width: 1216px; margin: 0 auto 28px; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 70ch; }
+  .grid { max-width: 1216px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  .card {
+    background: var(--paper) var(--grain); border-radius: 14px; padding: 20px 22px 18px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18);
+  }
+  .top { display: flex; align-items: baseline; gap: 10px; }
+  .num { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; font-size: 13px; }
+  .name { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+  .tag { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .line { margin: 2px 0 12px; color: #4a3f37; text-wrap: pretty; }
+  .stage { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stage figure, .icons figure { margin: 0; }
+  .stage svg { width: 100%; aspect-ratio: 1; display: block; }
+  figcaption { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .icons { display: flex; align-items: flex-end; gap: 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--rule); }
+  .icons .i512 { width: 128px; height: 128px; display: block; }
+  .icons .i48 { width: 48px; height: 48px; display: block; }
+  .icons .note { margin-left: auto; font-size: 12px; color: var(--muted); max-width: 26ch; text-align: right; align-self: center; }
+  .axes { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  .hand { font-family: "Bradley Hand", "Chalkboard SE", "Segoe Print", cursive; fill: var(--ink); }
+  body.solo header { display: none; }
+  body.solo { padding: 16px; }
+  body.solo .grid { grid-template-columns: 1fr; max-width: 600px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty: ten rough directions</h1>
+  <p>Character exploration for the owner to pick 3. Each card: neutral, "came back after a miss", and the app icon at 512 (shown at 128) and at true 48 px. Rough on purpose: shape and personality first, polish later. Not ranked.</p>
+</header>
+
+<!-- shared hand-drawn filters -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- wobbly ink line -->
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobBold" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- soft ink: slight bleed for wash-only directions -->
+    <filter id="inkSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="5" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="0.6"/>
+    </filter>
+    <!-- watercolour wash: wobbly bled edge + pigment granulation -->
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+    <filter id="washSoft" x="-25%" y="-25%" width="150%" height="150%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="3" seed="11" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="8" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.5" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.07" numOctaves="4" seed="3" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.0 0 0 0 1.35" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+    <filter id="mist" x="-40%" y="-40%" width="180%" height="180%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="3" seed="13" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="4"/>
+    </filter>
+  </defs>
+</svg>
+
+<main class="grid" id="grid"></main>
+
+<script>
+const INK = "#2a2420";
+let uid = 0;
+
+// --- drawing helpers (200 x 200 character space) ---
+const line = (d, sw = 2.6, f = "wob", col = INK, extra = "") =>
+  `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${f ? ` filter="url(#${f})"` : ""} ${extra}/>`;
+const fillP = (d, col, f = "", extra = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""} ${extra}/>`;
+// watercolour: granulated wash plus a darker pooled edge
+const wash = (d, col, edge, f = "wash") =>
+  `<g filter="url(#${f})"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#${f})" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+// wash clipped inside a shape (belly shadow)
+const shade = (clipD, d, col, op = 0.5, f = "wash") => {
+  const id = "c" + ++uid;
+  return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})" opacity="${op}"><g filter="url(#${f})"><path d="${d}" fill="${col}"/></g></g>`;
+};
+const dot = (x, y, r = 3.2, f = "wob") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"${f ? ` filter="url(#${f})"` : ""}/>`;
+// half-lidded deadpan eye: flat lid with the lower half of a pupil hanging under it
+const halfEye = (x, y, s = 1, look = 0, sw = 2.4) =>
+  line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, sw) +
+  fillP(`M${x - 4.4 * s + look},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s + look},${y}Z`, INK, "wob");
+const text = (x, y, t, size = 13, rot = 0) =>
+  `<text class="hand" x="${x}" y="${y}" font-size="${size}" transform="rotate(${rot} ${x} ${y})">${t}</text>`;
+const arrow = (d, tip) => line(d, 1.5) + line(tip, 1.5);
+const drop = (x, y, col = "#a9c2cf") =>
+  fillP(`M${x},${y} C${x - 4},${y + 6} ${x - 4},${y + 10} ${x},${y + 10} C${x + 4},${y + 10} ${x + 4},${y + 6} ${x},${y}Z`, col, "wob") +
+  line(`M${x},${y} C${x - 4},${y + 6} ${x - 4},${y + 10} ${x},${y + 10} C${x + 4},${y + 10} ${x + 4},${y + 6} ${x},${y}Z`, 1.3);
+const rot = (deg, cx, cy, inner) => `<g transform="rotate(${deg} ${cx} ${cy})">${inner}</g>`;
+// icon: 100 x 100, character placed with translate/scale
+const icon = (bg, inner, s = 0.42, cx = 100, cy = 118) =>
+  `<rect width="100" height="100" rx="22" fill="${bg}"/><g transform="translate(50,52) scale(${s}) translate(${-cx},${-cy})">${inner}</g>`;
+
+// zigzag crimp helper
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+
+// ---------------- directions ----------------
+const D = [];
+
+// 1 Little Purse
+{
+  const body = "M60,112 C48,150 68,176 100,176 C132,176 152,150 140,112 C134,100 120,94 110,90 L90,90 C80,94 66,100 60,112Z";
+  const frill = "M90,91 C72,82 64,62 77,55 C82,67 90,63 92,52 C96,63 104,63 108,52 C110,63 118,67 123,55 C136,62 128,82 110,91Z";
+  const pleats = "M91,95 Q86,106 79,113 M109,95 Q114,106 121,113 M100,93 L100,104";
+  const belly = "M30,142 C70,170 130,170 170,142 L170,200 L30,200Z";
+  const char = (back) => {
+    const eyes = back ? dot(83, 131) + dot(109, 130) : dot(86, 133) + dot(114, 133);
+    const mouth = back ? line("M94,143 Q97,140 100,143 Q103,146 106,143", 1.8) : line("M96,142 Q100,145 104,142", 1.8);
+    const blush = fillP("M72,141 a7,3.6 0 1,0 14,0 a7,3.6 0 1,0 -14,0Z", "#e6a48d", "wash", `opacity="${back ? .95 : .7}"`) +
+                  fillP("M114,141 a7,3.6 0 1,0 14,0 a7,3.6 0 1,0 -14,0Z", "#e6a48d", "wash", `opacity="${back ? .95 : .7}"`);
+    const steam = back ? line("M100,46 C93,40 106,33 99,26 C94,21 100,15 104,18", 1.5, "wob", INK, 'opacity=".4"')
+                       : line("M100,46 C93,39 107,31 100,23 C95,17 103,11 100,5", 1.5, "wob", INK, 'opacity=".4"');
+    const figure = wash(body, "#efd6a6", "#cf9f62") + shade(body, belly, "#c9935a", .45) + wash(frill, "#f5e3bf", "#d4aa70") +
+      line(body) + line(frill) + line(pleats, 1.7) + blush + eyes + mouth;
+    return back ? rot(-7, 100, 150, figure) + steam + drop(140, 100) : figure + steam;
+  };
+  D.push({ name: "Little Purse", group: "A Storybook", line: "A tidy little parcel who blushes when you come back.",
+    axes: "pleated purse with a frill · dot eyes, tiny mouth, blush · no limbs · wobbly ink + wash · steam wisp",
+    char, icon: () => icon("#b9d29a", fillP(body, "#f6e8cc") + fillP(frill, "#fbf1dc") + line(body, 5.5) + line(frill, 5.5) + dot(86, 133, 6.5) + dot(114, 133, 6.5), .43, 100, 116),
+    note: "Frill holds at 48; pleats dropped." });
+}
+
+// 2 Doing His Best (the L44 blend)
+{
+  const body = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+  const crimp = zig(76, 90, 12, 4, 6);
+  const belly = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+  const char = (back) => {
+    const look = back ? -2.2 : 0;
+    const arms = back ? line("M52,132 Q42,138 38,148 M148,128 Q158,118 160,104 M156,102 L160,104 L163,100", 2.2)
+                      : line("M52,132 Q42,138 38,148 M148,132 Q158,138 162,148", 2.2);
+    const legs = line("M86,158 L83,182 L76,183 M114,158 L117,182 L124,183", 2.2);
+    const plaster = back ? rot(-22, 120, 98, `<rect x="110" y="94" width="20" height="8" rx="3" fill="#f3d9c4" stroke="${INK}" stroke-width="1.4" filter="url(#wob)"/>` + dot(117, 98, .8, "") + dot(123, 98, .8, "")) : "";
+    const label = back ? text(14, 40, "back. obviously.", 15, -4) + arrow("M60,48 C66,58 70,66 72,80", "M66,76 L72,81 L76,74") : "";
+    return wash(body, "#ecd2a0", "#c99a5e") + shade(body, belly, "#c08a52", .4) + legs + arms +
+      line(body, 2.6) + line(crimp, 1.8) + halfEye(84, 120, 1, look) + halfEye(116, 120, 1, look) +
+      line("M96,134 L104,134", 2) + plaster + label;
+  };
+  D.push({ name: "Doing His Best", group: "A + B (the L44 blend)", line: "Deadpan, unbothered, quietly pleased you're here.",
+    axes: "round dumpling, crimped top · half-lidded eyes, flat mouth · stick arms and legs · wobbly ink + wash · plaster",
+    char, icon: () => icon("#8fa874", fillP(body, "#f6e8cc") + line(body, 5.5) + line(crimp, 3.6) + halfEye(84, 122, 1.35, 0, 5) + halfEye(116, 122, 1.35, 0, 5), .5, 100, 118),
+    note: "Lids read at 48; limbs dropped." });
+}
+
+// 3 Folded Fellow (wash only)
+{
+  const tri = "M100,60 C110,60 162,150 157,160 C152,168 48,168 43,160 C38,150 90,60 100,60Z";
+  const flap = "M100,98 C108,98 138,150 134,154 C130,158 70,158 66,154 C62,150 92,98 100,98Z";
+  const armL = "M50,128 C40,124 36,134 44,140 C50,142 54,136 50,128Z";
+  const armR = "M150,128 C160,124 164,134 156,140 C150,142 146,136 150,128Z";
+  const armRup = "M152,110 C156,96 170,98 166,109 C162,117 154,117 152,110Z";
+  const feet = "M73,168 a9,5 0 1,0 18,0 a9,5 0 1,0 -18,0Z M109,168 a9,5 0 1,0 18,0 a9,5 0 1,0 -18,0Z";
+  const char = (back) => {
+    const eyes = back ? line("M85,131 Q90,125 95,131 M105,131 Q110,125 115,131", 2.2, "inkSoft") : dot(90, 130, 3.4, "inkSoft") + dot(110, 130, 3.4, "inkSoft");
+    const mouth = back ? line("M95,140 Q100,145 105,140", 1.8, "inkSoft") : line("M97,140 Q100,142 103,140", 1.6, "inkSoft");
+    const blush = back ? wash("M76,140 a7,4 0 1,0 14,0 a7,4 0 1,0 -14,0Z M110,140 a7,4 0 1,0 14,0 a7,4 0 1,0 -14,0Z", "#e3a088", "", "washSoft") : "";
+    return wash(feet, "#c99b61", "", "washSoft") + wash(armL, "#d6a96d", "", "washSoft") + wash(back ? armRup : armR, "#d6a96d", "", "washSoft") +
+      wash(tri, "#e3be84", "#bf8d52", "washSoft") + wash(flap, "#f3e0b8", "", "washSoft") + blush + eyes + mouth;
+  };
+  D.push({ name: "Folded Fellow", group: "A Storybook, hard", line: "Soft as a wash; waves first and never mentions the gap.",
+    axes: "folded triangle · dot eyes (closed when happy) · little nubs · no outline, wash only · no extras",
+    char, icon: () => icon("#b7cbd3", wash(tri, "#e8c58c", "#bf8d52", "washSoft") + wash(flap, "#f6e6c4", "", "washSoft") + dot(90, 130, 6.5, "inkSoft") + dot(110, 130, 6.5, "inkSoft"), .48, 100, 116),
+    note: "Edges go mushy at 48; reads as a warm triangle." });
+}
+
+// 4 The Dot (very simple)
+{
+  const blob = "M100,74 C138,74 160,102 160,132 C160,160 134,172 100,172 C66,172 40,160 40,132 C40,102 62,74 100,74Z";
+  const knot = "M89,77 C84,60 95,52 100,61 C105,52 116,60 111,77Z";
+  const char = (back) => {
+    const k = back ? rot(24, 100, 76, fillP(knot, "#f6e8cc")) : fillP(knot, "#f6e8cc");
+    const eyes = back ? dot(92, 119, 5.4, "") + dot(120, 118, 5.4, "") : dot(86, 124, 5.4, "") + dot(114, 124, 5.4, "");
+    return `<rect x="14" y="14" width="172" height="172" rx="34" fill="#b5643e" filter="url(#wob)"/>` + k + fillP(blob, "#f6e8cc") +
+      fillP("M93,76 Q100,80 107,76", "none", "", `stroke="#d8b98a" stroke-width="2" stroke-linecap="round"`) + eyes +
+      (back ? fillP("M146,94 C142,100 142,104 146,104 C150,104 150,100 146,94Z", "#f6e8cc") : "");
+  };
+  D.push({ name: "The Dot", group: "C Bold flat (very simple)", line: "Two dots and a twist; says everything by looking.",
+    axes: "round with a pinched twist · two dots, no mouth · no limbs · no line, flat fill on a colour field · none",
+    char, icon: () => icon("#b5643e", fillP(knot, "#f6e8cc") + fillP(blob, "#f6e8cc") + dot(86, 124, 6, "") + dot(114, 124, 6, ""), .5, 100, 116),
+    note: "The icon is the character. Sharpest at 48." });
+}
+
+// 5 Long Fellow
+{
+  const body = "M78,172 C68,140 68,104 80,82 C87,70 113,70 120,82 C132,104 132,140 122,172 C112,178 88,178 78,172Z";
+  const earL = "M86,80 C72,68 52,72 46,92 C60,86 72,86 86,92Z", earR = "M114,80 C128,68 148,72 154,92 C140,86 128,86 114,92Z";
+  const earLd = "M86,82 C74,84 60,96 58,118 C68,104 76,98 88,94Z", earRd = "M114,82 C126,84 140,96 142,118 C132,104 124,98 112,94Z";
+  const scarf = "M72,116 C90,124 110,124 128,116 L129,128 C110,136 90,136 71,128Z", tail = "M110,130 L116,156 L106,157 L102,132Z";
+  const belly = "M40,150 C70,175 130,175 160,150 L160,200 L40,200Z";
+  const char = (back) => {
+    const ears = back ? earLd + " " + earRd : earL + " " + earR;
+    const feet = back ? "M86,178 a8,4 0 1,0 16,0 a8,4 0 1,0 -16,0Z M98,180 a8,4 0 1,0 16,0 a8,4 0 1,0 -16,0Z" : "M80,178 a9,4 0 1,0 18,0 a9,4 0 1,0 -18,0Z M102,178 a9,4 0 1,0 18,0 a9,4 0 1,0 -18,0Z";
+    const s = back ? rot(-6, 100, 122, wash(scarf, "#93ad78", "#6f8a58") + line(scarf, 2.2)) + rot(-6, 100, 122, wash(tail, "#93ad78", "") + line(tail, 2.2)) : wash(scarf, "#93ad78", "#6f8a58") + wash(tail, "#93ad78", "") + line(scarf, 2.2) + line(tail, 2.2);
+    const look = back ? -1.8 : 0, ey = back ? 106 : 104;
+    const label = back ? text(96, 48, "doing my best", 14, 4) + arrow("M140,62 C140,72 136,80 128,90", "M128,84 L127,91 L134,90") : "";
+    return wash(feet, "#e9d2a6", "") + line(feet, 2) + wash(ears, "#f1dfb9", "#cfa36a") + line(ears, 2.4) + fillP(body, "#fcf9f3") + wash(body, "#efdcb4", "#cda46e") +
+      shade(body, belly, "#c4935a", .42) + line(body) + halfEye(91, ey, .85, look) + halfEye(109, ey, .85, look) + s + label;
+  };
+  D.push({ name: "Long Fellow", group: "B Deadpan, with A wash", line: "Tall, floppy and a bit tired, but he showed up.",
+    axes: "tall and floppy, wrapper-corner ears · half-lidded, no mouth · nub feet · wobbly ink + wash · moss scarf",
+    char, icon: () => icon("#93ad78", fillP(earL + earR, "#f6e8cc") + fillP(body, "#f6e8cc") + line(earL + earR, 5) + line(body, 5) + fillP(scarf, "#b5643e") + line(scarf, 4.5) + halfEye(91, 104, 1.1, 0, 4.6) + halfEye(109, 104, 1.1, 0, 4.6), .62, 100, 112),
+    note: "Icon crops to head, ears and scarf (rust here)." });
+}
+
+// 6 Kettle's On
+{
+  const body = "M45,142 C45,112 70,100 100,100 C130,100 155,112 155,142 C155,166 130,174 100,174 C70,174 45,166 45,142Z";
+  const pL = "M100,102 C84,100 66,86 74,74 C84,68 96,84 100,102Z", pR = "M100,102 C116,100 134,86 126,74 C116,68 104,84 100,102Z", pM = "M100,100 C93,84 92,64 100,58 C108,64 107,84 100,100Z";
+  const scarf = "M56,114 C80,124 120,124 144,114 L146,126 C120,136 80,136 54,126Z";
+  const knit = "M64,119 l2,6 M74,121 l2,6 M84,122 l2,6 M94,123 l2,6 M104,123 l2,6 M114,122 l2,6 M124,121 l2,6 M134,119 l2,6";
+  const mug = "M88,150 L112,150 L111,168 C111,171 109,173 106,173 L94,173 C91,173 89,171 89,168Z", handle = "M112,154 C120,154 120,164 111,164";
+  const belly = "M30,150 C70,178 130,178 170,150 L170,200 L30,200Z";
+  const char = (back) => {
+    const tx = back ? 44 : 0, ty = back ? -8 : 0;
+    const m = `<g transform="translate(${tx},${ty})">` + wash(mug, "#a9c2cf", "#7d9aa8") + line(mug + " " + handle, 2) +
+      line(back ? "M100,144 C96,138 104,134 100,128 M106,144 C102,138 110,134 106,128" : "M100,144 C96,138 104,134 100,128", 1.3, "wob", INK, 'opacity=".45"') + `</g>`;
+    const nubs = back ? "M126,160 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0Z M152,152 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0Z" : "M81,161 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0Z M107,161 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0Z";
+    const eyes = back ? line("M81,140 Q86,145 91,140 M109,140 Q114,145 119,140", 2.2) : dot(86, 140) + dot(114, 140);
+    const blush = fillP("M72,147 a6,3.4 0 1,0 12,0 a6,3.4 0 1,0 -12,0Z M116,147 a6,3.4 0 1,0 12,0 a6,3.4 0 1,0 -12,0Z", "#e6a48d", "wash", 'opacity=".75"');
+    const label = back ? text(108, 196, "kettle's on", 14, -3) : "";
+    return wash(pL + pR, "#f3e0ba", "#d0a46a") + wash(pM, "#f6e7c8", "#d0a46a") + line(pL + pR + pM, 2.2) +
+      wash(body, "#eed5a4", "#cb9c60") + shade(body, belly, "#c4905a", .4) + line(body) +
+      wash(scarf, "#b8643f", "#8e4a2e") + line(scarf, 2.2) + line(knit, 1.2, "wob", "#7a3c22") +
+      blush + eyes + line(back ? "M96,150 Q100,153 104,150" : "M97,148 Q100,150 103,148", 1.7) + m + wash(nubs, "#eed5a4", "") + line(nubs, 2) + label;
+  };
+  D.push({ name: "Kettle's On", group: "A Storybook, hard", line: "The friend who has the tea ready when you get back.",
+    axes: "squat purse, four-petal top · dot eyes, blush · nubs holding a mug · wobbly ink + wash · knitted scarf, mug",
+    char, icon: () => icon("#c49a62", fillP(pL + pR + pM, "#fbf1dc") + line(pL + pR + pM, 4.5) + fillP(body, "#f6e8cc") + line(body, 5) + fillP(scarf, "#b8643f") + line(scarf, 4.5) + dot(86, 145, 6) + dot(114, 145, 6), .46, 100, 116),
+    note: "Scarf carries it at 48; the mug had to go." });
+}
+
+// 7 Flat Out
+{
+  const body = "M30,150 C30,128 62,118 100,118 C138,118 170,128 170,150 C170,166 140,172 100,172 C60,172 30,166 30,150Z";
+  const peak = "M86,124 C90,106 95,96 100,90 C105,96 110,106 114,124Z";
+  const beret = "M89,91 C90,82 118,80 120,89 C121,95 90,97 89,91Z";
+  const char = (back) => {
+    const fig = fillP(peak, "#d9b45a") + line(peak, 2.6, "") + line("M96,104 L100,110 L104,104", 1.6, "") +
+      fillP(body, "#d9b45a") + line(body, 2.6, "") + line("M70,126 Q100,132 130,126", 1.4, "", "#9c7a2e") +
+      halfEye(66, 147, 1.05, back ? 1.5 : 0) + halfEye(134, 147, 1.05, back ? 1.5 : 0) +
+      line(back ? "M96,154 Q100,157 104,154" : "M97,155 L103,155", 2, "");
+    const b = back ? rot(28, 128, 128, `<g transform="translate(26,36)">${fillP(beret, "#b5643e") + line(beret, 2.2, "") + line("M104,82 L105,77", 2.2, "")}</g>`)
+                   : fillP(beret, "#b5643e") + line(beret, 2.2, "") + line("M104,82 L105,77", 2.2, "");
+    const field = `<circle cx="100" cy="118" r="84" fill="#a9c2cf"/>`;
+    return field + (back ? `<g transform="translate(0,172) scale(1,.86) translate(0,-172)">${fig}</g>` + b + text(22, 40, "flat, but here", 15, -5) : fig + b);
+  };
+  D.push({ name: "Flat Out", group: "C Bold flat, hard", line: "Squashed from a nap, beret on, not fussed.",
+    axes: "flat pancake with a pinched peak · half-lidded wide-set eyes, tiny mouth · no limbs · clean bold line, flat colour · beret",
+    char, icon: () => icon("#a9c2cf", fillP(peak, "#d9b45a") + line(peak, 5, "") + fillP(body, "#d9b45a") + line(body, 5, "") + fillP(beret, "#b5643e") + line(beret, 4.5, "") + halfEye(66, 147, 1.4, 0, 5) + halfEye(134, 147, 1.4, 0, 5), .5, 100, 128),
+    note: "Wide shape fits the square well." });
+}
+
+// 8 Uphill
+{
+  const body = "M40,118 C52,124 62,116 68,108 C70,84 130,84 132,108 C138,116 148,124 160,118 C156,150 132,168 100,168 C68,168 44,150 40,118Z";
+  const stick = "M160,58 L146,186";
+  const belly = "M30,138 C70,170 130,170 170,138 L170,200 L30,200Z";
+  const char = (back) => {
+    const fig = (back ? line(stick.replace("M160,58", "M172,70").replace("L146,186", "L150,186"), 6, "wob", "#c49a62") : line(stick, 6, "wob", "#c49a62")) +
+      wash(body, "#c7d9a8", "#8fa874") + shade(body, belly, "#8fa874", .5) + line(body) +
+      line("M70,108 Q100,116 130,108", 1.5) +
+      dot(88, 126, 3.4) + dot(112, 126, 3.4) +
+      line(back ? "M81,114 L92,118 M119,114 L108,118" : "M81,117 L92,115 M119,117 L108,115", 2.2) +
+      line(back ? "M92,138 Q100,145 108,136" : "M93,137 Q100,143 107,137", 2) +
+      wash("M140,124 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0Z M38,138 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0Z", "#c7d9a8", "") +
+      line("M140,124 a8,8 0 1,0 16,0 a8,8 0 1,0 -16,0Z M38,138 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0Z", 2) +
+      line("M80,168 L78,178 M120,168 L122,178", 3);
+    if (!back) return fig;
+    const plaster = rot(30, 62, 140, `<rect x="52" y="136" width="20" height="8" rx="3" fill="#f3d9c4" stroke="${INK}" stroke-width="1.4" filter="url(#wob)"/>`);
+    return rot(-8, 100, 170, fig + plaster) + drop(66, 92) + text(18, 36, "still going", 16, -6) + line("M26,190 L180,174", 1.4, "wob", INK, 'opacity=".5"');
+  };
+  D.push({ name: "Uphill", group: "D Hand-drawn hype, hard", line: "A small hype-man with a chopstick and a plaster.",
+    axes: "folded ingot with upturned corners · dot eyes with brows, grin · nubs + feet · wobbly ink + matcha wash · chopstick",
+    char, icon: () => icon(INK, line("M150,62 L146,180", 9, "", "#c49a62") + fillP(body, "#f6e8cc") + line(body, 4, "", "#f6e8cc") + dot(88, 126, 6.5, "") + dot(112, 126, 6.5, "") + line("M80,114 L93,117 M120,114 L107,117", 4.5, "") , .46, 100, 122),
+    note: "Ink tile gives the most contrast of the set." });
+}
+
+// 9 Steam
+{
+  const body = "M58,140 C58,112 76,96 100,96 C124,96 142,112 142,140 C142,162 124,170 100,170 C76,170 58,162 58,140Z";
+  const curl = "M100,100 C88,86 112,76 102,62 C94,52 108,42 100,30";
+  const char = (back) => {
+    const id = "m" + ++uid;
+    const mask = back ? `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient><mask id="${id}"><rect width="200" height="200" fill="url(#${id}g)"/></mask></defs>` : "";
+    const fig = `<g${back ? ` mask="url(#${id})"` : ""}>` + `<g filter="url(#mist)" opacity=".9"><path d="${body}" fill="#efdcb6"/></g>` + wash(body, "#ecd4a6", "#d7b27e", "washSoft") + `</g>`;
+    const steam = `<g filter="url(#mist)"><path d="${curl}" fill="none" stroke="#c9d3d3" stroke-width="14" opacity=".7" stroke-linecap="round"/></g>`;
+    const eyes = back ? dot(91, 138, 2.4, "inkSoft") + dot(109, 138, 2.4, "inkSoft") : dot(90, 134, 2.4, "inkSoft") + dot(110, 134, 2.4, "inkSoft");
+    return mask + steam + fig + eyes + (back ? text(118, 58, "phew", 14, 4) : "");
+  };
+  D.push({ name: "Steam", group: "A Storybook (quiet)", line: "Barely there; drifts back in when you do.",
+    axes: "soft round, dissolving into steam · two tiny dots, no mouth · no limbs · no line, mist + wash · steam curl",
+    char, icon: () => icon("#f3ead9", `<g filter="url(#mist)"><path d="M100,100 C88,86 112,76 102,62" fill="none" stroke="#bfcaca" stroke-width="14" stroke-linecap="round"/></g>` + wash(body, "#e3c48e", "#c49a62", "washSoft") + dot(90, 134, 5.5, "inkSoft") + dot(110, 134, 5.5, "inkSoft"), .5, 100, 118),
+    note: "Weakest at 48: a soft beige smudge." });
+}
+
+// 10 Sketchbook
+{
+  const body = "M56,126 C52,98 78,84 98,88 C112,80 140,90 146,116 C154,146 132,166 100,164 C70,166 58,150 56,126Z";
+  const tuft = "M90,88 C88,74 98,70 100,80 C104,68 116,74 110,88";
+  const hatch = "M104,166 L150,120 M94,166 L150,110 M118,164 L152,130 M84,164 L146,102";
+  const char = (back) => {
+    const id = "c" + ++uid;
+    const lines3 = (d, sw) => line(d, sw, "wobBold") + `<g transform="translate(1.6,-1.1)">${line(d, sw * .7, "wobBold", INK, 'opacity=".7"')}</g>` + `<g transform="translate(-1.2,1.3)">${line(d, sw * .5, "wobBold", INK, 'opacity=".5"')}</g>`;
+    const ann = back
+      ? text(10, 42, "missed tuesday", 13, -5) + text(16, 58, "came back anyway", 13, -5) + arrow("M78,62 C84,70 86,78 86,96", "M81,91 L86,97 L90,90") +
+        text(84, 196, "slightly squashed", 12, -4) + arrow("M150,182 C146,168 142,162 140,156", "M139,163 L140,155 L147,158")
+      : text(70, 40, "lopsided, on purpose", 12, 4) + arrow("M140,52 C140,64 136,74 128,86", "M127,79 L127,87 L134,85");
+    const fig = `<clipPath id="${id}"><path d="${body}"/></clipPath><g clip-path="url(#${id})" opacity=".55">${line(hatch, 1.2, "wobBold")}</g>` +
+      lines3(body, 2.4) + lines3(tuft, 2) + halfEye(84, 122, 1, back ? 2 : 0, 2.2) + halfEye(114, 120, 1.3, back ? 2 : 0, 2.2) +
+      line(back ? "M94,138 Q97,135 100,138 Q103,141 106,137" : "M95,137 Q100,139 105,136", 1.8, "wobBold") +
+      line(back ? "M84,162 L80,186 L74,187 M114,162 L112,186 L118,188" : "M84,162 L82,186 L75,187 M114,162 L116,186 L123,187", 2, "wobBold") +
+      (back ? line("M142,96 L150,92 M146,104 L154,102", 1.5, "wobBold") : "");
+    return fig + ann;
+  };
+  D.push({ name: "Sketchbook", group: "B Deadpan doodle, hard", line: "A doodle in the margin who labels his own flaws.",
+    axes: "lopsided lump with a tuft · uneven half-lids · stick legs · bold multi-stroke line, no fill, hatching · handwritten notes",
+    char, icon: () => icon("#fcf9f3", line(body, 6.5, "wobBold") + line(tuft, 5.5, "wobBold") + halfEye(84, 124, 1.4, 0, 5) + halfEye(114, 122, 1.7, 0, 5), .5, 100, 122),
+    note: "Single fat line survives; the hatching and doubling don't." });
+}
+
+// ---------------- render ----------------
+const solo = new URLSearchParams(location.search).get("only");
+if (solo) document.body.classList.add("solo");
+const svg = (inner, label, cls = "", vb = "0 0 200 200") => `<svg class="${cls}" viewBox="${vb}" role="img" aria-label="${label}">${inner}</svg>`;
+document.getElementById("grid").innerHTML = D.map((d, i) => {
+  const n = i + 1;
+  if (solo && +solo !== n) return "";
+  return `<article class="card" id="d${n}">
+    <div class="top"><span class="num">${String(n).padStart(2, "0")}</span><span class="name">${d.name}</span><span class="tag">${d.group}</span></div>
+    <p class="line">${d.line}</p>
+    <div class="stage">
+      <figure>${svg(d.char(false), d.name + ", neutral")}<figcaption>Neutral</figcaption></figure>
+      <figure>${svg(d.char(true), d.name + ", came back after a miss")}<figcaption>Came back after a miss</figcaption></figure>
+    </div>
+    <div class="icons">
+      <figure>${svg(d.icon(), d.name + " icon, 512", "i512", "0 0 100 100")}<figcaption>512 (shown at 128)</figcaption></figure>
+      <figure>${svg(d.icon(), d.name + " icon, 48", "i48", "0 0 100 100")}<figcaption>48</figcaption></figure>
+      <span class="note">${d.note}</span>
+    </div>
+    <div class="axes">${d.axes}</div>
+  </article>`;
+}).join("");
+</script>
+</body>
+</html>

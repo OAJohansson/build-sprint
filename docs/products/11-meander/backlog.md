@@ -48,6 +48,7 @@
 ## From the coverage re-check (28 Nov)
 
 - **More genres (L59 backlog, plus the tester's gut check):** regional Mexican, cumbia and Latin pop, filmi / Bollywood, J-pop, drill, psychedelic and progressive rock, ragtime, swing, Eurodance, trip hop. Run M8 again before adding.
+- **Coverage nice-to-haves (S6, 11 Dec):** Christian music as "gospel (with CCM)", grunge named in alternative rock, early music (if the timeline goes before 1600), Afro house / gqom, garage house, bluegrass, tango, bachata, calypso / soca. Next merge candidate: indie into alternative rock.
 - **Find a genre:** a search on the globe that also says "not on the map yet" (re-test F5).
 - **Side links lighter:** show minor fusions (grime with indie, K-pop with techno) fainter or folded into "N more" (F3).
 - **Reason next to the neighbour:** move the hover reason from the bottom edge to beside the hovered neighbour (F4).

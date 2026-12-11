@@ -1,21 +1,18 @@
 "use client";
 
-// Phase 5 prototype (L62): a real globe you spin. The front half shows; drag spins it (with inertia), arrow keys
-// turn it, and opening a school turns it to the front. Two families of directions, three each:
-//  A, spin with a light overview (neighbours round the back always pinned to the rim):
-//   a1 faint back-side dots + "The whole map" family list; a2 a small flat mini-map of everything, with the part
-//   you face ringed; a3 family names floating over their front regions, plus back-side dots; a4 (critic r2) = a1 + a3.
-//  B, pure spin (nothing stands in for the back half):
-//   b1 the plain globe; b2 close-up, a bigger globe rising from the bottom like a horizon; b3 spotlight, names only
-//   near the middle, so a name appears as you turn it towards you.
-// shortcut: prototype quality (no label cost search, no tab order by distance); rebuild properly once picked.
+// The globe you spin (L62–L67, direction A4): the front half shows, faint dots stand in for the back, and a group
+// picked in the list lights its schools and shows its name over them (L68). Drag spins it (with inertia), arrow keys turn it, and opening a school turns it to
+// the front and pulls its neighbours into a ring round it (L65). Laptop and phone overview; the phone is `compact`.
+// Keyboard: the globe takes focus and turns with the arrow keys; Tab runs through the front schools from the centre
+// out (an open school's ring first, clockwise from the top), so the order follows what you see, not the content.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { splitName, type Field } from "@/lib/content";
-import { GAMMA, RIM, project, vec, type Vec3 } from "@/lib/globe";
-import { arcPath, centroid, clampPitch, facingRot, frontOf, graticule, lerpRot, ortho, placeSpinLabels, pullRing, rotate, type Box, type Rot } from "@/lib/spin";
+import { vec, type Vec3 } from "@/lib/globe";
+import { arcPath, arcPoints, centroid, clampPitch, facingRot, graticule, lerpRot, ortho, placeSpinLabels, pullRing, rotate, type Box, type Rot } from "@/lib/spin";
+import { stateLabel, type SchoolState } from "@/lib/progress";
+import { timelineRows } from "@/lib/timeline";
 
-export type SpinVariant = "a1" | "a2" | "a3" | "a4" | "b1" | "b2" | "b3";
-/** Families for music; the timeline's eras for philosophy (critic r1: Western/Eastern was two rows, not an overview). */
+/** The groups the list and the region names show: genre groups for music, the timeline's eras for philosophy (L66). */
 export function groupsOf(field: Field) {
   if (field.families.length) return field.families.map((f) => ({ id: f.id, name: f.name, schools: field.schools.filter((s) => s.family === f.id) }));
   const rows = timelineRows(field.schools, undefined, field.spans, field.eras);
@@ -28,29 +25,30 @@ function densest(vs: Vec3[]): Vec3 {
   for (const v of vs) { const k = vs.filter((w) => d(v, w) > 0.45).length; if (k > n) { n = k; best = v; } }
   return centroid(vs.filter((w) => d(best, w) > 0.45));
 }
-import { stateLabel, type SchoolState } from "@/lib/progress";
-import { timelineRows } from "@/lib/timeline";
-import type { GlobeMode } from "@/lib/globe-proto";
 
 type Props = {
   field: Field;
-  mode: SpinVariant;
   focus: string | null;
   states: Map<string, SchoolState>;
   onOpen: (id: string) => void;
+  /** A school under the pointer or keyboard focus (or none): the laptop shows an open school's neighbour's reason. */
+  onHover?: (id: string | null) => void;
+  /** Centre and radius with a school open. */
   C: [number, number];
   R: number;
+  /** Centre and radius on the overview, when they differ (laptop: centred in the room right of the list). */
+  overview?: { C: [number, number]; R: number };
   W: number;
   H: number;
-  /** Places labels must stay clear of (header, card, the index). */
+  /** Places labels must stay clear of (header, card, the list). */
   fixed: Box[];
-  /** Phone: smaller type, no rim labels for the back. */
+  /** Phone: smaller type, fewer names, no pull-in and no rim names. */
   compact?: boolean;
   /** Hides the globe's buttons from the keyboard (inside a school, on the timeline). */
   inert?: boolean;
-  /** Lit from outside (the index's hovered family). */
-  litIds?: Set<string> | null;
-  /** Asks the globe to turn to this point (the index's family). */
+  /** The group picked in the list (clicked, or its row hovered or focused; L68): its schools light and its name shows. */
+  picked?: string | null;
+  /** Asks the globe to turn to this point (the list's group). */
   turnTo?: { v: Vec3; n: number } | null;
   idPrefix: string;
   children?: ReactNode;
@@ -58,15 +56,13 @@ type Props = {
 
 const reduced = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const TAU = 2 * Math.PI;
+// The server and the browser must print the same numbers, so everything drawn is rounded to 0.1 px.
+const r1 = (v: number) => Math.round(v * 10) / 10;
 
-export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W, H, fixed, compact, inert, litIds, turnTo, idPrefix, children }: Props) {
-  const fam = mode[0] as "a" | "b";
-  // b2: a close-up globe rising from the bottom (back to normal size while a card is open, so it clears the card)
-  const big = mode === "b2" && !focus;
-  // A (critic r1): a little smaller and lower on first open, so the top clears the menu
-  const calm = fam === "a" && !focus;
-  const R = big ? R0 * 1.42 : calm ? R0 * 0.92 : R0;
-  const C: [number, number] = big ? [C0[0], C0[1] + R0 * 0.38] : calm ? [C0[0], C0[1] + 22] : C0;
+export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0, overview, W, H, fixed, compact, inert, picked, turnTo, idPrefix, children }: Props) {
+  const R = !focus && overview ? overview.R : R0;
+  const C: [number, number] = !focus && overview ? overview.C : C0;
   const V = useMemo(() => Object.fromEntries(field.schools.map((s) => [s.id, vec(field.positions[s.id])])) as Record<string, Vec3>, [field]);
   const start = useMemo(() => {
     const r = facingRot(focus ? V[focus] : densest(Object.values(V)));
@@ -75,17 +71,23 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
   const [rot, setRot] = useState<Rot>(start);
   const rotRef = useRef(rot);
   const set = (r: Rot) => { rotRef.current = r; setRot(r); };
+  // Where the globe last came to rest: the Tab order follows it, so it doesn't reshuffle while the globe turns.
+  const [rest, setRest] = useState<Rot>(start);
+  const settle = () => setRest(rotRef.current);
 
   const raf = useRef(0);
   const stop = () => cancelAnimationFrame(raf.current);
+  // Reduced motion: every turn lands at once, no glide.
   const turn = (to: Rot, ms = 700) => {
     stop();
-    if (reduced()) { raf.current = requestAnimationFrame(() => set(to)); return; }
+    // (next frame, not now: a turn asked for from an effect must not set state inside it)
+    if (reduced()) { raf.current = requestAnimationFrame(() => { set(to); settle(); }); return; }
     const from = rotRef.current, t0 = performance.now();
     const step = (t: number) => {
       const k = Math.min(1, (t - t0) / ms);
       set(lerpRot(from, to, ease(k)));
       if (k < 1) raf.current = requestAnimationFrame(step);
+      else settle();
     };
     raf.current = requestAnimationFrame(step);
   };
@@ -93,9 +95,9 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
   useEffect(() => { if (turnTo) { const r = facingRot(turnTo.v); turn({ yaw: r.yaw, pitch: clampPitch(r.pitch - 0.1) }); } }, [turnTo]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => stop, []);
 
-  // Pull-in (L65, A on laptop): opening a school pulls its neighbours off the sphere into a ring round it, so every
-  // name fits; closing it lets them go back. `pull` runs 0 → 1 while the globe turns.
-  const pullOn = fam === "a" && !!focus && !compact;
+  // Pull-in (L65, laptop): opening a school pulls its neighbours off the sphere into a ring round it, so every name
+  // fits; closing it lets them go back. `pull` runs 0 → 1 while the globe turns; with reduced motion it jumps to 1.
+  const pullOn = !!focus && !compact;
   const [pull, setPull] = useState(1);
   const pullRaf = useRef(0);
   useEffect(() => {
@@ -112,6 +114,7 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
   }, [focus, pullOn]);
 
   // Drag to spin. Window listeners, not pointer capture, so a click on a name still lands on its button.
+  // `touch-action: none` on the globe (CSS) keeps a drag on the phone from scrolling the page.
   const wrap = useRef<HTMLDivElement>(null);
   const dragged = useRef(false);
   const onPointerDown = (e: React.PointerEvent) => {
@@ -135,7 +138,9 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
-      if (!dragged.current || reduced() || performance.now() - last.t > 80) return;
+      if (!dragged.current) return;
+      // Reduced motion, or a drag that stopped before letting go: no inertia.
+      if (reduced() || performance.now() - last.t > 80) { settle(); return; }
       // Inertia: the spin carries on and slows (about 0.95 a frame), so a flick sends it round.
       let t0 = performance.now();
       const glide = (t: number) => {
@@ -145,6 +150,7 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
         const r = rotRef.current;
         set({ yaw: r.yaw + vx * dt, pitch: clampPitch(r.pitch + vy * dt) });
         if (Math.hypot(vx, vy) > 0.00002) raf.current = requestAnimationFrame(glide);
+        else settle();
       };
       raf.current = requestAnimationFrame(glide);
     };
@@ -155,22 +161,31 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
   const onClickCapture = (e: React.MouseEvent) => {
     if (dragged.current) { e.stopPropagation(); e.preventDefault(); dragged.current = false; }
   };
+  // Arrow keys turn the globe, from the globe itself or from a school on it. From a school, focus moves to the globe
+  // first, so it isn't lost when that school turns round the back.
   const onKeyDown = (e: React.KeyboardEvent) => {
     const step = (14 * Math.PI) / 180, r = rotRef.current;
     const to = e.key === "ArrowLeft" ? { ...r, yaw: r.yaw - step } : e.key === "ArrowRight" ? { ...r, yaw: r.yaw + step }
       : e.key === "ArrowUp" ? { ...r, pitch: clampPitch(r.pitch - step) } : e.key === "ArrowDown" ? { ...r, pitch: clampPitch(r.pitch + step) } : null;
-    if (!to || e.target !== e.currentTarget) return;
+    if (!to || e.altKey || e.metaKey || e.ctrlKey) return;
+    const onSchool = (e.target as Element).closest?.("button.n");
+    if (e.target !== e.currentTarget && !onSchool) return;
     e.preventDefault();
+    if (onSchool) wrap.current?.focus({ preventScroll: true });
     turn(to, 260);
   };
+
+  const groups = useMemo(() => groupsOf(field), [field]);
+  const groupOf = useMemo(() => new Map(groups.flatMap((g) => g.schools.map((s) => [s.id, g.id] as const))), [groups]);
 
   // Where everything is this frame.
   const near = useMemo(() => new Map(focus ? field.neighbours(focus).map((n) => [n.school.id, n]) : []), [field, focus]);
   const [hovered, setHovered] = useState<string | null>(null);
+  const hover = (id: string | null) => { setHovered(id); onHover?.(id); };
+  const unhover = (id: string) => { if (hovered === id) hover(null); };
   const hoverId = focus ? null : hovered;
-  // a3: a clicked family name lights its members (and turns the globe to them)
-  const [famLit, setFamLit] = useState<{ id: string; ids: Set<string> } | null>(null);
-  const familyLit = focus ? null : litIds ?? famLit?.ids ?? null;
+  const pickedGroup = focus || !picked ? null : groups.find((g) => g.id === picked) ?? null;
+  const familyLit = useMemo(() => (pickedGroup ? new Set(pickedGroup.schools.map((m) => m.id)) : null), [pickedGroup]);
   const lit = useMemo(() => {
     if (familyLit) return familyLit;
     if (!hoverId) return null;
@@ -197,10 +212,28 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
     const g = ring[id];
     return { x: s.x + (g.x - s.x) * kPull, y: s.y + (g.y - s.y) * kPull, z: p.z > 0 ? 1 : kPull };
   };
-  const front = field.schools.filter((s) => s.id !== focus && (P[s.id].z > 0 || pulled(s.id)));
+  // Tab order: the ring first, clockwise from the top; then the rest nearest the centre first (at the last rest).
+  const tabRank = useMemo(() => {
+    const clock = (id: string) => { const [x, y] = ring[id].out; return (Math.atan2(x, -y) + TAU) % TAU; };
+    const ids = field.schools.map((s) => s.id);
+    const z = Object.fromEntries(ids.map((id) => [id, rotate(V[id], rest)[2]]));
+    ids.sort((a, b) => (ring[a] ? 0 : 1) - (ring[b] ? 0 : 1) || (ring[a] && ring[b] ? clock(a) - clock(b) : z[b] - z[a]));
+    return new Map(ids.map((id, i) => [id, i]));
+  }, [field, V, rest, ring]);
+  const front = field.schools
+    .filter((s) => s.id !== focus && (P[s.id].z > 0 || pulled(s.id)))
+    .sort((a, b) => tabRank.get(a.id)! - tabRank.get(b.id)!);
   const back = field.schools.filter((s) => s.id !== focus && P[s.id].z <= 0 && !pulled(s.id));
   // hover (owner, 28 Nov): every school linked to the hovered one gets its name, wherever it sits on the front
   const hoverNb = hoverId && !familyLit && lit ? lit : null;
+  // A thread is drawn only when both its ends are dots you can see on the front (critic r3: no thread fading off to
+  // nowhere). A hovered school counts the links that therefore show no thread, so hover never looks dead.
+  const SEEN = 0.1;
+  const hoverLinks = hoverNb ? [...hoverNb].filter((id) => id !== hoverId) : [];
+  const roundBack = hoverLinks.filter((id) => P[id].z <= SEEN).length;
+  const roundBackText = !roundBack ? "" : roundBack === hoverLinks.length
+    ? `${roundBack === 1 ? "1 thread" : `${roundBack} threads`} round the back`
+    : `and ${roundBack} round the back`;
   const rOf = (id: string) => (near.has(id) ? 6 : focus ? 2.5 : (compact ? 2.2 : 2.6) + 1.6 * P[id].z);
 
   // Label sizes are measured once per school and look, then reused while the globe turns.
@@ -222,94 +255,197 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
     return () => cancelAnimationFrame(id);
   }, [field, focus, fonts]);
 
+  // The open school's title (and a thinker hanging under it) as drawn, so names keep off it and threads stop short of it.
+  const [titleBox, setTitleBox] = useState<{ t: Box; sat: Box | null } | null>(null);
+  useLayoutEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const el = wrap.current, t = el?.querySelector(".title");
+      if (!el || !t) { setTitleBox((o) => (o ? null : o)); return; }
+      const w0 = el.getBoundingClientRect(), k = w0.width / W || 1;
+      const box = (r: DOMRect): Box => ({ x: (r.left - w0.left) / k, y: (r.top - w0.top) / k, w: r.width / k, h: r.height / k });
+      const sat = t.querySelector(".sat");
+      const next = { t: box(t.getBoundingClientRect()), sat: sat ? box(sat.getBoundingClientRect()) : null };
+      setTitleBox((o) => (o && JSON.stringify(o) === JSON.stringify(next) ? o : next));
+    });
+    return () => cancelAnimationFrame(id);
+  }, [focus, fonts, children, C[0], C[1], W]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const label = (id: string) => splitName(field.getSchool(id)!.name).short;
   // canvas comment 3: a long name pulled into the ring wraps to two lines, so it fits inside the globe without the title
   const wrapIt = (id: string) => pulled(id) && label(id).length > 16;
   const sizeKey = (id: string) => `${id}|${near.has(id) ? 1 : 0}`;
   const sizeOf = (id: string) => sizes.get(sizeKey(id)) ?? { w: label(id).length * (near.has(id) ? 11 : 7.6), h: near.has(id) ? 44 : 19 };
-  // Labels: neighbours first, then the nearest the front; none for the rim band, where names would squash.
-  const minZ = mode === "b3" ? (compact ? 0.82 : 0.78) : compact ? 0.42 : 0.34;
+  // Labels: neighbours (and a hovered school's links) first, then the nearest the front; none for the rim band, where
+  // names would squash. A hovered school's link right at the edge (still fading in) is named only if there is room.
+  const minZ = compact ? 0.42 : 0.34;
+  // Phone (S4, F5): a dot closer than 44 px to one nearer the front steps aside, so every dot left has a 44 px tap
+  // area of its own; it is still in the list under the globe, and turning the globe brings it back.
+  const crowd = new Set<string>();
+  if (compact) {
+    const kept: { x: number; y: number }[] = [];
+    for (const s of [...front].sort((a, b) => P[b.id].z - P[a.id].z)) {
+      const q = Q(s.id);
+      if (kept.some((k) => Math.hypot(k.x - q.x, k.y - q.y) < 44)) crowd.add(s.id);
+      else kept.push(q);
+    }
+  }
   const wanted = front
-    .filter((s) => near.has(s.id) || hoverNb?.has(s.id) || (!focus && P[s.id].z > minZ))
+    .filter((s) => !crowd.has(s.id))
+    .filter((s) => near.has(s.id) || hoverNb?.has(s.id) || (!focus && P[s.id].z > (familyLit ? 0.15 : minZ)))
+    // a picked group names only its own schools (the others' names are hidden), so only they take room (L68)
+    .filter((s) => !familyLit || familyLit.has(s.id))
     .sort((a, b) => (near.has(a.id) || hoverNb?.has(a.id) ? 0 : 1) - (near.has(b.id) || hoverNb?.has(b.id) ? 0 : 1) || (a.id === hoverId ? -1 : b.id === hoverId ? 1 : 0) || P[b.id].z - P[a.id].z)
-    .map((s) => { const q = Q(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), ...sizeOf(s.id), must: near.has(s.id) || !!hoverNb?.has(s.id), out: pulled(s.id) ? ring[s.id].out : undefined }; });
-  const title: Box[] = focus ? [{ x: C[0] - 200, y: C[1] - 30, w: 400, h: 120 }] : [];
-  // the title's text only (the dot sits at C, the name and date line under it), so threads run up to it unbroken
-  const titleKo = focus ? { x: C[0] - 175, y: C[1] - 26, w: 350, h: 82 } : null;
-  const placed = placeSpinLabels(wanted, [...fixed, ...title], C, W, H, R);
-
-  // A, focus: neighbours round the back, pinned to the rim in their direction, so the card's neighbours are all on screen.
-  const rim = fam === "a" && !compact && (hoverNb || (focus && !pullOn))
-    ? back.filter((s) => near.has(s.id) || (hoverNb?.has(s.id) && s.id !== hoverId)).map((s) => {
+    // the phone shows at most 8 names at a time, the ones nearest the front (critic r2)
+    .filter((s, i) => !compact || i < 8)
+    .map((s) => { const q = Q(s.id), z = sizeOf(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), w: s.id === hoverId && roundBack ? Math.max(z.w, 160) : z.w, h: z.h + (s.id === hoverId && roundBack ? 18 : 0), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15), out: pulled(s.id) ? ring[s.id].out : undefined }; });
+  // Hover: a linked school round the back is named just inside the rim in its direction (canvas comment 3), so
+  // nothing sits outside the globe. Laptop only; the phone has no hover.
+  const rim = !compact && hoverNb
+    ? back.filter((s) => hoverNb.has(s.id) && s.id !== hoverId).map((s) => {
       const p = P[s.id], dx = p.x - C[0], dy = p.y - C[1], l = Math.hypot(dx, dy) || 1;
-      // canvas comment 3: pinned just inside the rim, the name pointing in, so nothing sits outside the globe
-      const x = C[0] + (dx / l) * (R - 10);
       // near the top or bottom the name goes under or over the dot, so it stays in too
       const v = Math.abs(dy) > Math.abs(dx) * 1.4 ? (dy < 0 ? "below" : "above") : null;
-      return { s, x, y: C[1] + (dy / l) * (R - 10), right: dx < 0, v };
+      const x = C[0] + (dx / l) * (R - 10), y = C[1] + (dy / l) * (R - 10), { w, h } = sizeOf(s.id);
+      // its name's box, so the other names keep off it
+      const box: Box = v ? { x: x - w / 2, y: v === "below" ? y + 8 : y - 28, w, h } : dx < 0 ? { x: x + 10, y: y - 9, w, h } : { x: x - 10 - w, y: y - 9, w, h };
+      return { s, x, y, right: dx < 0, v, box };
     })
     : [];
 
+  // the title (F7: and the thinker under it), padded; a guess until it has been measured
+  const tBox = titleBox?.t ?? { x: C[0] - 175, y: C[1] - 45, w: 350, h: 100 };
+  const pad = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
+  const title: Box[] = focus ? [pad(tBox, 8), ...(titleBox?.sat ? [pad(titleBox.sat, 8)] : [])] : [];
+  // A pulled-in neighbour's thread (critic 5): one unbroken light curve from just outside an oval round the title (and
+  // thinker) to just short of the neighbour's dot. Drawn outside the knock-out mask, so nothing breaks it; the names
+  // are placed off it instead.
+  const tb = titleBox?.sat ? { x: Math.min(tBox.x, titleBox.sat.x), y: tBox.y, w: Math.max(tBox.x + tBox.w, titleBox.sat.x + titleBox.sat.w) - Math.min(tBox.x, titleBox.sat.x), h: titleBox.sat.y + titleBox.sat.h - tBox.y } : tBox;
+  const ringThread = (other: string) => {
+    const o = Q(other), tc = [tb.x + tb.w / 2, tb.y + tb.h / 2], erx = tb.w / 2 + 12, ery = tb.h / 2 + 12;
+    const dx = o.x - tc[0], dy = o.y - tc[1], l0 = Math.hypot(dx, dy) || 1, ux = dx / l0, uy = dy / l0;
+    const k = 1 / Math.hypot(ux / erx, uy / ery);
+    const sx = tc[0] + ux * k, sy = tc[1] + uy * k, len = Math.hypot(o.x - sx, o.y - sy);
+    if (len < 24 || k >= l0) return null;
+    const ex = o.x - ((o.x - sx) / len) * (rOf(other) + 5), ey = o.y - ((o.y - sy) / len) * (rOf(other) + 5);
+    const cx = (sx + ex) / 2 - (ey - sy) * 0.1, cy = (sy + ey) / 2 + (ex - sx) * 0.1;
+    const pts = Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t; return { x: u * u * sx + 2 * u * t * cx + t * t * ex, y: u * u * sy + 2 * u * t * cy + t * t * ey }; });
+    return { d: `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, pts };
+  };
+  const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(id)] as const) : []);
+  const wantedIds = new Set(wanted.map((w) => w.id));
+  const plain = front.filter((s) => !wantedIds.has(s.id) && !crowd.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
+  // A name keeps 10 px off any other school's dot on the laptop (critic r4: "Drum and bass" ran into Techno's dot and
+  // read as one line), 12 px on the phone.
+  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []), compact ? { sidesOnly: true, dotPad: 12 } : { dotPad: 10 });
+  // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does.
+  const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - 3 && d.x < b.x + b.w + 3 && d.y > b.y - 3 && d.y < b.y + b.h + 3)).map((d) => d.id));
+
   const paths = field.links.map((l) => {
     const isF = l.from === focus || l.to === focus;
-    const cls = ["th", isF && "focus", isF && l.type === "against" && "against", isF && l.type === "built-then-against" && "mixed", !!focus && !isF && "rest", lit && lit.has(l.from) && lit.has(l.to) && (hoverId === l.from || hoverId === l.to || !!familyLit) && "lit"]
+    const cls = ["th", isF && "focus", isF && l.type === "against" && "against", isF && l.type === "built-then-against" && "mixed", !!focus && !isF && "rest", lit && lit.has(l.from) && lit.has(l.to) && (hoverId === l.from || hoverId === l.to) && !familyLit && "lit", !!familyLit && familyLit.has(l.from) && familyLit.has(l.to) && "grp"]
       .filter(Boolean).join(" ");
-    if (pullOn && isF) {
-      // a pulled-in neighbour's thread: a light curve from the open school out to its place on the ring
-      const o = Q(l.from === focus ? l.to : l.from), mx = (C[0] + o.x) / 2, my = (C[1] + o.y) / 2;
-      const nx = -(o.y - C[1]) * 0.1, ny = (o.x - C[0]) * 0.1;
-      return { key: `${l.from}-${l.to}`, cls, d: `M${C[0]} ${C[1]}Q${(mx + nx).toFixed(1)} ${(my + ny).toFixed(1)} ${o.x.toFixed(1)} ${o.y.toFixed(1)}` };
-    }
+    const key = `${l.from}-${l.to}`;
+    if (pullOn && isF) return { key, cls, free: true, d: ringThreads.get(l.from === focus ? l.to : l.from)?.d ?? "" };
     // threads that would run to a neighbour's old place on the sphere go while it is pulled in
-    if (pullOn && (pulled(l.from) || pulled(l.to))) return { key: `${l.from}-${l.to}`, cls, d: "" };
-    return { key: `${l.from}-${l.to}`, cls, d: arcPath(V[l.from], V[l.to], rot, C, R) };
-  }).filter((p) => p.d && (!focus || !p.cls.includes("rest") || fam === "a"));
+    if (pullOn && (pulled(l.from) || pulled(l.to))) return { key, cls, d: "" };
+    if (P[l.from].z <= SEEN || P[l.to].z <= SEEN) return { key, cls, d: "" };
+    // critic 2: a dense field's overview at rest draws only the threads between schools well round the front
+    if (field.dense && !focus && !lit && (P[l.from].z < 0.3 || P[l.to].z < 0.3)) return { key, cls, d: "" };
+    return { key, cls, d: arcPath(V[l.from], V[l.to], rot, C, R) };
+  }).filter((p) => p.d);
 
   const grat = graticule(rot, C, R);
 
-  // a2: the whole field as today's flat disc, small, turned to whatever faces you; the ring is the half you can see.
-  const mini = mode === "a2" && !focus ? (() => {
-    const r = compact ? 46 : 92, MC: [number, number] = compact ? [W - r - 6, r + 6] : [W - r - 52, H - r - 60];
-    const f = frontOf(rot);
-    return { MC, r, ring: r * Math.min(RIM, Math.pow(0.5, GAMMA)), dots: field.schools.map((s) => ({ id: s.id, ...project(f, V[s.id], MC, r) })) };
-  })() : null;
-  // a3 (critic r1): a family's name sits at the middle of its members on the front, only when two or more are there,
-  // and gives way to any genre label or dot it would touch; never for the back half.
-  const regions: { id: string; name: string; x: number; y: number; ids: Set<string>; vs: Vec3[] }[] = [];
-  if ((mode === "a3" || mode === "a4") && !focus) {
-    const taken = Object.values(placed).map((p) => p.rect);
-    const groups = groupsOf(field)
-      .filter((g) => !familyLit || (g.schools.length > 0 && g.schools.every((m) => familyLit.has(m.id))))
-      .map((g) => ({ g, on: g.schools.filter((s) => s.id !== focus && P[s.id].z > 0.2) }))
-      .filter((x) => x.on.length >= 2)
-      .sort((a, b) => b.on.length - a.on.length)
-      .slice(0, compact ? 3 : 8);
-    for (const { g, on } of groups) {
-      const cx = on.reduce((t, s) => t + P[s.id].x, 0) / on.length, cy = on.reduce((t, s) => t + P[s.id].y, 0) / on.length;
-      const w = g.name.length * (compact ? 7.5 : 9.6) + 8, h = compact ? 12 : 16;
-      const ids = new Set(g.schools.map((s) => s.id));
-      // the middle of its members first, then a little above, below or to the side; the first place that touches nothing
-      const spot = [[0, 0], [0, -24], [0, 24], [-48, 0], [48, 0], [0, -46], [0, 46]].map(([dx, dy]) => ({ x: cx + dx, y: cy + dy })).find(({ x, y }) => {
-        const box = { x: x - w / 2, y: y - h / 2, w, h };
-        const hits = (b: Box) => box.x < b.x + b.w + 8 && b.x < box.x + box.w + 8 && box.y < b.y + b.h + 5 && b.y < box.y + box.h + 5;
-        return Math.hypot(x - C[0], y - C[1]) < R - w / 2 && !taken.some(hits) && !front.some((s) => hits({ x: P[s.id].x - 6, y: P[s.id].y - 6, w: 12, h: 12 }));
-      });
-      if (!spot) continue;
-      taken.push({ x: spot.x - w / 2, y: spot.y - h / 2, w, h });
-      regions.push({ id: g.id, name: g.name, x: spot.x, y: spot.y, ids, vs: g.schools.map((s) => V[s.id]) });
+  // The picked group's name (L68). The lighting already shows which schools belong (T87), so the name only has to sit
+  // by a lit cluster of its own, and never read as one school's caption (critic r4): at the cluster's centre when
+  // there is room, otherwise just inside the rim nearest the cluster. Either way it keeps well clear of every name
+  // and dot, off the group's threads where it can, and within reach of a member (70 px laptop, 40 px phone).
+  let region: { id: string; name: string; x: number; y: number; w: number; h: number } | null = null;
+  // A school under the pointer is the story while it lasts, so the name steps aside (L68: none on a school hover).
+  if (pickedGroup && !hoverId) {
+    const g = pickedGroup, ids = familyLit!;
+    const on = front.filter((m) => ids.has(m.id) && P[m.id].z > 0.2 && !crowd.has(m.id) && !under.has(m.id));
+    const names = Object.values(placed).map((p) => p.rect);
+    const w = g.name.length * (compact ? 7.5 : 9.6) + 8, h = compact ? 12 : 16, maxD = compact ? 40 : 70;
+    const threadPts = field.links.filter((l) => ids.has(l.from) && ids.has(l.to) && P[l.from].z > SEEN && P[l.to].z > SEEN)
+      .flatMap((l) => arcPoints(V[l.from], V[l.to], rot, C, R, 24));
+    const mid = (ms: typeof on) => [ms.reduce((t, m) => t + P[m.id].x, 0) / ms.length, ms.reduce((t, m) => t + P[m.id].y, 0) / ms.length];
+    const fits = (x: number, y: number, clearOfThreads: boolean) => {
+      const box = { x: x - w / 2, y: y - h / 2, w, h };
+      const hits = (b: Box, px: number, py: number) => box.x < b.x + b.w + px && b.x < box.x + box.w + px && box.y < b.y + b.h + py && b.y < box.y + box.h + py;
+      if ([[box.x, box.y], [box.x + w, box.y], [box.x, box.y + h], [box.x + w, box.y + h]].some(([cx, cy]) => Math.hypot(cx - C[0], cy - C[1]) > R - 6)) return false;
+      // wide margins round names and dots, so it never sits tucked under or beside one school as if it were its caption
+      if (names.some((b) => hits(b, 20, 16)) || fixed.some((b) => hits(b, 8, 5)) || front.some((m) => hits({ x: P[m.id].x, y: P[m.id].y, w: 0, h: 0 }, 16, 12))) return false;
+      if (clearOfThreads && threadPts.some((q) => q.x > box.x - 3 && q.x < box.x + w + 3 && q.y > box.y - 3 && q.y < box.y + h + 3)) return false;
+      const reach = Math.min(...on.map((m) => Math.hypot(Math.max(box.x - P[m.id].x, 0, P[m.id].x - box.x - w), Math.max(box.y - P[m.id].y, 0, P[m.id].y - box.y - h))));
+      return reach <= maxD;
+    };
+    // the clusters: the whole group on the front, then members within 130 px of one another, biggest first
+    const clusters = on.length ? [on, ...on.map((a) => on.filter((m) => Math.hypot(P[m.id].x - P[a.id].x, P[m.id].y - P[a.id].y) < 130)).sort((p, q) => q.length - p.length)] : [];
+    // "the centre": the middle itself, then spots up to 48 px across and 36 px up or down from it, nearest first
+    const centre = [-4, -3, -2, -1, 0, 1, 2, 3, 4].flatMap((i) => [-3, -2, -1, 0, 1, 2, 3].map((j) => [i * 12, j * 12])).sort((p, q) => Math.hypot(p[0], p[1] * 1.4) - Math.hypot(q[0], q[1] * 1.4));
+    const atCentre = (strict: boolean) => {
+      for (const c of clusters) { const [cx, cy] = mid(c); for (const [dx, dy] of centre) if (fits(cx + dx, cy + dy, strict)) return { x: cx + dx, y: cy + dy }; }
+    };
+    const atRim = (strict: boolean) => {
+      for (const c of clusters) {
+        const [cx, cy] = mid(c), t0 = Math.atan2(cy - C[1], cx - C[0]);
+        for (let i = 0; i <= 30; i++) for (const sgn of i ? [1, -1] : [1]) {
+          const t = t0 + sgn * i * (Math.PI / 60), ux = Math.cos(t), uy = Math.sin(t);
+          // the farthest point in that direction where the whole name is still inside the rim
+          let r = R - 10;
+          while (r > 0 && [[-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]].some(([dx, dy]) => Math.hypot(ux * r + dx, uy * r + dy) > R - 8)) r -= 2;
+          const x = C[0] + ux * r, y = C[1] + uy * r;
+          if (fits(x, y, strict)) return { x, y };
+        }
+      }
+    };
+    // the centre first, off the threads if it can be (the knock-out mask breaks any thread behind it otherwise)
+    const spot = atCentre(true) ?? atCentre(false) ?? atRim(true) ?? atRim(false);
+    if (spot) region = { id: g.id, name: g.name, x: spot.x, y: spot.y, w, h };
+  }
+
+  // Hover (critic r3): an unrelated name that a lit thread runs behind looked like the thread's end, so it steps aside
+  // while the hover lasts.
+  const hushed = new Set<string>();
+  if (hoverId && lit) {
+    const pts = field.links.filter((l) => (l.from === hoverId || l.to === hoverId) && P[l.from].z > SEEN && P[l.to].z > SEEN)
+      .flatMap((l) => arcPoints(V[l.from], V[l.to], rot, C, R));
+    for (const [id, pl] of Object.entries(placed)) {
+      if (lit.has(id)) continue;
+      const b = pl.rect;
+      if (pts.some((p) => p.x > b.x - 2 && p.x < b.x + b.w + 2 && p.y > b.y - 2 && p.y < b.y + b.h + 2)) hushed.add(id);
     }
   }
+  const knock: Box[] = [...Object.entries(placed).filter(([id]) => !hushed.has(id)).map(([, p]) => p.rect), ...rim.map((r) => r.box), ...(region ? [{ x: region.x - region.w / 2, y: region.y - region.h / 2, w: region.w, h: region.h }] : [])];
+
+  // Phone (S4, F5): the buttons take no taps; a tap is resolved here. Within 22 px of a dot it is that dot's (dots are
+  // at least 44 px apart, see `crowd`, so each has a 44 px disc nobody shares); then a tap on a name is its school's;
+  // then the nearest dot within 34 px.
+  const onTap = (e: React.MouseEvent) => {
+    // a keyboard Enter on a school's button arrives here too (detail 0); its own onClick has handled it
+    if (!compact || !wrap.current || e.detail === 0) return;
+    const r = wrap.current.getBoundingClientRect(), k = r.width / W || 1;
+    const x = (e.clientX - r.left) / k, y = (e.clientY - r.top) / k;
+    const live = front.filter((s) => !under.has(s.id) && !crowd.has(s.id)).map((s) => { const q = Q(s.id); return { id: s.id, d: Math.hypot(q.x - x, q.y - y), b: placed[s.id]?.rect }; });
+    const dot = live.sort((p, q) => p.d - q.d)[0];
+    const onName = live.find((s) => s.b && x >= s.b.x - 4 && x <= s.b.x + s.b.w + 4 && y >= s.b.y - 4 && y <= s.b.y + s.b.h + 4);
+    const id = dot && dot.d <= 22 ? dot.id : onName ? onName.id : dot && dot.d <= 34 ? dot.id : null;
+    if (id) onOpen(id);
+  };
 
   return (
     <div
       ref={wrap}
-      className={["globe", "spin", mode, compact && "compact", lit && "hovering", familyLit && "fam-lit"].filter(Boolean).join(" ")}
+      onClick={compact ? onTap : undefined}
+      className={["globe", "spin", compact && "compact", lit && !familyLit && "hovering", familyLit && "fam-lit"].filter(Boolean).join(" ")}
       data-gx={C[0]} data-gy={C[1]} data-gr={R}
       onPointerDown={onPointerDown}
       onClickCapture={onClickCapture}
       onKeyDown={onKeyDown}
       tabIndex={inert ? -1 : 0}
-      aria-label="The globe. Drag or use the arrow keys to turn it."
+      role="group"
+      aria-label="The globe. Drag or use the arrow keys to turn it; Tab goes through the schools you can see."
     >
       <svg className="threads" aria-hidden="true" width={W} height={H}>
         <defs>
@@ -318,78 +454,65 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
             <stop offset=".6" stopColor="#e9e2d4" stopOpacity=".03" />
             <stop offset="1" stopColor="#e9e2d4" stopOpacity="0" />
           </radialGradient>
+          {/* critic 3: threads fade out towards the rim instead of running along it */}
+          <radialGradient id={`${idPrefix}-edge`} gradientUnits="userSpaceOnUse" cx={C[0]} cy={C[1]} r={r1(R)}>
+            <stop offset=".72" stopColor="#fff" />
+            <stop offset=".96" stopColor="#000" />
+          </radialGradient>
+          {/* …and stop short of every name, including the hover's rim names and the group names */}
           <mask id={`${idPrefix}-ko`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
-            <rect width={W} height={H} fill="#fff" />
-            {Object.values(placed).map((p, i) => <rect key={i} x={p.rect.x - 4} y={p.rect.y - 2} width={p.rect.w + 8} height={p.rect.h + 4} rx="5" fill="#000" />)}
-            {titleKo && <rect x={titleKo.x} y={titleKo.y} width={titleKo.w} height={titleKo.h} rx="14" fill="#000" />}
+            <rect width={W} height={H} fill={`url(#${idPrefix}-edge)`} />
+            {knock.map((b, i) => <rect key={i} x={r1(b.x - 9)} y={r1(b.y - 5)} width={r1(b.w + 18)} height={r1(b.h + 10)} rx="8" fill="#000" />)}
           </mask>
         </defs>
-        <circle cx={C[0]} cy={C[1]} r={R} fill={`url(#${idPrefix}-lit)`} />
+        <circle cx={C[0]} cy={C[1]} r={r1(R)} fill={`url(#${idPrefix}-lit)`} />
         <path className="grat" d={grat} />
-        <circle className="rim" cx={C[0]} cy={C[1]} r={R} />
-        {(mode === "a1" || mode === "a3" || mode === "a4") && back.map((s) => (
-          <circle key={s.id} className={["bk", lit?.has(s.id) && "lit", near.has(s.id) && "near"].filter(Boolean).join(" ")} cx={P[s.id].x} cy={P[s.id].y} r={compact ? 1.4 : 1.8} />
+        <circle className="rim" cx={C[0]} cy={C[1]} r={r1(R)} />
+        {/* keyboard focus on the globe: a thin brass ring just outside the rim, gone while a school is hovered */}
+        <circle className="fring" cx={C[0]} cy={C[1]} r={r1(R + 8)} />
+        {back.map((s) => (
+          <circle key={s.id} className={["bk", lit?.has(s.id) && "lit", near.has(s.id) && "near"].filter(Boolean).join(" ")} cx={r1(P[s.id].x)} cy={r1(P[s.id].y)} r={compact ? 1.4 : 1.8} />
         ))}
         <g mask={`url(#${idPrefix}-ko)`}>
-          {paths.map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+          {paths.filter((p) => !p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
         </g>
+        {paths.filter((p) => p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
       </svg>
-      {mini && (
-        <svg className="mini" aria-hidden="true" width={W} height={H}>
-          <circle cx={mini.MC[0]} cy={mini.MC[1]} r={mini.r + 4} className="mbg" />
-          <circle cx={mini.MC[0]} cy={mini.MC[1]} r={mini.ring} className="mring" />
-          {mini.dots.map((d) => <circle key={d.id} cx={d.x} cy={d.y} r={compact ? 1.3 : 1.8} className={d.theta < 90 ? "md in" : "md"} />)}
-        </svg>
-      )}
       <main inert={inert}>
         {front.map((s) => {
           const p = Q(s.id), st = states.get(s.id), v = st === "started" || st === "explored", pl = placed[s.id], n = near.get(s.id);
-          const fade = pulled(s.id) ? Math.min(1, 0.15 + p.z) : Math.min(1, p.z / 0.18);
-          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel"].filter(Boolean).join(" ");
+          // a school lit by a hover or a group shows at full strength wherever it sits (critic r3: Afrobeats at the rim)
+          const fade = pulled(s.id) || (lit?.has(s.id) && !familyLit) ? Math.min(1, pulled(s.id) ? 0.15 + p.z : 1) : Math.min(1, p.z / 0.18);
+          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel", (under.has(s.id) || crowd.has(s.id)) && "under", hushed.has(s.id) && "hushed"].filter(Boolean).join(" ");
+          const why = n ? n.link.reason || n.reason : "";
           return (
-            <button key={s.id} type="button" className={cls} style={{ left: p.x, top: p.y, opacity: fade }} data-id={s.id}
-              onClick={() => { setHovered(null); onOpen(s.id); }}
-              onMouseEnter={() => setHovered(s.id)} onMouseLeave={() => setHovered((h) => (h === s.id ? null : h))}
-              aria-label={`${s.name}${v ? `, ${stateLabel(st, field.words.allSeen)}` : ""}`}
+            <button key={s.id} type="button" className={cls} style={{ left: r1(p.x), top: r1(p.y), opacity: Math.round(fade * 100) / 100 }} data-id={s.id} data-group={groupOf.get(s.id)}
+              onClick={() => { hover(null); onOpen(s.id); }}
+              onMouseEnter={() => hover(s.id)} onMouseLeave={() => unhover(s.id)}
+              onFocus={() => hover(s.id)} onBlur={() => unhover(s.id)}
+              aria-label={`${s.name}${n ? `, ${n.verb}${why ? `: ${why}` : ""}` : ""}${v ? `, ${stateLabel(st, field.words.allSeen)}` : ""}`}
             >
-              <i className="dot" style={{ width: 2 * rOf(s.id), height: 2 * rOf(s.id) }} />
+              <i className="dot" style={{ width: r1(2 * rOf(s.id)), height: r1(2 * rOf(s.id)) }} />
               <span className={pl ? "lb placed" : "lb"} aria-hidden="true"
-                style={pl ? { left: pl.left, top: pl.top, textAlign: pl.text, alignItems: pl.text === "right" ? "flex-end" : pl.text === "center" ? "center" : "flex-start" } : undefined}
+                style={pl ? { left: r1(pl.left), top: r1(pl.top), textAlign: pl.text, alignItems: pl.text === "right" ? "flex-end" : pl.text === "center" ? "center" : "flex-start" } : undefined}
               >
                 <b className={wrapIt(s.id) ? "wrap" : undefined}>{label(s.id)}</b>
                 {n && <em>{n.verb}</em>}
+                {s.id === hoverId && roundBack > 0 && <em className="rb">{roundBackText}</em>}
               </span>
             </button>
           );
         })}
-        {rim.map(({ s, x, y, right, v }) => focus ? (
-          <button key={s.id} type="button" className="n t1 rimn" style={{ left: x, top: y }} onClick={() => onOpen(s.id)} aria-label={`${s.name}, round the back`}>
-            <i className="dot" style={{ width: 8, height: 8 }} />
-            <span className="lb placed" aria-hidden="true" style={right ? { left: 12, top: -10 } : { right: 12, left: "auto", top: -10, textAlign: "right", alignItems: "flex-end" }}>
-              <b>{label(s.id)}</b>
-              <em>{near.get(s.id)!.verb} · round the back</em>
-            </span>
-          </button>
-        ) : (
-          // hover: a linked school round the back, named at the rim while the hover lasts
-          <span key={s.id} className="n rimn hov" style={{ left: x, top: y }} aria-hidden="true">
+        {rim.map(({ s, x, y, right, v }) => (
+          <span key={s.id} className="n rimn lit" style={{ left: r1(x), top: r1(y) }} aria-hidden="true">
             <i className="dot" style={{ width: 6, height: 6 }} />
             <span className="lb placed" style={v ? { left: 0, top: v === "below" ? 8 : -28, transform: "translateX(-50%)", textAlign: "center", alignItems: "center" } : right ? { left: 10, top: -9 } : { right: 10, left: "auto", top: -9, textAlign: "right", alignItems: "flex-end" }}>
               <b>{label(s.id)}</b>
             </span>
           </span>
         ))}
-        {regions.map((g) => (
-          <button key={g.id} type="button" className={famLit?.id === g.id ? "region on" : "region"} style={{ left: g.x, top: g.y }}
-            onClick={() => {
-              if (famLit?.id === g.id) { setFamLit(null); return; }
-              setFamLit({ id: g.id, ids: g.ids });
-              const r = facingRot(centroid(g.vs));
-              turn({ yaw: r.yaw, pitch: clampPitch(r.pitch - 0.1) });
-            }}
-            aria-pressed={famLit?.id === g.id}
-          >{g.name}</button>
-        ))}
+        {/* the list (or the phone's heading) is the control and says which group is picked, so the name is a label */}
+        {region && <span className="region" style={{ left: r1(region.x), top: r1(region.y) }} data-group={region.id} aria-hidden="true">{region.name}</span>}
         {children}
       </main>
       <div className="measure" ref={measure} aria-hidden="true">
@@ -403,18 +526,37 @@ export function SpinGlobe({ field, mode, focus, states, onOpen, C: C0, R: R0, W,
   );
 }
 
-/** A: the whole map as a list (the family index), beside the globe. Hover lights a family; a click turns the globe to it. */
-export function GlobeIndex({ field, onLight, onTurn, onOpen, states }: {
-  field: Field; onLight: (ids: Set<string> | null) => void; onTurn: (v: Vec3) => void; onOpen: (id: string) => void; states: Map<string, SchoolState>;
+/** The whole map as a list beside the globe, titled "Genre groups" or "Eras" (L66); at rest it is what names the
+ * groups (L68). Hovering or focusing a row picks that group for as long as it lasts; a click keeps it picked, turns the
+ * globe to it and lists its schools.
+ *
+ * `onEdge` gets the right edge of the list's visible text (title, hint and group names, in stage px), so the laptop can
+ * centre the globe in the room the eye sees, not the room the list's box takes (critic r4). */
+export function GlobeIndex({ field, onPick, onTurn, onOpen, onEdge, states }: {
+  field: Field; onPick: (id: string | null) => void; onTurn: (v: Vec3) => void; onOpen: (id: string) => void; onEdge?: (x: number) => void; states: Map<string, SchoolState>;
 }) {
   const groups = groupsOf(field);
   const [open, setOpen] = useState<string | null>(null);
-  // Canvas comments (owner, 29 Nov and 10 Dec, L66): the list has a title, "Genre groups" for music and "Eras" for
-  // philosophy, with a one-line how-to; no count.
   const heading = field.families.length ? "Genre groups" : "Eras";
-  const setOf = (id: string | null) => { const g = groups.find((x) => x.id === id); return g ? new Set(g.schools.map((s) => s.id)) : null; };
+  const nav = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = nav.current;
+    if (!el || !onEdge) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect(), k = r.width / (el.offsetWidth || 1);
+      if (!r.width) return;
+      const range = document.createRange();
+      const right = Math.max(...[...el.querySelectorAll(".gt h2, .gt p, .gh span")].map((t) => { range.selectNodeContents(t); return range.getBoundingClientRect().right; }));
+      onEdge(Math.round(el.offsetLeft + (right - r.left) / k));
+    };
+    measure();
+    let alive = true;
+    document.fonts?.ready.then(() => alive && measure());
+    return () => { alive = false; };
+  }, [field.id]); // eslint-disable-line react-hooks/exhaustive-deps -- measured once per topic (the text only changes with it)
   return (
-    <nav className="gindex" aria-label="The whole map" onPointerDown={(e) => e.stopPropagation()} onMouseLeave={() => onLight(setOf(open))}>
+    <nav ref={nav} className="gindex" aria-label={heading} onPointerDown={(e) => e.stopPropagation()} onMouseLeave={() => onPick(open)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onPick(open); }}>
       <div className="gt">
         <h2>{heading}</h2>
         <p>Pick one to find it on the globe</p>
@@ -422,11 +564,11 @@ export function GlobeIndex({ field, onLight, onTurn, onOpen, states }: {
       <ul>
         {groups.filter((g) => g.schools.length).map((g) => (
           <li key={g.id} className={open === g.id ? "open" : undefined}>
-            <button type="button" className="gh" aria-expanded={open === g.id}
-              onMouseEnter={() => onLight(new Set(g.schools.map((s) => s.id)))}
+            <button type="button" className="gh" aria-expanded={open === g.id} data-group={g.id}
+              onMouseEnter={() => onPick(g.id)} onFocus={() => onPick(g.id)}
               onClick={() => {
                 const next = open === g.id ? null : g.id;
-                setOpen(next); onLight(setOf(next));
+                setOpen(next); onPick(next ?? g.id);
                 if (next) onTurn(centroid(g.schools.map((s) => vec(field.positions[s.id]))));
               }}
             >
@@ -448,16 +590,5 @@ export function GlobeIndex({ field, onLight, onTurn, onOpen, states }: {
         ))}
       </ul>
     </nav>
-  );
-}
-
-/** Prototype only: Flat · A1 A2 A3 (light overview) · B1 B2 B3 (pure spin), in a corner. */
-export function GlobeSwitch({ mode, setMode }: { mode: string; setMode: (m: GlobeMode) => void }) {
-  return (
-    <div className="gswitch" role="radiogroup" aria-label="Globe prototype" onPointerDown={(e) => e.stopPropagation()}>
-      {([["flat", "Flat"], ["a1", "A1"], ["a2", "A2"], ["a3", "A3"], ["a4", "A4"], ["b1", "B1"], ["b2", "B2"], ["b3", "B3"]] as const).map(([m, t]) => (
-        <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "on" : undefined} onClick={() => setMode(m)}>{t}</button>
-      ))}
-    </div>
   );
 }

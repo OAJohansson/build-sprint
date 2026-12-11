@@ -76,20 +76,10 @@ button:active { transform: scale(0.97); }
 
 svg.threads { position: absolute; inset: 0; width: 1440px; height: 900px; pointer-events: none; }
 svg.threads path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.yarn ellipse, .yarn circle { fill: none; stroke: #e9e2d4; stroke-width: 0.9; }
 svg.threads path.th { stroke: #e9e2d4; stroke-opacity: 0.15; stroke-width: 1; transition: stroke-opacity 120ms ease; }
-/* overview hover (L20): the hovered school's threads light, everything else steps back */
-.stage.hovering svg.threads path.th { stroke-opacity: 0.06; }
-.stage.hovering svg.threads path.th.lit { stroke-opacity: 0.85; stroke-width: 1.3; }
 .n b { transition: opacity 120ms ease, color 120ms ease; }
-.stage.hovering .n:not(.lit) b { opacity: 0.45; }
-.stage.hovering .n.lit b { color: var(--bone); }
-.stage.hovering .n.lit .dot { opacity: 1; }
-svg.threads path.far { stroke-opacity: 0.075; }
-/* Focus mode (feedback #16): threads that don't touch the focus are hidden, schools at rest are faint dots. */
-svg.threads path.rest { stroke-opacity: 0; }
-.n.rest .dot, .n.rest.back2 .dot, .n.rest.v .dot { opacity: 0.32; }
-.n.rest.under { visibility: hidden; }
+/* Focus mode (feedback #16): threads that don't touch the focus all but go, schools at rest are faint dots. */
+svg.threads path.rest { stroke-opacity: 0.05; }
 svg.threads path.focus { stroke-opacity: 0.9; stroke-width: 1.6; }
 svg.threads path.focus.against { stroke-dasharray: 1.5 6; }
 /* built on, then pushed against: half solid, half dotted reads as both */
@@ -123,9 +113,6 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
   transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), color 160ms ease, background-color 160ms ease;
 }
 .mi[aria-pressed="true"] { color: var(--bone); text-decoration: underline; text-decoration-color: rgba(211, 166, 108, 0.7); text-decoration-thickness: 1px; text-underline-offset: 6px; }
-.menu .sep { width: 1px; height: 14px; background: var(--faint); margin: 0 10px; }
-.yt i { width: 8px; height: 8px; border-radius: 50%; background: var(--bone); box-shadow: 0 0 0 2px var(--ground), 0 0 0 3.5px var(--brass); }
-.yt[aria-expanded="true"] { color: var(--bone); background: rgba(233, 226, 212, 0.08); }
 
 /* schools on the globe */
 .n { position: absolute; width: 0; height: 0; padding: 0; }
@@ -145,9 +132,8 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .n .lb.placed { visibility: visible; }
 .n .lb::before { content: ""; position: absolute; inset: -9px -10px; }
 .n b { font: 400 15px/1.25 var(--sans); color: rgba(233, 226, 212, 0.78); }
-.n.back2 b { font-size: 14px; color: rgba(233, 226, 212, 0.7); }
-.n.back2 .dot { opacity: 0.62; }
 .n.t1 .dot, .n.v .dot { opacity: 1; }
+.n.rest .dot, .n.rest.v .dot { opacity: 0.4; }
 .n.t1 b { font: 400 22px/1.15 var(--serif); letter-spacing: -0.005em; color: var(--bone); margin-top: 2px; }
 .n em { margin-top: 3px; position: relative; white-space: nowrap; font-style: normal; font-size: 13.5px; line-height: 1.25; color: var(--bone); letter-spacing: 0.005em; }
 /* a neighbour's link reason, beside its verb on hover or keyboard focus (L20) */
@@ -158,8 +144,8 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .stage.sat-open svg.threads path.focus { stroke-opacity: 0.27; }
 /* the hovered or focused school paints above its neighbours, so its reason line is never covered */
 .n:hover, .n:focus-visible { z-index: 2; }
+/* canvas comment 3: a long name pulled into the ring wraps, so it stays inside the globe */
 .n b.wrap { max-width: 170px; white-space: normal; text-wrap: balance; }
-.n.t1 b.wrap { max-width: 230px; }
 
 .title { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; text-align: center; width: max-content; max-width: 400px; padding: 2px 4px; }
 .here { display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--brass); box-shadow: 0 0 0 7px rgba(211, 166, 108, 0.16); margin-bottom: 11px; }
@@ -173,10 +159,11 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .card {
   position: absolute;
   left: 1010px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* critic 5 and r2: the card's top lines up with the top of the header's wordmark; a long card fades at its bottom
+     edge while it scrolls */
+  top: 36px;
   width: 386px;
-  max-height: 860px;
+  max-height: 840px;
   overflow-y: auto;
   overscroll-behavior: contain;
   background: var(--lift);
@@ -186,6 +173,7 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
   box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.55);
   scrollbar-width: thin;
 }
+.card.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent); mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
 /* one type scale for the card (#34-#36): heading 18 serif > body 15-16 > meta 13 */
 .sec { font: 400 18px/1.2 var(--serif); letter-spacing: -0.01em; color: var(--bone); margin-bottom: 10px; }
 .sec.first { margin-bottom: 12px; }
@@ -238,7 +226,7 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .x { position: absolute; right: 16px; top: 14px; font-size: 13.5px; color: var(--quiet); padding: 8px 10px; border-radius: 10px; }
 
 @media (hover: hover) {
-  .yt:hover, .x:hover, .up:hover { color: var(--bone); }
+  .x:hover, .up:hover { color: var(--bone); }
   .th-list button:hover, .tm > li > button:hover { background: rgba(233, 226, 212, 0.07); }
   .hist button:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
   .study:hover { background: #dfb57e; }
@@ -250,22 +238,20 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 }
 /* round 4: the phone's neighbour and school rows get no hover underline; after a tap it stuck on the row under the
    finger and read as a link state nothing else has */
-.phone header .fi:first-child .dotsep { display: none; }
 .il { white-space: nowrap; }
 
-/* ---------- phone (390 wide): no globe, one school at a time */
+/* ---------- phone (390 wide): the globe and the list, then one school at a time */
 .phone {
   min-height: 100dvh;
   background: linear-gradient(180deg, #1b2825 0%, #111b19 60%, #0d1514 100%);
   font: 400 16px/1.45 var(--sans);
   padding: max(14px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
 }
-.phone header { display: flex; align-items: center; justify-content: space-between; height: 48px; }
+.phone header { display: flex; align-items: center; gap: 14px; height: 48px; }
 .phone .wm { font-size: 22px; gap: 9px; }
 .phone .menu { margin: 2px -10px 0; min-height: 44px; flex-wrap: wrap; }
 .phone .mi { margin: 0; padding: 0 10px; min-height: 44px; }
-.phone .menu .sep { display: none; }
-.phone .menu .yt { margin-left: auto; }
+.phone .ph1 { margin-top: 30px; }
 .phone .here { width: 13px; height: 13px; box-shadow: 0 0 0 6px rgba(211, 166, 108, 0.16); margin: 30px 0 14px 6px; }
 .phone h1 { font: 300 42px/1.02 var(--serif); letter-spacing: -0.025em; font-variation-settings: "opsz" 144; overflow-wrap: anywhere; }
 .phone .meta { font-size: 14px; color: rgba(233, 226, 212, 0.84); margin-top: 8px; }
@@ -304,7 +290,7 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 /* the globe zooms into the focused school (centre 500 468) and lands it on the knot (486 458) */
 .globe { position: absolute; inset: 0; transform-origin: 500px 468px; transition: transform 560ms var(--ease-move); }
 .globe svg.threads { transition: opacity 400ms ease; }
-.globe svg.threads path, .globe .yarn ellipse, .globe .yarn circle { vector-effect: non-scaling-stroke; }
+.globe svg.threads path { vector-effect: non-scaling-stroke; }
 .globe main { transition: opacity 240ms ease, visibility 0s; }
 .stage.inside .globe { transform: translate(-14px, -10px) scale(1.9); }
 .stage.inside .globe main { opacity: 0; visibility: hidden; transition: opacity 200ms ease, visibility 0s 200ms; }
@@ -312,11 +298,9 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .stage.inside svg.threads path.focus { stroke-opacity: 0.3; stroke-width: 1; stroke-dasharray: none; }
 .card { transition: opacity 260ms ease 200ms, visibility 0s; }
 .stage.inside .card { opacity: 0; visibility: hidden; transition: opacity 200ms ease, visibility 0s 200ms; }
-/* stepping inside from the title: the whole title is the target, "step inside" is its keyboard button */
+/* stepping inside from the title: the whole title is the target; the card's "Step inside" is the keyboard way in */
 .title.can-enter { cursor: pointer; }
 .title .here { transition: box-shadow 200ms ease; }
-.title .enter { color: var(--bone); padding: 6px 4px; margin: -6px -4px; border-radius: 6px; text-decoration: underline; text-decoration-color: rgba(233, 226, 212, 0.35); text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color 160ms ease; }
-.title .enter:active { transform: none; }
 .title.can-enter:active h1 { transform: scale(0.99); }
 /* the card's way in */
 .enter-card { display: flex; align-items: baseline; gap: 10px; width: calc(100% + 24px); margin: -6px -12px 12px; padding: 10px 12px; border-radius: 12px; color: var(--brass); font: 500 15px/1.2 var(--sans); transition: transform 160ms var(--ease-out), background-color 160ms ease; }
@@ -389,7 +373,6 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 @media (hover: hover) and (pointer: fine) {
   .title.can-enter:hover .here { box-shadow: 0 0 0 11px rgba(211, 166, 108, 0.22); }
   .title.can-enter:hover h1, .idea > button:hover .tt { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; text-decoration-color: rgba(233, 226, 212, 0.5); }
-  .title .enter:hover, .title.can-enter:hover .enter { text-decoration-color: var(--bone); }
   .enter-card:hover { background: rgba(211, 166, 108, 0.08); }
   .lnk:hover u { border-color: var(--brass); }
   .lnk.back:hover { color: var(--bone); }
@@ -441,6 +424,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .prog i.explored, .legend i.explored { background: var(--brass); }
 .prog .nm { font: 400 16px/1.3 var(--serif); overflow-wrap: anywhere; }
 .prog .ct { font-size: 13px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.prog .ct.long { grid-column: 2 / -1; white-space: normal; text-wrap: pretty; margin-top: 2px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; font-size: 13px; color: var(--quiet); }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
 .phone .prog button { min-height: 48px; }
@@ -452,6 +436,10 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .fam + .fam { margin-top: 4px; }
 .famh { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass); opacity: 0.85; margin: 26px 0 8px; }
 .fam:first-child .famh { margin-top: 18px; }
+.famh button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; background: none; border: 0; padding: 0; display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; padding-right: 16px; cursor: pointer; }
+.famh:has(button[aria-pressed="true"]) { opacity: 1; }
+.famh button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
+.famh button:focus-visible { outline: 1.5px dashed var(--brass); outline-offset: 2px; }
 .prog i.new { box-shadow: inset 0 0 0 1.5px rgba(233, 226, 212, 0.35); }
 .famlist .ct { font-size: 12.5px; }
 
@@ -471,17 +459,6 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .fx2 .rd dt { white-space: nowrap; }
 .phone .rdl { display: inline-block; padding: 10px 0; margin: -10px 0; font-size: 16px; }
 .phone .rdlist dt { font-size: 14px; padding-top: 3px; }
-/* ---------- the field switch (phase 4): "Meander · Philosophy · Music" in the wordmark's serif; a place, not a view tab */
-.fields { display: flex; align-items: center; margin-left: -12px; }
-.fields .fi { display: flex; align-items: center; }
-.dotsep { font: 400 20px/1 var(--serif); color: var(--faint); margin: 0 2px; user-select: none; }
-.fd { font: 400 20px/1 var(--serif); letter-spacing: -0.01em; color: rgba(233, 226, 212, 0.62); padding: 8px 6px; margin: -8px 0; border-radius: 8px; transition: color 160ms ease; }
-.fd[aria-pressed="true"] { color: var(--bone); }
-.fd:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
-@media (hover: hover) and (pointer: fine) { .fd:hover { color: var(--bone); } }
-.phone header .fields { margin-left: 0; margin-right: -6px; }
-.phone header .dotsep { font-size: 17px; }
-.phone header .fd { font-size: 17px; margin: 0; padding: 0 6px; min-height: 44px; min-width: 44px; }
 
 /* ---------- Listen (L48): landmark recordings, each opening a search in a new tab; music only */
 .listen { margin-bottom: 4px; }
@@ -590,113 +567,117 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 /* the phone's Close sits level with the "Your thread" heading, with a 44px target */
 .phone .pcard > .x { top: -9px; right: -10px; min-height: 44px; display: flex; align-items: center; }
 
-/* ---------- phase 5 prototype (L62): a globe you spin. shortcut: prototype styles, fold in once a globe is picked */
+/* ---------- the globe you spin (L62–L67, A4): front half, faint back-side dots, the picked group's name (L68) */
 .globe.spin { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 .globe.spin:active { cursor: grabbing; }
-.globe.spin:focus-visible .rim { stroke: var(--brass); stroke-opacity: 0.5; }
 .globe.spin svg.threads { position: absolute; left: 0; top: 0; overflow: visible; }
 .globe.spin .grat { fill: none; stroke: #e9e2d4; stroke-opacity: 0.045; stroke-width: 0.9; }
 .globe.spin .rim { fill: none; stroke: #e9e2d4; stroke-opacity: 0.12; stroke-width: 1; }
+/* keyboard focus on the globe itself: the rim lights in brass (arrow keys turn it) */
+.globe.spin .fring { fill: none; stroke: var(--brass); stroke-width: 1.5; stroke-opacity: 0; stroke-dasharray: 2 6; stroke-linecap: round; }
+.globe.spin:focus-visible:not(.hovering) .fring { stroke-opacity: 0.85; }
 .globe.spin .bk { fill: #e9e2d4; fill-opacity: 0.14; }
 .globe.spin .bk.lit { fill-opacity: 0.55; }
 .globe.spin .bk.near { fill: var(--brass); fill-opacity: 0.5; }
+.globe.spin .n b { color: rgba(233, 226, 212, 0.68); }
+/* critic r2–r3: the relation under a ring name is quieter by weight, not by fading, so the names carry the ring */
+.globe.spin .n.t1 em { font-size: 12.5px; font-weight: 400; color: var(--bone); }
+/* a hovered school whose threads all run round the back says how many */
+.globe.spin .n em.rb { font-size: 12.5px; color: rgba(233, 226, 212, 0.72); }
+/* a front school without room for its name: a dimmer dot, its name on hover or keyboard focus */
 .globe.spin .n.nolabel .lb { visibility: hidden; }
+.globe.spin .n.nolabel .dot { opacity: 0.45; }
+/* …and one that lands under a name that had to show steps aside while it does */
+.globe.spin .n.under { visibility: hidden; }
+/* …and an unrelated name a hovered school's thread runs behind steps aside while the hover lasts */
+.globe.spin .n.hushed .lb { visibility: hidden; }
 .globe.spin .n.nolabel:hover .lb, .globe.spin .n.nolabel:focus-visible .lb { visibility: visible; left: 12px !important; top: -10px !important; }
-.globe.spin.hovering .n:not(.lit) b { opacity: 0.45; }
-.globe.spin.hovering .n.lit b { color: var(--bone); }
-.globe.spin.hovering svg.threads path.th { stroke-opacity: 0.05; }
-.globe.spin.hovering svg.threads path.th.lit { stroke-opacity: 0.8; stroke-width: 1.3; }
-.globe.spin svg.threads path.rest { stroke-opacity: 0.05; }
-.globe.spin .n.rest .dot { opacity: 0.4; }
-.globe.spin .rimn b { font-size: 17px; }
-.globe.spin .rimn em { color: var(--quiet); }
-.globe.spin .rimn .dot { background: var(--brass); }
-.globe.spin.compact { position: relative; width: 360px; height: 100%; margin: 0 auto; }
-.globe.spin.compact .n b { font-size: 13px; }
-.spin-phone { height: 360px; margin: 4px -4px 12px; overflow: hidden; }
-.spin-phone.big { height: 440px; }
-.spin-hint { text-align: center; color: var(--quiet); font-size: 14px; margin-top: 8px; }
-.gindex { position: absolute; left: 44px; top: 300px; width: 230px; z-index: 2; }
-.gindex .gk { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(233, 226, 212, 0.5); margin: 0 0 6px 10px; }
-.gindex ul { list-style: none; margin: 0; padding: 0; }
-.gindex .gh { display: block; width: 100%; padding: 4px 10px; border-radius: 8px; font-size: 13.5px; color: rgba(233, 226, 212, 0.6); text-align: left; }
-.gindex li.open > .gh { color: var(--brass); }
-.gindex .gl { margin: 2px 0 6px 10px; border-left: 1px solid rgba(233, 226, 212, 0.12); max-height: 280px; overflow-y: auto; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); padding-bottom: 18px; }
-.gindex .gl button { display: block; width: 100%; text-align: left; padding: 2px 12px; font-size: 13px; color: var(--quiet); border-radius: 6px; }
-.gindex .gl button.v { color: var(--brass); }
-@media (hover: hover) {
-  .gindex .gh:hover, .gindex .gl button:hover { background: rgba(233, 226, 212, 0.07); color: var(--bone); }
-}
-/* critic r1: quieter threads at rest; a lit family keeps its names, everything else steps back to back-dot faintness */
+/* critic r1: quiet threads at rest; hover lights a school's own threads and names, everything else steps back */
 .globe.spin svg.threads path.th:not(.focus):not(.lit) { stroke-opacity: 0.06; }
 .globe.spin.hovering svg.threads path.th:not(.focus):not(.lit) { stroke-opacity: 0.03; }
-.globe.spin .n.nolabel .dot { opacity: 0.45; }
+.globe.spin.hovering svg.threads path.th.lit { stroke-opacity: 0.8; stroke-width: 1.3; }
+/* F6: dimmed names stay at 3:1 or better */
+.globe.spin.hovering .n:not(.lit) b { color: rgba(233, 226, 212, 0.55); }
+.globe.spin.hovering .n.lit b { color: var(--bone); }
+.globe.spin.hovering .n.lit .dot { opacity: 1; }
+/* a lit group keeps its names; everything else steps back to back-dot faintness; its threads at about 40% (critic r2) */
 .globe.spin.fam-lit .n:not(.lit) .lb { visibility: hidden; }
 .globe.spin.fam-lit .n:not(.lit) .dot { opacity: 0.22; }
 .globe.spin.fam-lit .n.lit b { opacity: 1; color: var(--bone); }
-.globe.spin.fam-lit .n.lit.nolabel .lb { visibility: visible; left: 10px !important; top: -10px !important; }
 .globe.spin.fam-lit .n.lit .dot { opacity: 1; }
-.globe.spin.a3 .n b, .globe.spin.a4 .n b { color: rgba(233, 226, 212, 0.68); }
-/* critic r2: a lit family's threads at about 40%, so the family reads before its hairball */
-.globe.spin.fam-lit svg.threads path.th.lit { stroke-opacity: 0.32; stroke-width: 1; }
-.globe.spin .region { position: absolute; transform: translate(-50%, -50%); padding: 2px 4px; border-radius: 4px; font: 500 12.5px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); white-space: nowrap; cursor: pointer; }
-.globe.spin .region.on { text-decoration: underline; text-underline-offset: 4px; }
-.globe.spin.compact .region { font-size: 10px; letter-spacing: 0.12em; }
-.gswitch { position: absolute; left: 44px; bottom: 28px; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(233, 226, 212, 0.06); z-index: 5; font-size: 13px; }
-.phone .gswitch { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(16, 25, 24, 0.92); }
-.gswitch button { padding: 5px 12px; border-radius: 999px; color: var(--quiet); }
-.gswitch button.on { background: rgba(233, 226, 212, 0.14); color: var(--bone); }
+/* T88: in group state the group's threads keep their resting faintness and the rest step back; the lit dots and names carry it */
+.globe.spin.fam-lit svg.threads path.th:not(.grp) { stroke-opacity: 0.03; }
+/* hover (28 Nov): a linked school round the back, named just inside the rim while the hover lasts */
+.globe.spin .rimn { pointer-events: none; }
+.globe.spin .rimn b { font-size: 14px; color: var(--bone); }
+.globe.spin .rimn .dot { background: var(--bone); opacity: 0.7; }
+/* the picked group's name over its members (L68): brass small caps, a label only; the list is the control */
+.globe.spin .region { position: absolute; transform: translate(-50%, -50%); padding: 2px 4px; border-radius: 4px; font: 500 12.5px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); white-space: nowrap; pointer-events: none; }
 .globe.spin .measure { position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none; }
-.globe.spin svg.mini { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-.globe.spin .mbg { fill: rgba(12, 20, 19, 0.7); stroke: #e9e2d4; stroke-opacity: 0.12; }
-.globe.spin .mring { fill: rgba(233, 226, 212, 0.05); stroke: var(--brass); stroke-opacity: 0.6; stroke-width: 1; }
-.globe.spin .md { fill: #e9e2d4; fill-opacity: 0.3; }
-.globe.spin .md.in { fill-opacity: 0.9; }
-.gswitch button { padding: 5px 10px; }
-/* hover (28 Nov): a linked school round the back, named at the rim while the hover lasts */
-.globe.spin .rimn.hov { pointer-events: none; }
-.globe.spin .rimn.hov b { font-size: 14px; color: var(--bone); }
-.globe.spin .rimn.hov .dot { background: var(--bone); opacity: 0.7; }
-/* canvas comment (29 Nov): a title for the list, t2 mockup */
+
+/* the phone's globe: 360 square above the list; targets at least 44 px (S4), a drag never scrolls the page */
+.spin-phone { height: 372px; margin: 0 -22px 6px; overflow: hidden; }
+/* a picked group (critic r4): the globe stays pinned while its heading and schools sit right under it in the list */
+.phone-globe.picked { position: sticky; top: 0; z-index: 3; margin: 0 -22px; padding: 0 22px 2px; background: #17221f; box-shadow: 0 10px 14px -12px rgba(0, 0, 0, 0.6); }
+.grpline { margin: -4px 0 0; font-size: 14px; color: var(--quiet); display: flex; align-items: center; gap: 6px; }
+.grpline span { color: var(--brass); }
+.grpline button { min-height: 44px; padding: 0 10px; margin-left: -10px; color: var(--bone); text-decoration: underline; text-underline-offset: 3px; }
+.globe.spin.compact { position: relative; width: 390px; height: 100%; margin: 0 auto; }
+.globe.spin.compact svg.threads { width: 390px; height: 372px; }
+.globe.spin.compact .n b { font-size: 13px; }
+/* a tap goes to the nearest school (onTap in spin-globe), so the buttons themselves take no taps */
+.globe.spin.compact .n { pointer-events: none; }
+.globe.spin.compact .region { font-size: 10px; letter-spacing: 0.12em; }
+
+/* the groups list (A1, L66): "Genre groups" or "Eras", left of the globe on first open */
+.gindex { position: absolute; left: 44px; top: 300px; width: 230px; z-index: 2; }
 .gindex .gt { margin: 0 0 10px 10px; }
 .gindex .gt h2 { margin: 0; font: 400 19px/1.2 var(--serif); color: var(--bone); }
 .gindex .gt p { margin: 3px 0 0; font-size: 12px; color: var(--quiet); }
-/* canvas comment 3: long ring names wrap so they stay inside the globe */
-.globe.spin .n.t1 b.wrap { max-width: 170px; white-space: normal; }
+.gindex .gh { display: block; width: 100%; padding: 5px 10px; border-radius: 8px; font-size: 15px; color: rgba(233, 226, 212, 0.84); text-align: left; }
+.gindex li.open > .gh { color: var(--brass); }
+.gindex .gl { margin: 2px 0 6px 10px; border-left: 1px solid rgba(233, 226, 212, 0.12); max-height: 212px; overflow-y: auto; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); padding-bottom: 18px; }
+.gindex .gl button { display: block; width: 100%; text-align: left; padding: 3px 12px; font-size: 14px; color: rgba(233, 226, 212, 0.8); border-radius: 6px; }
+.gindex .gl button.v { color: var(--brass); }
+.gindex button:focus-visible { outline-offset: 1px; }
+@media (hover: hover) {
+  .gindex .gh:hover, .gindex .gl button:hover { background: rgba(233, 226, 212, 0.07); color: var(--bone); }
+}
 
-/* Canvas comment 2 (29 Nov): side menu prototype (?menu=m1|m2) */
-.mbtn { display: grid; place-items: center; width: 40px; height: 40px; margin: -10px -8px -10px -12px; border-radius: 10px; color: rgba(233, 226, 212, 0.75); }
+/* ---------- the side menu, "Shelves" (canvas comment 2, M1, L67): Your thread, then topics on shelves */
+.mbtn { display: grid; place-items: center; width: 44px; height: 44px; margin: -12px -10px -12px -14px; border-radius: 10px; color: rgba(233, 226, 212, 0.75); }
 .mbtn[aria-expanded="true"] { color: var(--bone); background: rgba(233, 226, 212, 0.08); }
 .mbtn:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
-.fcur { font: 400 20px/1 var(--serif); letter-spacing: -0.01em; color: rgba(233, 226, 212, 0.62); margin-left: -12px; }
-.fcur::before { content: "·"; margin-right: 10px; color: var(--faint); }
-.smscrim { position: fixed; inset: 0; background: rgba(8, 14, 12, 0.55); z-index: 40; }
-.sidemenu { position: fixed; top: 0; left: 0; bottom: 0; width: 340px; max-width: 86vw; z-index: 41; background: #1c2a26; border-right: 1px solid rgba(233, 226, 212, 0.1); padding: 30px 26px; overflow-y: auto; box-shadow: 24px 0 60px rgba(0, 0, 0, 0.35); }
+/* the header reads "Meander · Music": the current topic, a place rather than a tab */
+.fcur { display: flex; align-items: center; gap: 7px; font: 400 20px/1 var(--serif); letter-spacing: -0.01em; color: rgba(233, 226, 212, 0.72); margin: -10px 0 -10px -12px; padding: 10px 8px 10px 0; border-radius: 8px; }
+.fcur::before { content: "·"; margin-right: 2px; color: var(--faint); }
+.fcur svg { margin-top: 3px; opacity: 0.8; }
+.fcur[aria-expanded="true"], .fcur:active { color: var(--bone); }
+.fcur:focus-visible { outline-offset: 0; }
+.smscrim { position: fixed; inset: 0; background: rgba(8, 14, 12, 0.86); z-index: 40; touch-action: none; }
+.sidemenu { position: fixed; top: 0; left: 0; bottom: 0; width: 340px; max-width: 86vw; z-index: 41; background: #1c2a26; border-right: 1px solid rgba(233, 226, 212, 0.1); padding: max(30px, env(safe-area-inset-top)) 26px max(30px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left)); overflow-y: auto; overscroll-behavior: contain; box-shadow: 24px 0 60px rgba(0, 0, 0, 0.35); }
 .smhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
 .smtitle { font: 400 24px/1 var(--serif); color: var(--bone); }
-.smx { display: grid; place-items: center; width: 40px; height: 40px; margin: -10px -12px -10px 0; border-radius: 10px; color: var(--quiet); }
-.smk { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(233, 226, 212, 0.5); margin: 0 0 8px; }
-.sidemenu ul { list-style: none; margin: 0; padding: 0; }
-.smt { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; margin: 0 -12px; border-radius: 10px; font: 400 21px/1.2 var(--serif); color: rgba(233, 226, 212, 0.72); }
+.smx { display: grid; place-items: center; width: 44px; height: 44px; margin: -12px -14px -12px 0; border-radius: 10px; color: var(--quiet); }
+.smx:focus-visible { outline-offset: 1px; }
+.smt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; padding: 8px 12px; margin: 0 -12px; border-radius: 10px; font: 400 21px/1.2 var(--serif); color: rgba(233, 226, 212, 0.72); }
+.smt:focus-visible { outline-offset: 0; }
 .smt[aria-current="page"] { color: var(--bone); background: rgba(233, 226, 212, 0.07); }
-.smt[aria-current="page"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); margin-left: auto; align-self: center; }
-.smt.soon { color: rgba(233, 226, 212, 0.34); font-size: 18px; }
-.smt.soon small { font: 11px/1 var(--sans, inherit); letter-spacing: 0.06em; color: rgba(233, 226, 212, 0.34); }
+.smt[aria-current="page"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); margin-left: auto; }
+/* F6: "soon" rows at 3:1 or better, still a step under the live topics */
+.smt.soon { align-items: baseline; min-height: 0; color: rgba(233, 226, 212, 0.52); font-size: 18px; }
+.smt.soon small { font: 11.5px/1 var(--sans); letter-spacing: 0.06em; color: rgba(233, 226, 212, 0.56); }
 .smshelf { margin: 0 0 18px; }
 .smshelf h3 { margin: 0 0 2px; font-size: 13px; font-weight: 400; color: var(--quiet); }
-.smthread { display: flex; gap: 14px; align-items: flex-start; width: 100%; text-align: left; padding: 14px; margin: 0 0 26px; border-radius: 12px; background: rgba(233, 226, 212, 0.05); border: 1px solid rgba(211, 166, 108, 0.25); }
-.smthread i, .smsub i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--bone); box-shadow: 0 0 0 2px #1c2a26, 0 0 0 3.5px var(--brass); margin-top: 6px; }
-.smthread b { display: block; font: 400 19px/1.2 var(--serif); color: var(--bone); }
+/* critic 6: Your thread as a plain serif row, set apart from the shelves by a rule, not a box */
+.smthread { display: block; width: 100%; text-align: left; padding: 10px 12px; margin: 0 -12px 22px; border-radius: 10px; }
+.smthread + .smshelf { border-top: 1px solid var(--faint); padding-top: 18px; }
+.smthread b { display: block; font: 400 21px/1.2 var(--serif); color: var(--bone); }
 .smthread em { display: block; font-style: normal; font-size: 13px; color: var(--quiet); margin-top: 3px; }
-.smtopics li { margin-bottom: 6px; }
-.smsub { display: flex; gap: 12px; align-items: center; padding: 8px 12px 10px 14px; font-size: 14px; color: rgba(233, 226, 212, 0.8); border-radius: 8px; }
-.smsub i { margin-top: 0; }
-.smmore { margin: 22px 0 0; font-size: 13px; line-height: 1.5; color: rgba(233, 226, 212, 0.42); }
 @media (hover: hover) and (pointer: fine) {
   .mbtn:hover, .smx:hover { color: var(--bone); background: rgba(233, 226, 212, 0.06); }
-  .smt:not(.soon):hover, .smsub:hover { color: var(--bone); background: rgba(233, 226, 212, 0.06); }
-  .smthread:hover { background: rgba(233, 226, 212, 0.08); }
+  .smt:not(.soon):hover { color: var(--bone); background: rgba(233, 226, 212, 0.06); }
+  .smthread:hover, .fcur:hover { background: rgba(233, 226, 212, 0.06); color: var(--bone); }
 }
-.phone header.withmenu { justify-content: flex-start; gap: 14px; }
-.phone header.withmenu .mbtn { margin: 0 -6px 0 -10px; }
-.phone .fcur { font-size: 18px; margin-left: 0; }
+.phone header .mbtn { margin: 0 -6px 0 -10px; }
+.phone .fcur { font-size: 18px; margin: 0; padding: 0 8px 0 0; min-height: 44px; }

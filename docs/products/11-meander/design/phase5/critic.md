@@ -31,3 +31,35 @@ together. So I built **A4 = A1's list + A3's front family names**, with the r2 f
 the list anchored from its top (family names never move), a fade at the end of a long member list, no eyebrow, the
 list using the globe's short names, and other families' names hidden while one family is open.
 Rounds stop here (the score reached the 9 target); the final pick is the owner's.
+
+## Slice 1 build, round 1 (10 Dec): 6/10
+
+Fresh critic, 14 build shots (`design/phase5/build/`). Clutter 1/2, hierarchy 1/2, legibility 1/2, feel 2/2, copy 1/2.
+Gaps, in order:
+1. Region labels read as untrue where the region's dots mix with other groups (ANCIENT among Renaissance, CARIBBEAN AND LATIN beside Techno).
+2. Laptop overview: the globe is off-centre with a dead right third; the list is about 12 px grey; music threads turn into texture.
+3. Hover: the whole rim turns brass (philosophy); threads run off the edge and cut through names; dimmed names near illegible.
+4. Phone overview: a thumbnail globe, labels colliding, the two fields' lists designed differently, tab name differs from the laptop.
+5. Open state: threads look broken mid-line; dotted "provoked it" unexplained; "gave rise to it" repeated; the panel's top and bottom edges; few neighbours bunch low; "Step inside" twice.
+6. Menu: 5 of 7 rows are "soon"; Your thread dressed as a boxed radio card; the drawer clips "Globe" and "House" behind it.
+
+Keep: the open state's thin display title with serif neighbour names and plain relations; the phone's "One thread away" list.
+Owner-approved on the canvas (L64, L65, L67), so not changed on the critic's word alone: region names on the globe (A3) and the M1 shelves with "soon" topics.
+
+## Slice 1 build, round 2 (10 Dec): 7/10
+
+Clutter 1/2, hierarchy 2/2 (+1), legibility 1/2, feel 2/2, copy 1/2. Fixed: globe leads, list readable, no brass hover rim, unbroken open-state threads, even small rings, plain Your thread row, darker scrim, full-width phone globe, one tab name.
+Gaps: 1. phone philosophy list broken (regression: names one letter per line, dates off the edge); 2. region names still untrue on hover and phone; 3. hover threads run off the globe and through names, none shown when all neighbours are round the back; 4. phone globe names collide; 5. topic switching doubled (header chevron + menu) and 5 "soon" rows; 6. open-state leftovers (dotted "provoked it", panel top, phone "you are here", repeated captions).
+Keep: the laptop open state, now the strongest screen; the plain Your thread row.
+Left for the owner's final review: the "soon" rows, chevron and menu both switching topic, the dotted line style.
+
+## Slice 1 build, round 3 (10 Dec): 8/10
+
+Clutter 2/2 (+1), hierarchy 2/2, legibility 1/2, feel 2/2, copy 1/2. Fixed: the phone list, phone names, the phone open screen, region names hide on hover, card top.
+Gaps: 1. region names at rest still claim groupings the screen contradicts ("ANCIENT" among Renaissance and Phenomenology; the 3-nearest rule passes but other groups sit just as close) → to the owner; 2. ring captions now too faint; 3. hover still uneven (unlit reached labels, threads with no end, a rim school shows nothing); 4. phone dates jump between right and below; 5. phone reason lines read as fragments; 6. laptop overview balance.
+Keep: the laptop open state; the cleaned phone open screen.
+
+## Slice 1 build, round 4 (10 Dec, after L68): 9/10
+
+Clutter 2/2, hierarchy 2/2, legibility 1/2, feel 2/2, copy 2/2 (+1). Resting globe with no group names "the calmest and most honest version so far"; "and 3 round the back" kept as the product's voice.
+Gaps: ring captions still hard to read; Electronic picked becomes a wire tangle and names collide; phone picked group leaves lit dots unnamed and the list below shows another group; "MODERN" reads as German Idealism's caption; the laptop sub-list pushes groups off screen; balance. One last fix round, then stop (9/10 reached).

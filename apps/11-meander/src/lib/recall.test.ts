@@ -1,0 +1,139 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, recalledWhen, scheduleAll, scheduleOf, standingOf,
+  type QuestionRef, type RecallEvent,
+} from "./recall";
+import { QUESTION_BANK } from "./recall-questions";
+
+// Local-time timestamps, so the tests hold in any time zone.
+const at = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
+const q = (field: string, school: string, order: number): QuestionRef =>
+  ({ id: `${field}:${school}:${["link", "idea", "who"][order]}`, field, school, order });
+const ev = (qid: string, iso: string, mark: RecallEvent["mark"]): RecallEvent => ({ q: qid, at: iso, mark });
+
+describe("recall spacing", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 18, 30)); // Thu 10 Dec 2026, 18:30 local
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("normal case: due 2 days after opening, got it climbs 5 → 14 → 30, then stays", () => {
+    const link = q("music", "disco", 0);
+    expect(scheduleOf(link, at(2026, 12, 1, 20), []).dueDay).toBe("2026-12-03");
+    const marks = [ev(link.id, at(2026, 12, 3), "got")];
+    expect(scheduleOf(link, at(2026, 12, 1, 20), marks)).toMatchObject({ step: 1, dueDay: "2026-12-08" });
+    marks.push(ev(link.id, at(2026, 12, 8), "got"));
+    expect(scheduleOf(link, at(2026, 12, 1, 20), marks)).toMatchObject({ step: 2, dueDay: "2026-12-22" });
+    marks.push(ev(link.id, at(2026, 12, 22), "got"), ev(link.id, at(2027, 1, 21), "got"));
+    expect(scheduleOf(link, at(2026, 12, 1, 20), marks)).toMatchObject({ step: 3, dueDay: "2027-02-20" });
+  });
+
+  it("a school's idea and thinker questions come due 3 and 6 days after its link question", () => {
+    const opened = at(2026, 12, 1);
+    expect([0, 1, 2].map((o) => scheduleOf(q("philosophy", "stoicism", o), opened, []).dueDay))
+      .toEqual(["2026-12-03", "2026-12-06", "2026-12-09"]);
+  });
+
+  it("partly repeats the step; not yet comes back in 2 days; not yet then got it starts the climb again", () => {
+    const link = q("philosophy", "stoicism", 0);
+    const opened = at(2026, 11, 20);
+    const climbed = [ev(link.id, at(2026, 11, 22), "got"), ev(link.id, at(2026, 11, 27), "got")]; // step 2
+    expect(scheduleOf(link, opened, [...climbed, ev(link.id, at(2026, 12, 11), "partly")])).toMatchObject({ step: 2, dueDay: "2026-12-25" });
+    const notYet = [...climbed, ev(link.id, at(2026, 12, 11), "notyet")];
+    expect(scheduleOf(link, opened, notYet)).toMatchObject({ step: 0, dueDay: "2026-12-13" });
+    expect(scheduleOf(link, opened, [...notYet, ev(link.id, at(2026, 12, 13), "got")])).toMatchObject({ step: 1, dueDay: "2026-12-18" });
+  });
+
+  it("midnight: opened at 23:59 is due two calendar days on, at 00:00", () => {
+    const link = q("music", "techno", 0);
+    const s = scheduleOf(link, at(2026, 12, 8, 23, 59), []);
+    expect(s.dueDay).toBe("2026-12-10");
+    expect(dueToday([s], [], new Date(2026, 11, 9, 23, 59))).toHaveLength(0);
+    expect(dueToday([s], [], new Date(2026, 11, 10, 0, 1))).toHaveLength(1);
+  });
+
+  it("month and year end: the ladder rolls over the calendar", () => {
+    expect(addDays("2026-01-31", 1)).toBe("2026-02-01");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDays("2026-12-30", 5)).toBe("2027-01-04");
+    const link = q("music", "house-music", 0);
+    expect(scheduleOf(link, at(2026, 1, 30, 22), [ev(link.id, at(2026, 2, 1, 9), "got")]).dueDay).toBe("2026-02-06");
+  });
+
+  it("empty history: nothing opened means nothing scheduled, due or next", () => {
+    const states = scheduleAll(QUESTION_BANK, {}, []);
+    expect(states).toEqual([]);
+    expect(dueToday(states, [], new Date())).toEqual([]);
+    expect(nextAsk(states, [], new Date())).toBeNull();
+    expect(standingOf([])).toBe("not-asked");
+  });
+
+  it("weeks away: still only 2, from different schools and topics, and the rest wait for tomorrow", () => {
+    const opened = Object.fromEntries(
+      ["philosophy:stoicism", "philosophy:existentialism", "philosophy:phenomenology", "music:disco", "music:funk"].map((k) => [k, at(2026, 10, 1)]),
+    );
+    const states = scheduleAll(QUESTION_BANK, opened, []);
+    expect(states).toHaveLength(15);
+    const now = new Date(2026, 11, 10, 18, 30); // nine weeks later: all 15 are past their day
+    const today = dueToday(states, [], now);
+    expect(today).toHaveLength(2);
+    expect(new Set(today.map((s) => s.q.school)).size).toBe(2);
+    expect(new Set(today.map((s) => s.q.field)).size).toBe(2);
+    expect(today.every((s) => s.q.order === 0)).toBe(true); // link questions came due first
+    expect(nextAsk(states, [], now)?.day).toBe("2026-12-11");
+  });
+
+  it("today's two stay put: marking or skipping one never brings in a third", () => {
+    const opened = { "philosophy:stoicism": at(2026, 12, 1), "music:disco": at(2026, 12, 1), "music:funk": at(2026, 12, 1) };
+    const now = new Date(2026, 11, 10, 18, 30);
+    const first = dueToday(scheduleAll(QUESTION_BANK, opened, []), [], now);
+    expect(first).toHaveLength(2);
+    const events = [ev(first[0].q.id, at(2026, 12, 10, 18, 31), "got")];
+    const after = dueToday(scheduleAll(QUESTION_BANK, opened, events), events, now);
+    expect(after.map((s) => s.q.id)).toEqual([first[1].q.id]);
+    events.push(ev(first[1].q.id, at(2026, 12, 10, 18, 32), "skip"));
+    expect(dueToday(scheduleAll(QUESTION_BANK, opened, events), events, now)).toEqual([]);
+    // a skip leaves the schedule alone: tomorrow it is due again
+    const tomorrow = new Date(2026, 11, 11, 9);
+    expect(dueToday(scheduleAll(QUESTION_BANK, opened, events), events, tomorrow).map((s) => s.q.id)).toContain(first[1].q.id);
+  });
+
+  it("standing: kept after got it; partly or not yet is fading; never asked is not asked yet", () => {
+    const link = q("music", "disco", 0);
+    const idea = q("music", "disco", 1);
+    const opened = at(2026, 12, 1);
+    const st = (events: RecallEvent[]) => standingOf([scheduleOf(link, opened, events), scheduleOf(idea, opened, events)]);
+    expect(st([])).toBe("not-asked");
+    expect(st([ev(link.id, at(2026, 12, 3), "skip")])).toBe("not-asked");
+    expect(st([ev(link.id, at(2026, 12, 3), "notyet")])).toBe("fading");
+    expect(st([ev(link.id, at(2026, 12, 3), "partly")])).toBe("fading");
+    expect(st([ev(link.id, at(2026, 12, 3), "notyet"), ev(link.id, at(2026, 12, 5), "got")])).toBe("kept");
+    expect(st([ev(link.id, at(2026, 12, 5), "got"), ev(idea.id, at(2026, 12, 6), "partly")])).toBe("fading");
+  });
+
+  it("first opened: the earliest school visit, else the progress entry", () => {
+    const visits = [
+      { kind: "school", id: "disco", at: at(2026, 12, 5) },
+      { kind: "school", id: "disco", at: at(2026, 12, 3) },
+      { kind: "thinker", id: "giorgio-moroder", at: at(2026, 12, 1) },
+    ];
+    const progress = { disco: { at: at(2026, 12, 9) }, funk: { at: at(2026, 12, 8) } };
+    expect(firstOpened("music", visits, progress)).toEqual({ "music:disco": at(2026, 12, 3), "music:funk": at(2026, 12, 8) });
+  });
+
+  it("copy: back in, recalled, asks about", () => {
+    const now = new Date(2026, 11, 10, 18, 30); // Thursday
+    expect(backIn("2026-12-15", now)).toBe("back in 5 days");
+    expect(backIn("2026-12-11", now)).toBe("back tomorrow");
+    expect(backIn("2026-12-10", now)).toBe("back today");
+    expect(recalledWhen(at(2026, 12, 10, 0, 5), now)).toBe("recalled today");
+    expect(recalledWhen(at(2026, 12, 9, 23, 55), now)).toBe("recalled yesterday");
+    expect(recalledWhen(at(2026, 12, 8), now)).toBe("recalled Tuesday");
+    expect(recalledWhen(at(2026, 11, 30), now)).toBe("recalled 30 Nov");
+    expect(recalledWhen(at(2025, 12, 30), now)).toBe("recalled 30 Dec 2025");
+    expect(asksAbout("Techno", "2026-12-11", now)).toBe("asks about Techno tomorrow");
+    expect(asksAbout("Techno", "2026-12-13", now)).toBe("asks about Techno in 3 days");
+  });
+});
+

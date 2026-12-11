@@ -61,7 +61,7 @@ describe("progress per field (phase 4)", () => {
   });
 });
 
-describe("music timeline years (1900 to today)", () => {
+describe("music timeline years (1600 to today)", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 31, 23, 59)); // year end
@@ -82,23 +82,24 @@ describe("music timeline years (1900 to today)", () => {
   it("places music years on its own eras, the 80s and 90s widest", () => {
     expect(MUSIC_ERAS.reduce((s, e) => s + e.share, 0)).toBeCloseTo(1);
     expect(eraOf(1899, MUSIC_ERAS)).toBe(0);
-    expect(eraOf(1945, MUSIC_ERAS)).toBe(1);
-    expect(eraOf(1979, MUSIC_ERAS)).toBe(2);
-    expect(eraOf(1980, MUSIC_ERAS)).toBe(3);
-    expect(eraOf(2026, MUSIC_ERAS)).toBe(4);
+    expect(eraOf(1900, MUSIC_ERAS)).toBe(1);
+    expect(eraOf(1945, MUSIC_ERAS)).toBe(2);
+    expect(eraOf(1979, MUSIC_ERAS)).toBe(3);
+    expect(eraOf(1980, MUSIC_ERAS)).toBe(4);
+    expect(eraOf(2026, MUSIC_ERAS)).toBe(5);
     const { scale, bands } = makeScale(0, 1000, undefined, MUSIC_ERAS);
-    expect(scale(1900)).toBe(0);
-    expect(scale(1850)).toBe(0); // before the axis: held at its start
+    expect(scale(1600)).toBe(0);
+    expect(scale(1500)).toBe(0); // before the axis: held at its start
     expect(scale(2026)).toBeCloseTo(1000);
-    expect(Math.max(...bands.map((b) => b.w))).toBeCloseTo(bands[3].w);
-    const xs = [1900, 1944, 1945, 1965, 1980, 1999, 2000, 2026].map(scale);
+    expect(Math.max(...bands.map((b) => b.w))).toBeCloseTo(bands[4].w);
+    const xs = [1600, 1899, 1900, 1944, 1945, 1965, 1980, 1999, 2000, 2026].map(scale);
     for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
   });
 
   it("every music genre with years lands on the music axis", () => {
     const rows = timelineRows(music.schools, undefined, music.spans, music.eras);
     for (const r of rows) {
-      expect(r.span.from).toBeGreaterThanOrEqual(1900);
+      expect(r.span.from).toBeGreaterThanOrEqual(1600);
       expect(r.span.to).toBeLessThanOrEqual(2026);
     }
   });

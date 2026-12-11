@@ -20,15 +20,24 @@ const full = JSON.parse(fs.readFileSync(SRC, "utf8"));
 if (!Array.isArray(full)) { console.error("import-music: the source must be a list of genres"); process.exit(1); }
 
 const problems = [], warnings = [];
-const FAMILIES = new Set(["roots", "pop", "rock", "soul", "caribbean-latin", "african", "hiphop", "electronic"]);
+// The genre groups (L66); classical joined in phase 5 (L69). The display names and order live in src/lib/content.ts.
+const FAMILIES = new Set(["classical", "roots", "pop", "rock", "soul", "caribbean-latin", "african", "hiphop", "electronic"]);
 const KIND = { grew_out_of: "built", reacted_against: "against", fused_with: "fused" };
+// A landmark recording is a song, an album or (classical, L69) a piece; anything else imports as a song, with a warning.
+const KINDS = new Set(["song", "album", "piece"]);
+// The music axis starts here (MUSIC_ERAS in src/lib/timeline.ts, L63); keep the two in step.
+const AXIS_START = 1600;
+// The phone list's short range (src/content/music/short-dates.json, hand-kept): a genre without one gets its date range
+// copied in when it is this short, and a warning to write one by hand when it is longer. Existing entries are never touched.
+const SHORT_MAX = 30;
+const SHORT_FILE = new URL("short-dates.json", OUT);
 // Years read from a range by hand, where parseSpan reads it wrong: { "<genre-id>": { from, to } }.
 const SPAN_BY_HAND = {};
 
 const slug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const src = (list) => (list ?? []).map((s) => ({ url: s.url, ...(s.section ? { section: s.section } : {}), ...(s.quote ? { quote: s.quote } : {}) }));
 const text = (x) => (typeof x === "string" ? x : x?.text ?? "");
-const recording = (r) => ({ ...(r.artist ? { artist: r.artist } : {}), ...(r.by ? { by: r.by } : {}), title: r.title, year: Number(r.year) || null, kind: r.kind === "album" ? "album" : "song" });
+const recording = (r) => ({ ...(r.artist ? { artist: r.artist } : {}), ...(r.by ? { by: r.by } : {}), title: r.title, year: Number(r.year) || null, kind: KINDS.has(r.kind) ? r.kind : "song" });
 
 const schools = [], thinkers = [], links = [], places = {}, eras = {};
 const ids = new Set(full.map((g) => g.id));
@@ -46,6 +55,9 @@ for (const g of full) {
   count("hallmarks (want 5)", (g.hallmarks ?? []).length, (n) => n === 5);
   count("artists (want 3–5)", artists.length, (n) => n >= 3 && n <= 5);
   count("recordings (want 3)", (g.recordings ?? []).length, (n) => n === 3);
+  for (const r of [...(g.recordings ?? []), ...artists.map((a) => a.recording).filter(Boolean)]) {
+    if (r.kind && !KINDS.has(r.kind)) warnings.push(`${g.id}: recording "${r.title}" has kind "${r.kind}" (want song, album or piece; imported as a song)`);
+  }
   for (const a of artists) {
     if (!a.recording?.title) warnings.push(`${g.id}: artist "${a.name}" has no recording`);
     thinkers.push({
@@ -81,9 +93,9 @@ for (const g of full) {
   });
   places[g.id] = { places: g.place ? [text(g.place)].filter(Boolean) : [], span: dateRange || null };
   const parsed = SPAN_BY_HAND[g.id] ?? parseSpan(dateRange);
-  // shortcut: the music axis starts in 1900, so a genre that began earlier (blues in the 1860s, jazz and gospel in the
-  // late 19th century) starts at the axis edge; its card keeps the real range. Draw a lead-in if the axis ever starts earlier.
-  const span = parsed && parsed.from < 1900 ? { ...parsed, from: 1900 } : parsed;
+  // The axis starts in 1600 (L63), so only a genre older than that is held at its edge; its card keeps the real range.
+  if (parsed && parsed.from < AXIS_START) warnings.push(`${g.id}: starts in ${parsed.from}, before the timeline's ${AXIS_START}; drawn from ${AXIS_START}`);
+  const span = parsed && parsed.from < AXIS_START ? { ...parsed, from: AXIS_START } : parsed;
   if (span) eras[g.id] = span;
   else warnings.push(`${g.id}: no years in "${dateRange}", so it is left off the timeline (add it to SPAN_BY_HAND)`);
 
@@ -135,6 +147,18 @@ write("thinkers.json", { sample, note, thinkers });
 write("links.json", { sample, note, links });
 write("places.json", places);
 write("eras.json", { note, eras });
+// Short ranges for the phone list: fill the gaps only (sample imports leave the file alone).
+if (!sample) {
+  const file = JSON.parse(fs.readFileSync(SHORT_FILE, "utf8"));
+  const added = [], long = [];
+  for (const s of schools) {
+    if (file.short[s.id]) continue;
+    const short = s.dateRange.replace(/\bpresent\b/i, "today").trim();
+    if (short && short.length <= SHORT_MAX) { file.short[s.id] = short; added.push(s.id); } else long.push(`${s.id} ("${s.dateRange}")`);
+  }
+  if (added.length) { fs.writeFileSync(SHORT_FILE, JSON.stringify(file, null, 2) + "\n"); console.log(`import-music: short dates copied for ${added.join(", ")}; check them in short-dates.json`); }
+  if (long.length) console.warn(`import-music: no short date (range over ${SHORT_MAX} characters), so the phone list shows the full range; add one by hand to short-dates.json:\n  ${long.join("\n  ")}`);
+}
 const counts = { genres: schools.length, artists: thinkers.length, links: links.length, recordings: schools.reduce((n, s) => n + s.recordings.length, 0) };
 console.log(`import-music: ${Object.entries(counts).map(([k, v]) => `${v} ${k}`).join(", ")}${sample ? " (SAMPLE)" : ""}; ${Object.keys(eras).length} on the timeline`);
 if (!fs.existsSync(posFile)) write("positions.json", {});

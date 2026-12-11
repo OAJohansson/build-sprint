@@ -21,6 +21,8 @@ const X0 = 70;
 const X1_FULL = 1370, X1_CARD = 950;
 const TOP = 150, BOTTOM = 800;
 const GAP = 12;
+/** Band widths (px) below which an era takes its short name, and below which it goes unnamed. */
+const WIDE = 120, NARROW = 75;
 /** Room kept left of a name for its link word on hover ("grew out of it"), so it never runs off the stage. */
 const VERB_ROOM = 120;
 
@@ -123,9 +125,12 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
         ))}
       </svg>
       <ol className="tl-eras" aria-hidden="true">
-        {bands.map((b) => (
-          <li key={b.name} style={{ left: b.x + 10, top: TOP - 34, maxWidth: b.w - 20 }}>{hasCard && b.w < 200 ? b.short : b.name}</li>
-        ))}
+        {bands.map((b) => {
+          // A narrow band (music's compressed "Before 1900", L63) takes its short name; one too narrow even for that (the
+          // same band beside an open card) goes unnamed, since the 1600 and 1900 ticks under it already say which years.
+          const text = b.w < NARROW ? null : b.w < WIDE || (hasCard && b.w < 200) ? b.short : b.name;
+          return text && <li key={b.name} style={{ left: b.x + 10, top: TOP - 34, maxWidth: b.w - 20 }}>{text}</li>;
+        })}
       </ol>
       <ol className="tl-ticks" aria-hidden="true">
         {TICKS.filter((t) => t <= end).map((t) => (

@@ -48,6 +48,8 @@
 ## From the coverage re-check (28 Nov)
 
 - **More genres (L59 backlog, plus the tester's gut check):** regional Mexican, cumbia and Latin pop, filmi / Bollywood, J-pop, drill, psychedelic and progressive rock, ragtime, swing, Eurodance, trip hop. Run M8 again before adding.
+- **Coverage nice-to-haves (S6, 11 Dec):** Christian music as "gospel (with CCM)", grunge named in alternative rock, early music (if the timeline goes before 1600), Afro house / gqom, garage house, bluegrass, tango, bachata, calypso / soca. Next merge candidate: indie into alternative rock.
+- **One-sided links (S7 final check):** 72 links between phase 4 cards sit on only one of their two cards (e.g. hip-hop → K-pop); the importer shows them on both, but the content breaks the both-ends rule. Add the missing ends with the next content pass.
 - **Find a genre:** a search on the globe that also says "not on the map yet" (re-test F5).
 - **Side links lighter:** show minor fusions (grime with indie, K-pop with techno) fainter or folded into "N more" (F3).
 - **Reason next to the neighbour:** move the hover reason from the bottom edge to beside the hovered neighbour (F4).
@@ -56,6 +58,8 @@
 ## From the phase 4 planning (27 Nov)
 
 - More fields after music: architecture, fashion, political science (capitalism and others next to Marxism), the history of ideas.
+- **Field idea, needs research (owner, 29 Nov): mental models for high-level thinking.** Problem: someone who wants to think better hears names like Bayesian, dialectic or counterfactual thinking but has no map of how these ways of thinking relate, which grew from which, or when to reach for one. Candidates the owner named: causal, abstract, non-linear, recursive, epistemic, heuristic, Bayesian, dialectic, integrative, probabilistic, hypothetical, counterfactual and lateral thinking ("etc"). Before it's a field: the coverage check (M8) and a source base that can be graded, the way SEP serves philosophy.
+- **Field idea, needs research (owner, 29 Nov): the art of conversation.** Problem: conversations stay flat because people don't know how to move through feelings: "bring in emotions, introduce tension, move between emotions, don't just stay with sadness for example, include some laughter too". A map of conversational moves and how they lead into each other. Before it's a field: the coverage check (M8) and a source base that can be graded, the way SEP serves philosophy.
 - Learning depth: quizzes, spaced repetition, a Socratic AI that asks follow-up questions about what you just read (needs a cost-per-user estimate first).
 - Willingness to pay: put the product in front of real people with a pricing page or a waitlist.
 

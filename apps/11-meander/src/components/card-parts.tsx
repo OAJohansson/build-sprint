@@ -70,9 +70,12 @@ export function ReadingLink({ r }: { r: Reading }) {
 export function ListenLink({ r, artist, meta = true }: { r: Recording; artist?: string; meta?: boolean }) {
   const who = artist ?? r.artist ?? "";
   // A record credited to another act (the artist's group, or a break a DJ made famous) names that act and is searched by it.
-  const line = [meta && who, r.by && `by ${r.by}`, r.year, r.kind === "album" && "album", "YouTube search"].filter(Boolean).join(" · ");
+  // A classical piece (L69) is the composer's: `who` is the composer, `by` the performers, and the search stays composer +
+  // title, since any good recording will do. It carries no kind word: a composer's name already says it is a work.
+  const piece = r.kind === "piece";
+  const line = [meta && who, r.by && (piece ? `played by ${r.by}` : `by ${r.by}`), r.year, r.kind === "album" && "album", "YouTube search"].filter(Boolean).join(" · ");
   return (
-    <a className="lsn" href={listenUrl(r, r.by ?? who)} target="_blank" rel="noopener noreferrer">
+    <a className="lsn" href={listenUrl(r, piece ? who : r.by ?? who)} target="_blank" rel="noopener noreferrer">
       <span className="lt">{r.title}{arrow}</span>
       {line && <small className="lm">{line}</small>}
       <span className="sr-only"> (search on YouTube, opens in a new tab)</span>

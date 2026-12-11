@@ -1,0 +1,32 @@
+{
+  "note": "Hand-kept short date ranges for the phone's list (slice 1, round 3). Each is a shortening of the school's full span text in places.json (which the card keeps) and agrees with eras.json; 'present' and 'living today' read 'today'. Not generated; import scripts don't touch it.",
+  "short": {
+    "presocratics": "6th–5th century BCE",
+    "socrates-plato": "5th–4th century BCE",
+    "aristotle": "from 335 BCE",
+    "epicureanism": "from 307 BCE",
+    "stoicism": "c. 300 BCE – 2nd century CE",
+    "skepticism": "3rd century BCE – 2nd century CE",
+    "neoplatonism": "3rd–7th century CE",
+    "patristic": "3rd–6th century CE",
+    "scholasticism": "12th–17th century",
+    "renaissance": "14th–17th century",
+    "rationalism": "17th–18th centuries",
+    "empiricism": "17th–18th centuries",
+    "enlightenment": "18th century",
+    "german-idealism": "1780s–1840s",
+    "utilitarianism": "1789 – today",
+    "marxism": "1840s – today",
+    "existentialism": "mid-20th century",
+    "pragmatism": "c. 1870 – today",
+    "phenomenology": "1900 – today",
+    "analytic": "c. 1900 – today",
+    "critical-theory": "1923 – today",
+    "post-structuralism": "from the 1960s",
+    "feminist-philosophy": "1970s – today",
+    "buddhist-philosophy": "5th century BCE – today",
+    "vedanta": "c. 700 BCE – today",
+    "confucianism": "6th century BCE – today",
+    "daoism": "5th century BCE – today"
+  }
+}

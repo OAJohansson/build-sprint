@@ -15,13 +15,16 @@ export const ERAS: Era[] = [
   { name: "Contemporary", short: "Contemporary", from: 1900, share: 0.22 },
 ];
 
-/** Music (phase 4): 1900 to today, with the most room for the crowded 1970s–90s, where most genres start. */
+/** Music: 1600 to today (L63). The years before 1900 (classical, and the 19th-century roots of blues, jazz and gospel)
+ * share one compressed band, so 1900 onwards keeps nearly all its room (about 93% of what it had when the axis
+ * started in 1900), the most of it for the crowded 1970s–90s, where most genres start. */
 export const MUSIC_ERAS: Era[] = [
-  { name: "Roots", short: "Roots", from: 1900, share: 0.15 },
-  { name: "Postwar", short: "Postwar", from: 1945, share: 0.17 },
-  { name: "The 60s and 70s", short: "60s–70s", from: 1965, share: 0.24 },
-  { name: "The 80s and 90s", short: "80s–90s", from: 1980, share: 0.28 },
-  { name: "Since 2000", short: "Since 2000", from: 2000, share: 0.16 },
+  { name: "Before 1900", short: "Earlier", from: 1600, share: 0.07 },
+  { name: "Roots", short: "Roots", from: 1900, share: 0.14 },
+  { name: "Postwar", short: "Postwar", from: 1945, share: 0.16 },
+  { name: "The 60s and 70s", short: "60s–70s", from: 1965, share: 0.22 },
+  { name: "The 80s and 90s", short: "80s–90s", from: 1980, share: 0.26 },
+  { name: "Since 2000", short: "Since 2000", from: 2000, share: 0.15 },
 ];
 
 export type RawSpan = { from: number; to: number | "present"; roots?: number; open?: boolean; living?: boolean };

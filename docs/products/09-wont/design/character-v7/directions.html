@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty v7: the two finalists in context</title>
+<style>
+  :root { --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 36px 32px 56px; color: var(--ink); background: #efe9df;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  header, .moment { max-width: 1300px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; }
+  header p { margin: 0 0 8px; color: var(--muted); max-width: 90ch; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 28px 0 12px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; justify-items: center; }
+  .col { display: grid; justify-items: center; gap: 12px; }
+  .label { font-weight: 650; font-size: 15px; }
+  .label span { color: var(--muted); font-weight: 500; }
+
+  /* phone */
+  .phone { width: 390px; height: 844px; border-radius: 46px; padding: 10px; background: #1b1b1d; box-shadow: 0 20px 50px -24px rgba(0,0,0,.5); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 37px; overflow: hidden; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px 0 28px; font-size: 14px; font-weight: 500; z-index: 2; }
+  .status .r { display: flex; gap: 6px; align-items: center; }
+  .navbar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 108px; height: 4px; border-radius: 2px; z-index: 2; }
+  .light-ui .status { color: #fff; } .light-ui .navbar { background: rgba(255,255,255,.85); }
+  .dark-ui .status { color: var(--ink); } .dark-ui .navbar { background: rgba(42,36,32,.8); }
+  .punch { position: absolute; top: 13px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #0c0c0d; z-index: 3; }
+
+  /* home */
+  .wall-home { background:
+      radial-gradient(120% 70% at 20% 15%, #f3c9a0 0%, transparent 55%),
+      radial-gradient(90% 60% at 85% 35%, #9fb6c9 0%, transparent 60%),
+      radial-gradient(120% 80% at 40% 100%, #4d6b7d 0%, transparent 70%),
+      linear-gradient(170deg, #e7b48e, #7f97a8 55%, #3e5566); }
+  .glance { position: absolute; top: 62px; left: 26px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.18); }
+  .glance b { display: block; font-size: 20px; font-weight: 500; }
+  .glance span { font-size: 13px; opacity: .9; }
+  .apps { position: absolute; left: 14px; right: 14px; top: 300px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 20px; }
+  .app { display: grid; justify-items: center; gap: 6px; color: #fff; font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .app svg { width: 52px; height: 52px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.18)); }
+  .search { position: absolute; left: 22px; right: 22px; bottom: 34px; height: 50px; border-radius: 25px; background: rgba(255,255,255,.88); display: flex; align-items: center; padding: 0 18px; gap: 10px; color: #555; font-size: 14px; }
+  .zoom { width: 585px; overflow: hidden; border-radius: 18px; background:
+      linear-gradient(170deg, #c6a691, #8197a6); padding: 18px 0; }
+  .zoom .row { display: grid; grid-template-columns: repeat(2, 292px); justify-items: center; }
+  .zoom .app { gap: 14px; font-size: 36px; }
+  .zoom .app svg { width: 156px; height: 156px; }
+  .cap { font-size: 12px; color: var(--muted); }
+
+  /* comeback */
+  .paper { background: var(--paper); }
+  .cb { position: absolute; inset: 40px 0 0 0; display: flex; flex-direction: column; padding: 28px 28px 44px; }
+  .cb .art { display: flex; justify-content: center; margin-top: 18px; }
+  .cb .art svg { width: 250px; height: 250px; }
+  .cb h3 { font-size: 26px; line-height: 1.2; font-weight: 650; margin: 26px 0 10px; letter-spacing: -0.015em; text-wrap: balance; }
+  .cb p { margin: 0; font-size: 16px; color: #5d5148; }
+  .cb .spacer { flex: 1; }
+  .btn { height: 54px; border-radius: 16px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+
+  /* lock */
+  .wall-lock { background:
+      radial-gradient(90% 60% at 70% 20%, #6f7f95 0%, transparent 60%),
+      radial-gradient(100% 70% at 15% 80%, #8a6b5a 0%, transparent 65%),
+      linear-gradient(180deg, #2d3442, #3b3433 70%, #2a2420); }
+  .clock { position: absolute; top: 96px; left: 0; right: 0; text-align: center; color: #f4efe8; }
+  .clock b { display: block; font-size: 84px; font-weight: 300; letter-spacing: -0.02em; line-height: 1; }
+  .clock span { font-size: 15px; opacity: .85; }
+  .notes { position: absolute; left: 12px; right: 12px; top: 300px; display: grid; gap: 10px; }
+  .note { background: rgba(250,247,242,.94); border-radius: 22px; padding: 14px 16px 16px; color: #2a2420; }
+  .note .hd { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6b625b; }
+  .note .hd svg { width: 20px; height: 20px; display: block; }
+  .note .tx { font-size: 15px; margin-top: 6px; line-height: 1.35; }
+  .note.exp .body { display: flex; gap: 12px; align-items: center; }
+  .note.exp .body .tx { flex: 1; }
+  .note.exp .body svg { width: 64px; height: 64px; flex: none; }
+  .note .acts { display: flex; gap: 20px; margin-top: 12px; font-size: 14px; font-weight: 600; color: #4a3f37; }
+  .hint { position: absolute; left: 0; right: 0; bottom: 30px; text-align: center; color: rgba(255,255,255,.7); font-size: 13px; }
+  .hand { font-family: "Bradley Hand", "Chalkboard SE", "Segoe Print", cursive; }
+  body.solo header { display: none; }
+  body.solo { padding: 20px; }
+  body.solo h2 { margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty v7: the two finalists in use</h1>
+  <p>Same phone, same UI, same copy; only the character changes. <b>DHB</b> = round 2's Doing His Best (v5 A). <b>SKB</b> = v6 #1 Sketchbook, coloured in. Not ranked. All UI copy and the handwritten note are draft.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wobBold" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+    <clipPath id="iconShape" clipPathUnits="userSpaceOnUse"><rect width="100" height="100" rx="30"/></clipPath>
+  </defs>
+</svg>
+
+<div id="root"></div>
+
+<script>
+const INK = "#2a2420", DOUGH = "#f6e8cc", PAPER = "#fcf9f3", WASH = "#ecd2a0", EDGE = "#c99a5e", SHADE = "#c08a52";
+let uid = 0;
+const line = (d, sw = 2.6, f = "wob", extra = "", col = INK) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" filter="url(#${f})" ${extra}/>`;
+const fillP = (d, col, f = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""}/>`;
+const wash = (d, col, edge) => `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const clipTo = (clipD, inner) => { const id = "c" + ++uid; return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const tr = (t, inner) => `<g transform="${t}">${inner}</g>`;
+const text = (x, y, t, size = 13, r = 0) => `<text class="hand" x="${x}" y="${y}" font-size="${size}" fill="${INK}" transform="rotate(${r} ${x} ${y})">${t}</text>`;
+const arrow = (d, tip) => line(d, 1.5) + line(tip, 1.5);
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+const svg = (inner, vb, cls = "", label = "") => `<svg class="${cls}" viewBox="${vb}" role="img" aria-label="${label}">${inner}</svg>`;
+
+// ---------------- DHB: round 2 Doing His Best, as drawn (v5 A) ----------------
+const D_BODY = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+const D_BELLY = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+const D_CRIMP = zig(76, 90, 12, 4, 6);
+const dEye = (x, y, s = 1, sw = 2.4) => line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, sw) + fillP(`M${x - 4.4 * s},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s},${y}Z`, INK, "wob");
+const dhbHead = (sw = 2.6, es = 1, crimpW = 1.8) => fillP(D_BODY, DOUGH) + wash(D_BODY, WASH, EDGE) +
+  clipTo(D_BODY, `<g opacity=".4"><g filter="url(#wash)"><path d="${D_BELLY}" fill="${SHADE}"/></g></g>`) +
+  line(D_BODY, sw) + line(D_CRIMP, crimpW) + dEye(84, 120, es, 2.4 * es) + dEye(116, 120, es, 2.4 * es) + line("M96,134 L104,134", 2 * es);
+const DHB = () => line("M86,158 L83,182 L76,183 M114,158 L117,182 L124,183", 2.2) + line("M52,132 Q42,138 38,148 M148,132 Q158,138 162,148", 2.2) + dhbHead();
+const dhbIcon = () => `<g clip-path="url(#iconShape)"><rect width="100" height="100" fill="${PAPER}"/>${tr("translate(50,54) scale(.68) translate(-100,-121)", dhbHead(5.2, 1.35, 3.6))}</g>`;
+
+// ---------------- SKB: v6 #1 Sketchbook, coloured in ----------------
+const S_BODY = "M56,126 C52,98 78,84 98,88 C112,80 140,90 146,116 C154,146 132,166 100,164 C70,166 58,150 56,126Z";
+const S_TUFT = "M90,88 C88,74 98,70 100,80 C104,68 116,74 110,88";
+const S_HATCH = "M104,166 L150,120 M94,166 L150,110 M118,164 L152,130 M84,164 L146,102";
+const lines3 = (d, sw) => line(d, sw, "wobBold") + tr("translate(1.6,-1.1)", line(d, sw * .7, "wobBold", 'opacity=".7"')) + tr("translate(-1.2,1.3)", line(d, sw * .5, "wobBold", 'opacity=".5"'));
+const sEye = (x, y, s, sw = 2.2) => line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, sw, "wobBold") + fillP(`M${x - 4.4 * s},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s},${y}Z`, INK, "wobBold");
+const sWash = () => tr("translate(-3.5,3)", fillP(S_BODY, DOUGH) + wash(S_BODY, WASH, EDGE) + clipTo(S_BODY, `<g opacity=".35">${wash("M30,140 C60,172 140,172 170,140 L170,210 L30,210Z", SHADE)}</g>`));
+const skbHead = () => sWash() + clipTo(S_BODY, `<g opacity=".55">${line(S_HATCH, 1.2, "wobBold")}</g>`) +
+  lines3(S_BODY, 2.4) + lines3(S_TUFT, 2) + sEye(84, 122, 1) + sEye(114, 120, 1.3) + line("M95,137 L105,136.5", 1.8, "wobBold");
+const SKB = () => skbHead() + line("M84,162 L82,186 L75,187 M114,162 L116,186 L123,187", 2, "wobBold");
+// icon: one bold line with the wash, on paper (no hatching, no doubled strokes)
+const skbIconHead = () => sWash() + line(S_BODY, 6.5, "wobBold") + line(S_TUFT, 5.5, "wobBold") + sEye(84, 124, 1.4, 5.5) + sEye(114, 122, 1.7, 5.5);
+const skbIcon = () => `<g clip-path="url(#iconShape)"><rect width="100" height="100" fill="${PAPER}"/>${tr("translate(50,54) scale(.6) translate(-100,-120)", skbIconHead())}</g>`;
+
+const F = {
+  dhb: { key: "DHB", name: "Doing His Best", full: DHB, icon: dhbIcon, head: () => dhbHead(), headVb: "44 76 112 92", note: "" },
+  skb: { key: "SKB", name: "Sketchbook, coloured in", full: SKB, icon: skbIcon, head: () => skbHead(), headVb: "46 64 112 108",
+    note: text(82, 30, "missed tuesday.", 13, 3) + text(84, 46, "came back anyway.", 13, 3) + arrow("M136,56 C138,66 136,76 130,86", "M129,79 L129,87 L136,85") },
+};
+
+// ---------------- generic app icons (no brands) ----------------
+const G = {
+  mail: `<rect x="26" y="32" width="48" height="36" rx="5" fill="none" stroke="#fff" stroke-width="5"/><path d="M28,36 L50,53 L72,36" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`,
+  photo: `<circle cx="50" cy="50" r="10" fill="#fff"/><circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="5"/>`,
+  note: `<path d="M32,34 H68 M32,48 H68 M32,62 H56" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`,
+  clock: `<circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="5"/><path d="M50,38 V51 L58,57" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
+  music: `<path d="M44,64 V34 L66,30 V58" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><circle cx="39" cy="65" r="7" fill="#fff"/><circle cx="61" cy="59" r="7" fill="#fff"/>`,
+  weather: `<circle cx="42" cy="44" r="12" fill="#fff"/><path d="M38,66 H66 a10,10 0 0 0 -4,-19 a13,13 0 0 0 -24,4 a8,8 0 0 0 0,15Z" fill="#fff" opacity=".9"/>`,
+  files: `<path d="M28,36 H44 L50,42 H72 V66 H28Z" fill="#fff"/>`,
+  camera: `<rect x="26" y="36" width="48" height="32" rx="6" fill="#fff"/><circle cx="50" cy="52" r="9" fill="currentColor"/><rect x="40" y="30" width="20" height="8" rx="2" fill="#fff"/>`,
+  cal: `<rect x="28" y="30" width="44" height="40" rx="6" fill="none" stroke="#fff" stroke-width="5"/><path d="M28,42 H72" stroke="#fff" stroke-width="5"/><circle cx="40" cy="54" r="3.5" fill="#fff"/><circle cx="50" cy="54" r="3.5" fill="#fff"/><circle cx="60" cy="54" r="3.5" fill="#fff"/>`,
+  chat: `<path d="M28,36 a8,8 0 0 1 8,-8 H64 a8,8 0 0 1 8,8 V54 a8,8 0 0 1 -8,8 H44 L32,72 V62 a8,8 0 0 1 -4,-6Z" fill="#fff"/>`,
+  news: `<rect x="28" y="30" width="44" height="40" rx="4" fill="#fff"/><path d="M34,40 H66 M34,50 H66 M34,60 H54" stroke="currentColor" stroke-width="4"/>`,
+  wallet: `<rect x="26" y="34" width="48" height="34" rx="6" fill="#fff"/><circle cx="62" cy="51" r="4" fill="currentColor"/>`,
+  heart: `<path d="M50,70 C30,56 26,46 30,38 C34,30 46,30 50,40 C54,30 66,30 70,38 C74,46 70,56 50,70Z" fill="#fff"/>`,
+  pin: `<path d="M50,72 C40,58 34,50 34,42 a16,16 0 0 1 32,0 C66,50 60,58 50,72Z" fill="#fff"/><circle cx="50" cy="42" r="6" fill="currentColor"/>`,
+  gear: `<circle cx="50" cy="50" r="13" fill="none" stroke="#fff" stroke-width="7"/><path d="M50,26 V34 M50,66 V74 M26,50 H34 M66,50 H74 M33,33 L39,39 M61,61 L67,67 M33,67 L39,61 M61,39 L67,33" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`,
+};
+const gIcon = (bg, g) => `<g clip-path="url(#iconShape)" style="color:${bg}"><rect width="100" height="100" fill="${bg}"/>${G[g]}</g>`;
+const APPS = [
+  ["Mail", "#3b7be0", "mail"], ["Photos", "#e0574a", "photo"], ["Notes", "#e8b631", "note"], ["Clock", "#2f2f35", "clock"],
+  ["Music", "#c8417f", "music"], ["Weather", "#3aa0d8", "weather"], ["Files", "#2e8f6c", "files"], ["Camera", "#56575c", "camera"],
+  ["Calendar", "#5d6bd8", "cal"], ["WONTY", "", ""], ["Chat", "#2fb35b", "chat"], ["News", "#d9412e", "news"],
+  ["Wallet", "#1f6f8b", "wallet"], ["Health", "#e2566f", "heart"], ["Maps", "#3f9c4f", "pin"], ["Settings", "#6f7480", "gear"],
+];
+const app = (f, a) => a[0] === "WONTY"
+  ? `<div class="app">${svg(f.icon(), "0 0 100 100", "", "Wonty")}<span>Wonty</span></div>`
+  : `<div class="app">${svg(gIcon(a[1], a[2]), "0 0 100 100", "", a[0])}<span>${a[0]}</span></div>`;
+
+const statusBar = (time = "9:41") => `<div class="punch"></div><div class="status"><span>${time}</span><span class="r">
+  <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1,11 L15,11 L15,1Z" fill="currentColor"/></svg>
+  <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8,11 L1,4 a10,10 0 0 1 14,0Z" fill="currentColor"/></svg>
+  <svg width="22" height="12" viewBox="0 0 22 12"><rect x=".5" y=".5" width="18" height="11" rx="2.5" fill="none" stroke="currentColor"/><rect x="2" y="2" width="13" height="8" rx="1.5" fill="currentColor"/><rect x="19.5" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg></span></div>`;
+
+const home = (f) => `<div class="phone"><div class="screen wall-home light-ui">${statusBar()}
+  <div class="glance"><b>Thursday, Dec 12</b><span>8°C · Cloudy</span></div>
+  <div class="apps">${APPS.map(a => app(f, a)).join("")}</div>
+  <div class="search"><svg width="18" height="18" viewBox="0 0 20 20"><circle cx="8" cy="8" r="6" fill="none" stroke="#666" stroke-width="2"/><path d="M13,13 L18,18" stroke="#666" stroke-width="2" stroke-linecap="round"/></svg>Search</div>
+  <div class="navbar"></div></div></div>`;
+const zoom = (f) => `<div class="zoom"><div class="row">${app(f, APPS[8])}${app(f, APPS[9])}</div></div><div class="cap">Calendar and Wonty from row 3, at 3×</div>`;
+
+const comeback = (f) => `<div class="phone"><div class="screen paper dark-ui">${statusBar()}
+  <div class="cb">
+    <div class="art">${svg(f.full() + f.note, "0 10 200 190", "", f.name + " neutral")}</div>
+    <h3>Missed Tuesday. That's fine.</h3>
+    <p>Pick it back up today: 10 minutes of reading.</p>
+    <div class="spacer"></div>
+    <div class="btn">I'm back</div>
+  </div><div class="navbar"></div></div></div>`;
+
+const lock = (f) => `<div class="phone"><div class="screen wall-lock light-ui">${statusBar("19:02")}
+  <div class="clock"><b>19:02</b><span>Thursday, 12 December</span></div>
+  <div class="notes">
+    <div class="note"><div class="hd">${svg(f.icon(), "0 0 100 100")}<span>Wonty · now</span></div>
+      <div class="tx">Evening. Ten pages, whenever you're ready.</div></div>
+    <div class="note exp"><div class="hd">${svg(f.icon(), "0 0 100 100")}<span>Wonty · now · expanded</span></div>
+      <div class="body"><div class="tx">Evening. Ten pages, whenever you're ready.</div>${svg(f.head(), f.headVb)}</div></div>
+  </div>
+  <div class="hint">Swipe up to unlock</div><div class="navbar"></div></div></div>`;
+
+const M = [
+  ["home", "1. Home screen", (f) => home(f) + zoom(f)],
+  ["comeback", "2. The comeback screen", comeback],
+  ["notification", "3. A notification", lock],
+];
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+document.getElementById("root").innerHTML = M.filter(m => !only || only === m[0]).map(([id, title, fn]) => `<section class="moment" id="${id}">
+  <h2>${title}</h2>
+  <div class="pair">${[F.dhb, F.skb].map(f => `<div class="col"><div class="label">${f.key} <span>${f.name}</span></div>${fn(f)}</div>`).join("")}</div>
+</section>`).join("");
+</script>
+</body>
+</html>

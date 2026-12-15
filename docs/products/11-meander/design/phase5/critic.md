@@ -103,3 +103,14 @@ Other gaps:
 4. The first band's names still interrupt their bars.
 5. The brass "CLASSICAL" eyebrow on the laptop globe.
 6. The empty left of the timeline at the end of the scroll (lowest priority).
+
+## Slice 2, round 4 (15 Dec): 8/10 (score stopped moving)
+
+Same points as round 3. Round 3's gaps 2–5 are all fixed. The critic says only the resting globe holds clutter and hierarchy at 1: "More rounds on the other screens will not move the score; this decision will." Rounds stop here, per decision 0028.
+
+Small truths left, fixed as toil without another critic pass:
+- 20th-century classical's name sits far from its dot.
+- The key's "first ten years" no longer holds for the first band.
+- Hover and the open card show the same link differently.
+
+Lowest priority: the empty left of the timeline at the end of the scroll.

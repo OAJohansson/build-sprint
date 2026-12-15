@@ -114,3 +114,14 @@ Small truths left, fixed as toil without another critic pass:
 - Hover and the open card show the same link differently.
 
 Lowest priority: the empty left of the timeline at the end of the scroll.
+
+## Slice 2, round 5 (15 Dec, after L79): 9/10 (+1)
+
+Clutter 2/2 (+1), hierarchy 2/2 (+1), legibility 2/2, feel 2/2, copy 1/2 (−1). Hiding the resting lines "alone lifts clutter and hierarchy to 2". Copy dropped a point for two new lines. Target reached, so rounds end here.
+
+Fixed as toil after this round, with no further critic pass:
+- The hover caption "and 1 round the back".
+- Broken hover lines and the inconsistent dimming of non-neighbours.
+- The key's "still played today", which isn't true for rows that ended.
+
+Left for the backlog: unnamed phone dots, and the empty left of the timeline at the end of the scroll.

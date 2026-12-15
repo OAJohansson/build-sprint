@@ -341,11 +341,12 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
       .filter(Boolean).join(" ");
     const key = `${l.from}-${l.to}`;
     if (pullOn && isF) return { key, cls, free: true, d: ringThreads.get(l.from === focus ? l.to : l.from)?.d ?? "" };
+    // L79 (owner): the resting globe draws no link lines, on the laptop and the phone. A school's lines show only while it
+    // is hovered or focused (or open, above); a picked group lights its members with no lines between them.
+    if (!focus && !(hoverId && (l.from === hoverId || l.to === hoverId))) return { key, cls, d: "" };
     // threads that would run to a neighbour's old place on the sphere go while it is pulled in
     if (pullOn && (pulled(l.from) || pulled(l.to))) return { key, cls, d: "" };
     if (P[l.from].z <= SEEN || P[l.to].z <= SEEN) return { key, cls, d: "" };
-    // critic 2: a dense field's overview at rest draws only the threads between schools well round the front
-    if (field.dense && !focus && !lit && (P[l.from].z < 0.3 || P[l.to].z < 0.3)) return { key, cls, d: "" };
     return { key, cls, d: arcPath(V[l.from], V[l.to], rot, C, R) };
   }).filter((p) => p.d);
 

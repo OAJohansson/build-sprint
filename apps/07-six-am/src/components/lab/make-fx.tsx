@@ -136,6 +136,8 @@ export function useFx(o: FxOpts) {
   const tags = scale && o.keyName ? suggestFxTags(cur.preset, o.keyName, scale, o.bpm, o.title, cur.macros) : [];
   const savedRows = perRow((r) => !!last[r] && last[r]!.sound === soundId(sounds[r].preset, sounds[r].macros));
   const canSave = !!read && !!scale && !!o.keyName && saveState.state !== "saving" && action.kind !== "none";
+  /** U12-1: an FX pass is pitched to the key's root; without a key Save rests and says why. */
+  const saveWhy = read && (!scale || !o.keyName) ? "can't save: Six AM found no key in this song, and a saved riser or fall needs one to play in a track's key" : null;
   const save = async (row: FxRow = open, nameOverride?: string) => {
     if (!scale || !o.keyName) return;
     const snd = sounds[row], id = soundId(snd.preset, snd.macros), lr = last[row];
@@ -165,7 +167,7 @@ export function useFx(o: FxOpts) {
     open, setOpen, sounds, setPreset, tryTypical, setKnob, ticks, read, readState, readError: state?.error ?? null, plan,
     measures: read?.measures ?? null, loopBars: o.loopBars,
     ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, partsDb: mine?.partsDb ?? 0,
-    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, savedRows,
+    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, saveWhy, savedRows,
     saved: { state: saveState.state, text: saveState.text, savedAs: lastRow && lastRow.sound === sid ? lastRow.name : null, action: action.kind },
     /** What the Lab Mentor gets with a question asked in FX: the open row and what the original measured there. */
     labRow: { family: "fx" as const, preset: sounds[open].preset as string, knobs: sounds[open].macros as Record<string, number>, ticks: (ticks[open] ?? null) as Record<string, number> | null, note: read?.measures[open].heard ?? null },
@@ -345,7 +347,7 @@ export function FxCheck({ m, view }: { m: FxModel; view: AViewProps }) {
           <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? "Mine, at the same loudness as the drop as is" : "Mine plays once the loop is in memory"}>B · Mine</button>
         </div>
       </InHead>
-      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B">{m.bed ? "Drums under both: on" : "Drums under both: off"}</button>
+      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B">{m.bed ? "Drums playing: on" : "Drums playing: off"}</button>
       <span className={s.drScore}>no closeness score for FX</span>
     </div>
   );
@@ -358,7 +360,7 @@ export function FxSaveBar({ m }: { m: FxModel }) {
       <label className={s.saveLabel} htmlFor="save-name">Name</label>
       <input id="save-name" name="sound-name" autoComplete="off" spellCheck={false} className={`${s.input} ${s.fxName}`} value={m.name} maxLength={60} onChange={(e) => m.setName(e.target.value)} disabled={m.readState !== "ready"} />
       <span className={s.facts} title={m.tags.join(" · ")}>{m.tags.join(" · ")}</span>
-      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : ""}</span>
+      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : m.saveWhy ?? (m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : "")}</span>
       <button className={s.gold} onClick={() => void m.save()} disabled={!m.canSave}>{m.saved.state === "saving" ? "Saving…" : `Save ${FX_NOUN[m.open]}`}</button>
     </div>
   );

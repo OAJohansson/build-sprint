@@ -257,6 +257,8 @@ export function useMake(o: MakeOpts) {
   const nameNow = nameField.trim() || suggested;
   const action = saveAction({ sound, name: nameNow }, last);
   const savedAs = last && last.sound === sound ? last.name : null;
+  /** U12-1: notes are saved in a key; without one Save rests and says why (never a silent no-op). */
+  const keyOk = !!scale && !!o.keyName;
   const save = async () => {
     if (!reading || !scale || words || action.kind === "none") return;
     setSaveState({ state: "saving" });
@@ -283,7 +285,7 @@ export function useMake(o: MakeOpts) {
   const loopNotes = useMemo(() => (reading ? gateNotes(notesForLoop(reading.r.pattern, reading.r.loopSteps).map((n, i, all) => ({ ...n, dur: Math.min(n.dur, reading.r.pattern.notes.find((x) => x.step === n.step % (reading.r.pattern.bars * 16))?.dur ?? n.dur, (all[i + 1]?.step ?? reading.r.loopSteps) - n.step) })), reading.active) : null), [reading]);
 
   return {
-    isBass, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
+    keyOk, isBass, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
     suggestAgain: () => { if (reading) void suggest(reading, preset, macros, ticks); },
     /** The ticks were worked out from exactly these knobs: nothing new to suggest (S3-2). */
     suggestedNow: !!ticks && ticksFor === sound, moved,
@@ -503,13 +505,13 @@ function SynthControls({ m, part, loop, ready, playing }: { m: MakeModel; part: 
         <button className={s.ghost} onClick={m.suggestAgain} disabled={off || m.suggesting || m.suggestedNow} aria-describedby="suggest-hint">{m.suggesting ? "Suggesting…" : m.suggestedNow ? "Suggested" : "Suggest settings"}</button>
         <span id="suggest-hint" hidden>Places gold ticks where the knobs come closest to the original; it never turns a knob</span>
         {/* Polish round: A/B is in the one bottom bar (as Drums); the original drums under both sits here. */}
-        {!blind && <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums under both: on" : "Drums under both: off"}</button>}
+        {!blind && <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums playing: on" : "Drums playing: off"}</button>}
       </div>
       {/* The owner's blind A/B test (?blind=1) keeps its own row; the plain A/B is in the bottom bar. */}
       {blind && (
         <div className={`${s.checkRow} ${s.bassCheck}`}>
           <BlindAB m={m} partName={part.name.toLowerCase()} />
-          <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums under both: on" : "Drums under both: off"}</button>
+          <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums playing: on" : "Drums playing: off"}</button>
         </div>
       )}
     </>
@@ -695,9 +697,9 @@ function LoopStrip({ part, from, to, chords, loopChords, levels, heardMs, bpm, o
 /** Polish round: the bass's one bottom bar, as Drums': A/B at the same loudness, the name, Save ("Saved" once saved). */
 function SaveBar({ m, partName }: { m: MakeModel; partName: string }) {
   // Saved once: the button rests until the sound changes (a change is a new sound to save).
-  const can = m.readState === "ready" && !m.words && m.saved.state !== "saving" && m.saved.action !== "none";
+  const can = m.keyOk && m.readState === "ready" && !m.words && m.saved.state !== "saving" && m.saved.action !== "none";
   const done = !!m.saved.savedAs && m.saved.action === "none";
-  const why = m.saved.state === "error" ? m.saved.text : m.words ? "A loop from words can't be saved yet" : m.readState !== "ready" ? "nothing to save until the loop is read" : "";
+  const why = m.saved.state === "error" ? m.saved.text : !m.keyOk ? "can't save: Six AM found no key in this song, and a saved bass needs one to play in a track's key" : m.words ? "A loop from words can't be saved yet" : m.readState !== "ready" ? "nothing to save until the loop is read" : "";
   return (
     <div className={`${s.saveBar} ${s.drBar}`}>
       <InHead>

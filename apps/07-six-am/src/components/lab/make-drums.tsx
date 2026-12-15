@@ -431,7 +431,9 @@ export function useDrums(o: DrumsOpts) {
   /** Polish round: why Save is resting, in a few words (null when it can save, or once saved). */
   const saveWhy = readState !== "ready" ? null : !played || !played[open].length ? `nothing to save: ${rowName(open)} is empty` : !on[open] ? `nothing to save: ${rowName(open)} is off` : null;
   const save = async (row: Row = open, nameOverride?: string) => {
-    if (!read || !scale || !o.keyName || !played) return;
+    // U12-1: a drum row needs no key. A song with no key found saves it with a placeholder key the
+    // Studio never reads for drums (no transposing; the crate hides a drum sound's key).
+    if (!read || !played) return;
     const snd = sounds[row], id = soundId(snd.preset, snd.macros);
     const lr = last[row] && last[row]!.steps === stepsKey(row) ? last[row] : null;
     const nm = (nameOverride ?? (row === open ? nameNow : suggestDrumName(snd.preset, snd.macros, o.title))).trim();
@@ -445,7 +447,7 @@ export function useDrums(o: DrumsOpts) {
         : await api.addSound({
           name: nm, part: "drums", preset: snd.preset, macros: snd.macros,
           pattern: foldRow(row, played[row], read.d.steps),
-          key: o.keyName, scale, bpm: o.bpm, source: { title: o.title, url: o.url }, tags: suggestDrumTags(snd.preset, o.bpm, o.title, snd.macros),
+          key: o.keyName || "C", scale: scale ?? "minor", bpm: o.bpm, source: { title: o.title, url: o.url }, tags: suggestDrumTags(snd.preset, o.bpm, o.title, snd.macros),
         });
       setLast((l) => ({ ...l, [row]: { id: res.id, sound: id, name: res.name, steps: stepsKey(row), loopKey } }));
       setNames((n) => ({ ...n, [row]: res.name }));
@@ -635,11 +637,24 @@ const KIND_WORDS: Record<HitKind, string> = { read: "Six AM heard a hit", added:
  */
 function Steps({ row, steps, page, from, kinds, muted, disabled, onTap, children }: { row: Row; steps: number; page: number; from: number; kinds: Map<number, HitKind> | null; muted: boolean; disabled: boolean; onTap: (step: number) => void; children?: React.ReactNode }) {
   const first = page * PAGE_BARS * 16, n = Math.min(PAGE_BARS * 16, steps - first);
+  // U12-3: one Tab stop per row (the last step focused, else the first); ← → Home End move along the
+  // steps, so Mute and Only this come one Tab after the steps, not 64.
+  const [at, setAt] = useState(0);
+  const cur = Math.min(at, n - 1);
+  const keys = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const to = e.key === "ArrowRight" ? cur + 1 : e.key === "ArrowLeft" ? cur - 1 : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : null;
+    if (to === null) return;
+    e.preventDefault();
+    const j = Math.max(0, Math.min(n - 1, to));
+    setAt(j);
+    (e.currentTarget.querySelectorAll("button")[j] as HTMLButtonElement | undefined)?.focus();
+  };
   return (
-    <div className={s.steps} data-muted={muted ? "" : undefined} style={{ gridTemplateColumns: `repeat(${Math.min(PAGE_BARS * 16, steps)}, minmax(0, 1fr))` }}>
+    <div className={s.steps} data-muted={muted ? "" : undefined} style={{ gridTemplateColumns: `repeat(${Math.min(PAGE_BARS * 16, steps)}, minmax(0, 1fr))` }} onKeyDown={keys}>
       {Array.from({ length: n }, (_, j) => {
         const i = first + j, k = i % 16, v = kinds?.get(i);
         return <button key={i} type="button" className={s.st} data-k={v} data-beat={k % 4 === 0 ? "" : undefined} data-bar={k === 0 && j > 0 ? "" : undefined} disabled={disabled} aria-pressed={v === "read" || v === "added"}
+          tabIndex={j === cur ? 0 : -1} onFocus={() => setAt(j)}
           aria-label={`${rowName(row)}, bar ${from + Math.floor(i / 16)}, step ${k + 1}: ${v ? KIND_WORDS[v] : "empty"}`} onClick={() => onTap(i)} />;
       })}
       {children}
@@ -806,7 +821,7 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
           const words = `Copy bar ${fromBar + cb} of ${rowName(row)} to every bar`;
           return (
             <button type="button" className={s.pgCopy} onClick={() => m.copyBarTo(row, cb)} aria-label={words}>
-              <Tip text={`${words}. A second tap on a step still undoes.`} place="below" inButton><Copy size={13} strokeWidth={1.6} aria-hidden /></Tip>
+              <Tip text={`${words}. A second tap on a step still undoes.`} place="belowEnd" inButton now><Copy size={13} strokeWidth={1.6} aria-hidden /></Tip>
             </button>
           );
         })()} />
@@ -947,7 +962,7 @@ export function DrumsSaveBar({ m }: { m: DrumsModel }) {
       </div>
       </InHead>
       {/* U8-12: Whole kit sits by A / B, always in sight. */}
-      <button className={s.ghost} aria-pressed={m.wholeKit} onClick={() => m.setWholeKit(!m.wholeKit)} title="A plays all the original drums and B all your rows, instead of just this row on each side">{m.wholeKit ? "Whole kit: on" : "Whole kit: off"}</button>
+      <button className={s.ghost} aria-pressed={m.wholeKit} onClick={() => m.setWholeKit(!m.wholeKit)} title="A plays all the original drums and B all your rows, instead of just this row on each side">Hear whole kit</button>
       <span className={s.drScore} title="How close this row's hit measures to the original's (its sound across its own bands, the kick's note, the hats' width): it rises as you follow this row's gold ticks. Numbers only.">
         {/* N3: an off row isn't in Mine; a row filled by ear has nothing to compare with (CR2-3). */}
         {!m.read?.targets[row] ? <>no closeness score for {EAR_WORDS[row].noun}</> : <>closeness <b>{offRow ? "–" : m.rowCloseness?.[row]?.score ?? "–"}</b> / 100</>}

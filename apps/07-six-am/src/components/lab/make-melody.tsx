@@ -285,6 +285,8 @@ export function useMelody(o: MelodyOpts) {
   const tags = scale && o.keyName ? suggestMelodyTags(cur.preset, o.keyName, scale, o.bpm, o.title, cur.macros) : [];
   const savedRows = perRow((r) => !!last[r] && last[r]!.sound === sidOf(r));
   const canSave = readState === "ready" && on[open] && !!scale && !!o.keyName && saveState.state !== "saving" && action.kind !== "none";
+  /** U12-1: why Save rests, in plain words (never a silent no-op). */
+  const saveWhy = readState !== "ready" ? null : !scale || !o.keyName ? "can't save: Six AM found no key in this song, and a saved melody needs one to play in a track's key" : !on[open] ? "This row is off in Mine" : null;
   // The saved loop; a chords row carries its chord names too (K8), folded to the same repeat as its notes.
   const patternOf = (row: MelodyRow) => {
     // S-1: exactly what Make plays (the repeat only when it loses nothing).
@@ -552,7 +554,7 @@ export function useMelody(o: MelodyOpts) {
     ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, rowCloseness,
     /** M-F3: no row is on in Mine (every row off as doubtful): B would play silence. */
     allOff: !!read && !MELODY_ROWS.some((r) => on[r]),
-    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, savedRows,
+    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, saveWhy, savedRows,
     saved: { state: saveState.state, text: saveState.text, savedAs: lastRow && lastRow.sound === sid ? lastRow.name : null, action: action.kind },
     bpm: o.bpm,
     /** K10: the open chord for a Mentor question (names and MIDI only): Mine's name, the owner's own notes, the chords around it, and its bar. */
@@ -621,6 +623,16 @@ export function MelodyMiddle({ m, loop, playing, heardMs, from, onAsk, onJump }:
   const steps = m.read?.d.steps ?? (loop ? Math.max(16, Math.round((loop.endMs - loop.startMs) / (60000 / m.bpm / 4))) : 128);
   const bars = Math.max(1, Math.round(steps / 16));
   const wait = waitLine(m, loop, playing), off = !!wait, short = useShort();
+  // U12-5 (critic b): never half a knob. On a short window (≤ 860 px high) the knobs fold behind the
+  // sound's name until opened; opened, they are brought fully into view.
+  const [knobsOpen, setKnobsOpen] = useState<boolean | null>(null);
+  const showKnobs = knobsOpen ?? short === 0;
+  const knobBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!knobsOpen) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    knobBox.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [knobsOpen]);
   const row = m.open, snd = m.sounds[row], rr = m.read?.d.rows[row], rowOff = !!rr?.doubtful && !m.anyway.includes(row);
   const ticks = m.ticks[row]?.macros;
   let line: React.ReactNode;
@@ -679,12 +691,13 @@ export function MelodyMiddle({ m, loop, playing, heardMs, from, onAsk, onJump }:
       <div className={s.drBlock}>
         <span className={s.drLabel}>{MELODY_ROW_NAMES[row]}</span>
         <MelodyPreset m={m} row={row} />
-        <div className={s.drKnobs} data-off={off ? "" : undefined} style={{ gap: short ? 24 : 40 }}>
+        {short !== 0 && <button type="button" className={s.textBtn} aria-expanded={showKnobs} aria-controls="mel-knobs" onClick={() => setKnobsOpen(!showKnobs)}>{showKnobs ? "Hide the knobs" : "Shape the sound"}</button>}
+        {showKnobs && <div id="mel-knobs" ref={knobBox} className={s.drKnobs} data-off={off ? "" : undefined} style={{ gap: short ? 24 : 40 }}>
           {POLY_KNOBS.map((id) => (
             <Knob key={`${row}-${id}`} id={id as never} spec={POLY_KNOB_SPECS[id]} wordOf={(v) => polyKnobWord(snd.preset, id, v)} value={snd.macros[id]} sug={off || rowOff ? undefined : ticks?.[id]}
               color={TEAL} disabled={off} onChange={(v) => m.setKnob(row, id, v)} reset={clampPolyMacros(snd.preset, undefined)[id]} size={short === 2 ? 64 : short === 1 ? 72 : 88} />
           ))}
-        </div>
+        </div>}
         {wait ? <p className={s.drWait} role="status">{wait}</p> : (
           <div className={s.drSuggest}>
             <p className={s.suggest} aria-live="polite">{line}</p>
@@ -766,7 +779,7 @@ export function MelodyCheck({ m, view }: { m: MelodyModel; view: AViewProps }) {
       </InHead>
       {/* M-F3: with every row off there is nothing to hear on B; say why (fidelity round: "same loudness" is in B's tip). */}
       {m.allOff && <span className={s.faint}>every row is off</span>}
-      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B, so you judge the chords in the groove">{m.bed ? "Drums under both: on" : "Drums under both: off"}</button>
+      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B, so you judge the chords in the groove">{m.bed ? "Drums playing: on" : "Drums playing: off"}</button>
       <span className={s.drScore} title={m.open === "chords"
         ? "Half how close the sound is to the original's (spectrum, envelope, room and width: follow the gold ticks), half how well Mine's chords match the notes the track plays in each bar (it moves as you pick chords). Numbers only."
         : "How close this row's notes sound to the original's (the same notes on both sides: their spectrum, envelope, room and width): it rises as you follow this row's gold ticks. Numbers only."}>
@@ -784,7 +797,7 @@ export function MelodySaveBar({ m }: { m: MelodyModel }) {
       <label className={s.saveLabel} htmlFor="save-name">Name</label>
       <input id="save-name" name="sound-name" autoComplete="off" spellCheck={false} className={s.input} value={m.name} maxLength={60} onChange={(e) => m.setName(e.target.value)} disabled={m.readState !== "ready"} />
       <span className={s.facts} title={m.tags.join(" · ")}>{m.tags.join(" · ")}</span>
-      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : off ? "This row is off in Mine" : m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : ""}</span>
+      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : m.saveWhy ?? (off ? "This row is off in Mine" : m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : "")}</span>
       <button className={s.gold} onClick={() => void m.save()} disabled={!m.canSave}>{m.saved.state === "saving" ? "Saving…" : `Save ${melodyNoun(m.sounds[row].preset) === "lead" ? "lead" : "chords"}`}</button>
     </div>
   );

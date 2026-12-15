@@ -280,3 +280,5 @@
    first column starts at the section headings' inset (20 px), so table and heading line up. */
 .th { font-size: 11.5px; letter-spacing: 0; }
 .cols > :first-child { justify-self: start; text-align: left; }
+/* (e) table headers at 12 px. */
+.th { font-size: 12px; }

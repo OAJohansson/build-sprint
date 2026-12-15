@@ -46,3 +46,8 @@
 .tbtn:hover { text-decoration: underline; }
 /* Fidelity round (T285): the last column only holds Remove / Cancel, so the spare width goes to Style and Also. */
 .own { --cols: 28px minmax(220px, 380px) minmax(160px, 1.5fr) minmax(140px, 1.2fr) 70px 104px 48px 54px 58px 116px 72px; }
+/* U12-7 / (f): Second style wraps rather than cutting, and takes the spare width. */
+.own { --cols: 28px minmax(220px, 340px) minmax(160px, 1.2fr) minmax(160px, 2fr) 70px 104px 48px 54px 58px 116px 72px; }
+.own .row { height: auto; min-height: 34px; padding-top: 4px; padding-bottom: 4px; }
+.wrapCell .sName, .wrapCell { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; line-height: 1.3; }
+.own { --cols: 28px minmax(220px, 340px) minmax(160px, 1.2fr) minmax(160px, 2fr) 70px 104px 48px 54px 58px 76px 64px; }

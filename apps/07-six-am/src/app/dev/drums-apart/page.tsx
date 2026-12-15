@@ -18,6 +18,7 @@ import { DrumsApartDev } from "./dev";
 //   &mode=make&make=drums|melody|fx   open in Make on that family (bass: &mode=make alone)
 // Slice 2 (H3): the Melody & FX listening aids are made as soon as the loop is in memory; hooks
 // __sixamLab.aids() and __sixamLab.aidsDo.aid("held"|"stereo"|"bands") / .view("whole"|"held"|…).
+//   &key=E minor   the loop's key (default: its song's key as Ears read it; "none" = no key, Save says why)
 //   &pad=8         8 more bars on the map after the loop (no audio there), to see the sub-lanes'
 //                  "not split here" outline outside the loop; don't seek there (there's no Deck)
 export const metadata: Metadata = { title: "Six AM · Drums apart (test loop)" };
@@ -39,6 +40,6 @@ export default async function Page(props: PageProps<"/dev/drums-apart">) {
   }
   return (
     <DrumsApartDev loop={loop} song={info.song} bpm={info.bpm} lenS={info.len_s}
-      spikeDrums={one(q.drums) === "spike"} pad={Math.max(0, Math.min(32, Number(one(q.pad)) || 0))} rough={one(q.split) === "rough"} quiet={one(q.quiet) === "1"} start={{ mode: one(q.mode), make: one(q.make) }} />
+      spikeDrums={one(q.drums) === "spike"} pad={Math.max(0, Math.min(32, Number(one(q.pad)) || 0))} rough={one(q.split) === "rough"} quiet={one(q.quiet) === "1"} keyParam={one(q.key)} start={{ mode: one(q.mode), make: one(q.make) }} />
   );
 }

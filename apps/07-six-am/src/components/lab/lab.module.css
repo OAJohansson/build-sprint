@@ -912,3 +912,45 @@
 .transport[data-mode="make"] .status:empty { display: none; }
 .laneSay > span:first-child { margin: 0; }
 .laneSay { gap: 10px; }
+
+/* ── U12 round and critic (a)–(g) ──────────────────────────────────────────────────────────── */
+/* U12-2: an icon's tip opens at once (no 500 ms wait), as its visible label. */
+.tipWrap[data-now]:hover .tip { transition: none; }
+/* (a) the loop is lit: dim fill outside it, a lighter veil with no loop. */
+.outShade { position: absolute; top: 0; bottom: 0; z-index: 1; background: rgba(19, 17, 16, .62); pointer-events: none; }
+.outShade[data-mid] { background: rgba(19, 17, 16, .3); }
+.lane[data-pad] .outShade { display: none; }
+/* (c) the Mentor's chip: only on hover or focus of its lane. */
+.lane .askBtn { opacity: 0; pointer-events: none; }
+.lane:hover .askBtn, .askBtn:focus-visible { opacity: 1; pointer-events: auto; }
+/* (d) the looped section keeps its name in normal colour with an amber underline; "Loop" only on
+   hover or focus; the playhead's marker stays below the names. */
+.sec[aria-pressed="true"], .sec[data-looped] { color: var(--ink) !important; box-shadow: inset 0 -2px 0 var(--gold); }
+.secLoop[aria-pressed="true"] { opacity: 0; }
+.sec[data-own]:hover + .secLoop[aria-pressed="true"], .secLoop[aria-pressed="true"]:hover, .secLoop[aria-pressed="true"]:focus-visible { opacity: 1; }
+.playheadTop { top: 28px; }
+/* (e) small type at 12 px, one step lighter. */
+.lhLine, .lhStatus { font-size: 12px; }
+.lhChord { font-size: 12px; }
+.lhChord small { font-size: 11px; color: var(--muted); }
+.clock small { font-size: 12px; color: var(--muted); }
+/* U10-8: the empty third aid row collapses; while the aid switch is pointed at or focused its room is
+   kept, so choosing a three-part aid moves nothing (no animation). */
+.grid { --padRow: 0px; }
+.grid:has([data-aids]:hover, [data-aids]:focus-within) { --padRow: 46px; }
+.lh[data-pad], .lane[data-pad] { overflow: hidden; min-height: 0; border: 0; }
+/* U12-5 / (b): Melody's and FX's A / B row is no longer stuck over the knobs; it follows them. */
+.drCheck { position: static; margin-bottom: 0; padding-bottom: 0; }
+/* U12-4: in Make the song's title keeps priority; the loop chip shortens first (its words in its title). */
+.head:has(.transport[data-mode="make"]) .title { min-width: 280px; }
+.head:has(.transport[data-mode="make"]) .actions { flex: 0 1 auto; min-width: 0; }
+.transport[data-mode="make"] { width: auto; flex: 0 1 auto; min-width: 0; }
+.transport[data-mode="make"] .abSlot, .transport[data-mode="make"] .play, .transport[data-mode="make"] .clock { flex: none; }
+.transport[data-mode="make"] .loopChip { flex: 0 1 auto; min-width: 64px; }
+/* (g) at 1280 × 800, Make Drums keeps the Mentor line and "Bass playing" above the bottom bar. */
+@media (max-height: 860px) { .dr2[data-fill] { --rowH: 40px; row-gap: 6px; } }
+.head:has(.transport[data-mode="make"]) .title { min-width: 250px; }
+.transport[data-mode="make"] .loopChip { min-width: 104px; }
+/* U12-2: a tip near the right edge opens leftward from its control. */
+.tipWrap[data-place="belowEnd"] { position: relative; }
+.tipWrap[data-place="belowEnd"] .tip { right: -6px; left: auto; top: calc(100% + 10px); }

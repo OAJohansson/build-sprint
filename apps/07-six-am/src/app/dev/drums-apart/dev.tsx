@@ -28,17 +28,29 @@ async function wav(url: string) {
   return w.ch;
 }
 
-export function DrumsApartDev({ loop, song, bpm, lenS, spikeDrums, rough, quiet, pad = 0, start }: { loop: string; song: string; bpm: number; lenS: number; spikeDrums: boolean; rough: boolean; quiet: boolean; pad?: number; start?: LabStart }) {
+/**
+ * U12-1 (graders exercise Save here): each test song's key, as Six AM's Ears read the full songs made
+ * from the same multitracks (sandbox files: Night Drive = tgheer, Sunday Riesling, Chardonnay Sketch).
+ * Estimates, like any song's key; `&key=E minor` (or "none") overrides.
+ */
+const SONG_KEYS: Record<string, { key: string; scale: "major" | "minor" }> = {
+  tgheer: { key: "E", scale: "minor" }, riesling: { key: "D", scale: "major" }, chardonnay: { key: "A#", scale: "major" },
+};
+const songOf = (loop: string) => loop.replace(/\d+$/, "");
+
+export function DrumsApartDev({ loop, song, bpm, lenS, spikeDrums, rough, quiet, pad = 0, start, keyParam }: { loop: string; song: string; bpm: number; lenS: number; spikeDrums: boolean; rough: boolean; quiet: boolean; pad?: number; start?: LabStart; keyParam?: string }) {
   const map = useMemo((): TrackMap => {
+    const m = keyParam?.match(/^([A-G][#b]?) (major|minor)$/);
+    const k = keyParam === "none" ? { key: "", scale: "" } : m ? { key: m[1], scale: m[2] } : SONG_KEYS[songOf(loop)] ?? { key: "", scale: "" };
     const bars = 16 + pad, ones = Array.from({ length: bars }, () => 1), endSec = (lenS * bars) / 16;
     return {
       version: MAP_VERSION, id: `local:${loop}${spikeDrums ? ":spike-drums" : ""}`, title: `Test loop: ${song} (${loop})`, uploader: "Cambridge-MT, sandbox",
-      durationSec: endSec, bpm, tempo: { earsBpm: bpm, refined: false, coherence: 1 }, key: "", scale: "", beatsPerBar: 4, originSec: 0,
+      durationSec: endSec, bpm, tempo: { earsBpm: bpm, refined: false, coherence: 1 }, key: k.key, scale: k.scale, beatsPerBar: 4, originSec: 0,
       downbeat: { method: "bar-change", confidence: 1 }, bars, energy: ones.map(() => 0.8),
       layers: { kind: "estimate", method: "test loop: every layer on", kick: ones, bass: ones, chords: ones, hats: ones, vocals: ones.map(() => 0) },
       sections: [{ label: "drop", startBar: 0, endBar: 16, startSec: 0, endSec: lenS }, ...(pad ? [{ label: "outro" as const, startBar: 16, endBar: bars, startSec: lenS, endSec }] : [])], heardSec: 0, coverage: 0, mappedAt: new Date(0).toISOString(),
     };
-  }, [loop, song, bpm, lenS, spikeDrums, pad]);
+  }, [loop, song, bpm, lenS, spikeDrums, pad, keyParam]);
   const local = useMemo((): LocalLoop => ({
     load: async () => {
       const [mix, drums] = await Promise.all([wav(`${FILE}/data/${loop}/mix.wav`), spikeDrums ? wav(`${FILE}/out/${loop}/htdemucs_drums.wav`) : Promise.resolve(undefined)]);

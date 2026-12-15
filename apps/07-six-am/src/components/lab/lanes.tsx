@@ -91,12 +91,23 @@ const BAND_TIPS: Record<DrumSub, string> = {
  * Round 6's tooltip: hover (after 500 ms, then at once) or keyboard focus. `lane` opens it over the
  * lane to the right of the row's name, never over the next row's name (T266); `below` under it.
  */
-export function Tip({ text, children, place = "lane", underline = false, inButton = false, className }: { text: string; children: ReactNode; place?: "lane" | "below" | "above"; underline?: boolean; inButton?: boolean; className?: string }) {
+export function Tip({ text, children, place = "lane", underline = false, inButton = false, className, now = false }: { text: string; children: ReactNode; place?: "lane" | "below" | "above" | "belowEnd"; underline?: boolean; inButton?: boolean; className?: string; now?: boolean }) {
   const id = useId();
+  const tip = useRef<HTMLSpanElement>(null);
+  // U12-2: before it shows, the tip is nudged back inside the window (8 px margin) if it would run off an edge.
+  const fit = () => {
+    const el = tip.current;
+    if (!el) return;
+    el.style.translate = "0px 0px";
+    const r = el.getBoundingClientRect(), pad = 8, vw = document.documentElement.clientWidth;
+    const dx = r.right > vw - pad ? vw - pad - r.right : r.left < pad ? pad - r.left : 0;
+    el.style.translate = `${Math.floor(dx)}px 0px`;
+  };
   return (
-    <span className={`${s.tipWrap} ${className ?? ""}`} data-place={place} data-line={underline ? "" : undefined} tabIndex={underline && !inButton ? 0 : undefined} aria-describedby={inButton ? undefined : id}>
+    <span className={`${s.tipWrap} ${className ?? ""}`} data-place={place} data-line={underline ? "" : undefined} data-now={now ? "" : undefined} tabIndex={underline && !inButton ? 0 : undefined} aria-describedby={inButton ? undefined : id}
+      onMouseEnter={fit} onFocus={fit}>
       {children}
-      <span role="tooltip" id={id} className={s.tip}>{text}</span>
+      <span role="tooltip" id={id} className={s.tip} ref={tip}>{text}</span>
     </span>
   );
 }
@@ -209,7 +220,7 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
   const on = heardParts(p.hear, p.parts.map((x) => x.id));
   const head = <i className={s.playhead} data-catching={p.catching ? "" : undefined} style={{ left: "var(--ph, 0%)" }} />;
   return (
-    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : x.id === "other" ? `minmax(56px, 1fr) 40px repeat(${AID_ROWS}, 46px)` : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
+    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : x.id === "other" ? `minmax(56px, 1fr) 40px repeat(${PARTS_OF[p.aid].length}, 46px)${" var(--padRow, 0px)".repeat(AID_ROWS - PARTS_OF[p.aid].length)}` : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
       <div className={s.corner} />
       <div ref={ruler} className={s.ruler} onClick={seekAt} role="slider" tabIndex={0} aria-label="Playhead, bar" aria-valuemin={1} aria-valuemax={bars} aria-valuenow={Math.floor(p.bar)}
         onKeyDown={(e) => {
@@ -220,7 +231,7 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
         {p.sections.map((x) => (
           p.owned ? (
             <Fragment key={x.from}>
-              <button className={s.sec} data-own="" style={{ left: pct(x.from), width: w(x.from, x.to) }} title={`Play from ${x.label}, bar ${x.from}`}
+              <button className={s.sec} data-own="" data-looped={loopedSection === x ? "" : undefined} style={{ left: pct(x.from), width: w(x.from, x.to) }} title={`Play from ${x.label}, bar ${x.from}`}
                 onClick={(e) => { e.stopPropagation(); p.onSeek(x.from); }} aria-label={`Play from ${x.label}, bar ${x.from}`} {...peekOn(x)}>
                 {label(x)}
               </button>
@@ -314,6 +325,7 @@ function Lane({ x, levels, on, focus, hear, onOnly, onMute, loop, pct, w, seekAt
             </div>
           )}
         </div>
+        <OutShade loop={loop} pct={pct} w={w} />
         {head}
         {overlay}
       </div>
@@ -377,6 +389,21 @@ function AidSwitch({ aid, onAid, head }: { aid: Aid; onAid: (a: Aid) => void; he
  * then plays alone or mutes; outside the loop a faint dotted outline (not sorted there).
  */
 /**
+ * Fidelity round (U12-6, critic (a)): the loop is lit. Every lane's blocks outside the loop sit under
+ * the dim fill of a lane that isn't heard; inside the loop they keep full colour; with no loop set the
+ * whole lane sits under a lighter veil (a middle value).
+ */
+function OutShade({ loop, pct }: { loop: { from: number; to: number } | null; pct: (b: number) => string; w?: unknown }) {
+  if (!loop) return <i className={s.outShade} data-mid="" style={{ left: 0, right: 0 }} aria-hidden />;
+  return (
+    <>
+      <i className={s.outShade} style={{ left: 0, width: pct(loop.from) }} aria-hidden />
+      <i className={s.outShade} style={{ left: pct(loop.to), right: 0 }} aria-hidden />
+    </>
+  );
+}
+
+/**
  * Fidelity round (U11-2): where a part plays outside the loop it isn't split or sorted there: one
  * faint outline before the loop and one after it (from the part's first to its last bar), not a box
  * per block.
@@ -428,6 +455,7 @@ function AidLane({ id, other, a, filling, hear, loop, pct, w, seekAt, head, onOn
             )}
           </div>
         </div>
+        <OutShade loop={loop} pct={pct} w={w} />
         {head}
       </div>
     </>
@@ -488,6 +516,7 @@ function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOn
           </div>
           )}
         </div>
+        <OutShade loop={loop} pct={pct} w={w} />
         {head}
       </div>
     </>

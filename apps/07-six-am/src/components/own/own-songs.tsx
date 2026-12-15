@@ -157,8 +157,9 @@ export function OwnSongs({ ns, onOpen }: { ns: OwnNs; onOpen?: (id: string) => v
           <div className={cx(a.cols, a.head, o.head)} role="row">
             <span className={cx(a.th, a.right)} role="columnheader">#</span>
             <span className={a.th} role="columnheader">Track</span>
-            <span className={cx(a.th, a.thSplit)} role="columnheader"><span>Style</span><span>%</span></span>
-            <span className={cx(a.th, a.thSplit, a.lo)} role="columnheader"><span>Also</span><span>%</span></span>
+            {/* U12-7: plain words over the style columns; what the number is, in the tip. */}
+            <span className={a.th} role="columnheader" title="The style Six AM hears most strongly, and how strongly it matches (%)">Style match</span>
+            <span className={cx(a.th, a.lo)} role="columnheader" title="The next style Six AM hears, and how strongly it matches (%)">Second style</span>
             <span className={cx(a.th, a.right)} role="columnheader">BPM</span>
             <span className={cx(a.th, a.keyCell)} role="columnheader">Key</span>
             <span className={a.th} role="columnheader">Energy</span>
@@ -200,7 +201,7 @@ function SongRow({ s, n, job, queued, onOpen, onRemove }: { s: OwnSong; n: numbe
   const kept = s.state === "kept";
   const names = r ? styleLabels(r.styles.map((x) => x.style)) : [];
   const style = (k: number, lo?: boolean) => r?.styles[k] ? (
-    <span role="gridcell" className={cx(a.styleCell, lo && a.lo)} title={`${names[k]} · ${pct(r.styles[k].p)} % likely`}><span className={a.sName}>{names[k]}</span><span className={a.pct}>{pct(r.styles[k].p)}</span></span>
+    <span role="gridcell" className={cx(a.styleCell, lo && a.lo, o.wrapCell)} title={`${names[k]} · ${pct(r.styles[k].p)} % likely`}><span className={a.sName}>{names[k]}</span><span className={a.pct}>{pct(r.styles[k].p)}</span></span>
   ) : <span role="gridcell" className={cx(a.dim, lo && a.lo)}>–</span>;
   let status: React.ReactNode = null;
   if (job) {

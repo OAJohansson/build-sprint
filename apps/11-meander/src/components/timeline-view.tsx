@@ -24,18 +24,22 @@ const TOP = 150, BOTTOM = 800;
  * at about 70 genres), so rows keep ROW px and scroll inside a window from SCROLL_TOP to BOTTOM, under the pinned band
  * names and over the pinned axis (T102). */
 const ROW = 22, SCROLL_TOP = 138;
+/** How far inside the window's edge a link curve to a row out of view stops: just past the 26 px fade. */
+const EDGE = 30;
 const GAP = 12;
 /** Band width (px) below which an era takes its short name (philosophy; music's names are the same at every width). */
 const WIDE = 120;
 /** The shortest bar drawn: an ended genre in the compressed band still shows one (slice 2 critic gap 2, F8). */
 const MIN_BAR = 10;
-/** Room kept left of a name for its link word on hover ("grew out of it"), so it never runs off the stage. */
-const VERB_ROOM = 120;
+/** Room a link word on hover ("grew out of it") takes left of a name; where the stage has less, the word stays hidden
+ * (the card's "One thread away" carries it). */
+// shortcut: the link word's width is a fixed 110 px guess, measure it if a longer relation word is added
+const VERB_ROOM = 110;
 
-/** One rule (L56): the name ends just left of the start dot. Where there is no room (the early rows), the name goes
- * right of the bar instead: after the bar's end when the span has ended (slice 2 critic gap 2: Baroque, Classical and
- * Romantic showed no bar), or just right of the dot, over its own bar, when it runs on to today. The side flips at most
- * once, at a band edge: every row from that band on has room before its dot, every row before it goes right. */
+/** One rule (L56; slice 2 critic r2 gap 4): the name ends just left of the start dot wherever it fits. Only in the
+ * first band (and a row right after it with no room on the left, such as 20th-century classical beside a card) does
+ * it go right: after a short bar's end (critic r1 gap 2: Baroque showed no bar), or right of the dot with a long bar
+ * starting after the name. A name never sits inside a bar. */
 type Side = "before" | "start" | "after";
 
 export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolean; tick: number }) {
@@ -77,16 +81,16 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
     const room = rows.map((r, i) => {
       const w = labelRefs.current.get(r.item.id)?.querySelector(".nm")?.scrollWidth ?? 0;
       widths[r.item.id] = w;
-      return geo[i].xs - GAP - w - VERB_ROOM >= 24;
+      return geo[i].xs - GAP - w >= 6;
     });
-    // the first band from which every row has room before its dot; rows in earlier bands go right
+    // right: the first band's rows, and any row straight after them with no room on the left (so the side flips once)
     let flip = 0;
-    rows.forEach((r, i) => { if (!room[i]) flip = Math.max(flip, r.era + 1); });
+    while (flip < rows.length && (rows[flip].era === 0 || !room[flip])) flip++;
     rows.forEach((r, i) => {
       // after the bar when the bar is short (an ended span, or the solid start of one still played); a long bar keeps
       // its name by the dot (20th-century classical's runs a century)
       const short = (!r.span.present || r.span.tail != null) && !r.span.open && geo[i].xe - geo[i].xs < 150;
-      map[r.item.id] = r.era >= flip ? "before" : short ? "after" : "start";
+      map[r.item.id] = i >= flip ? "before" : short ? "after" : "start";
     });
     setSides({ key, map, w: widths });
   }, [key, rows, geo]);
@@ -105,22 +109,30 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
   /** Each linked row's link word, read with that row as the subject and the current one as "it". */
   const verbOf = new Map(cur ? curLinks.map((l) => [l.from === cur ? l.to : l.from, field.verbFor(l, cur)] as const) : []);
 
-  /** A link drawn from the older school, at the moment the newer one starts (or its end, if it was over by then). */
-  const curve = (from: string, to: string) => {
-    const a = index.get(from)!, b = index.get(to)!;
-    const ga = geo[a], gb = geo[b];
-    const xA = Math.min(Math.max(gb.xs, ga.xs), ga.xt ?? ga.xe), yA = y(a);
-    const xB = gb.xs, yB = y(b);
-    // one soft bow out to the left, so a link between schools that start close together still reads as a thread
-    const bow = 14 + Math.abs(yB - yA) * 0.18;
-    const cx = Math.min(xA, xB) - bow, cy = (yA + yB) / 2;
-    return `M${xA.toFixed(1)} ${yA.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${xB.toFixed(1)} ${yB.toFixed(1)}`;
+  /** A link (slice 2 critic r2 gap 2): one curve from the linked row's start dot to the current row's, with a soft bow
+   * out to the right, over the bars and away from the names left of the dots. When the linked row is scrolled out of
+   * the window, the curve stops just inside the fade with a small chevron pointing the way it goes on. */
+  const curve = (other: string, here: string): { d: string; more?: { x: number; y: number; up: boolean } } | null => {
+    const a = index.get(here)!, b = index.get(other)!;
+    const x0 = geo[a].xs, y0 = y(a), x1 = geo[b].xs, y1 = y(b);
+    const bow = 14 + Math.abs(y1 - y0) * 0.18;
+    const cx = Math.max(x0, x1) + bow, cy = (y0 + y1) / 2;
+    const lo = view.top + EDGE, hi = view.top + view.h - EDGE;
+    const seen = (yy: number) => !scrolls || (yy >= lo && yy <= hi);
+    if (!seen(y0)) return null;
+    const f = (v: number) => v.toFixed(1);
+    if (seen(y1)) return { d: `M${f(x0)} ${f(y0)}Q${f(cx)} ${f(cy)} ${f(x1)} ${f(y1)}` };
+    // y runs linearly along this curve (its control point is level with the middle), so the cut is at a known t
+    const t = ((y1 < y0 ? lo : hi) - y0) / (y1 - y0);
+    const qx = x0 + t * (cx - x0), qy = y0 + t * (cy - y0);
+    const ex = (1 - t) * (1 - t) * x0 + 2 * t * (1 - t) * cx + t * t * x1, ey = y0 + t * (y1 - y0);
+    return { d: `M${f(x0)} ${f(y0)}Q${f(qx)} ${f(qy)} ${f(ex)} ${f(ey)}`, more: { x: ex, y: ey, up: y1 < y0 } };
   };
 
   // Music only: its solid bars are a genre's years, or its first ten when it is still played (livingAfter); philosophy's
   // tails mean something else (a living tradition after its classical period) and its key stays for a later round.
   const legend = field.id !== "music" ? [] : [
-    ...(rows.some((r) => r.span.tail != null) ? [{ cls: "bar", text: "its years (the first ten, if still played)" }, { cls: "tail", text: "still played" }] : []),
+    ...(rows.some((r) => r.span.tail != null) ? [{ cls: "bar", text: "first ten years, or the whole run if it ended" }, { cls: "tail", text: "still played today" }] : []),
     ...(rows.some((r) => r.span.roots != null) ? [{ cls: "roots", text: "roots" }] : []),
   ];
 
@@ -130,22 +142,25 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
   const [ko, setKo] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
   useLayoutEffect(() => {
     const el = inner.current;
-    if (!el || !curLinks.length) { setKo((o) => (o.length ? [] : o)); return; }
+    if (!el || !curLinks.length || hasCard) { setKo((o) => (o.length ? [] : o)); return; }
     const r0 = el.getBoundingClientRect(), k = r0.width / (el.offsetWidth || 1) || 1;
     const next = [...el.querySelectorAll<HTMLElement>(".tl-lb.placed")].map((e) => {
       const r = e.getBoundingClientRect();
       return { x: Math.round((r.left - r0.left) / k) - 3, y: Math.round((r.top - r0.top) / k), w: Math.round(r.width / k) + 6, h: Math.round(r.height / k) };
     });
     setKo((o) => (JSON.stringify(o) === JSON.stringify(next) ? o : next));
-  }, [curLinks, key, placed]);
+  }, [curLinks, key, placed, hasCard]);
 
-  // Slice 2 critic gap 5: both scroll edges fade the same way, and only while there is more beyond them.
+  // Slice 2 critic gap 5: both scroll edges fade the same way, and only while there is more beyond them. The scroll
+  // position is kept too, so a link curve to a row out of view can stop at the fade (critic r2 gap 2).
   const [edges, setEdges] = useState({ top: false, end: true });
+  const [view, setView] = useState({ top: 0, h: BOTTOM + 4 - SCROLL_TOP });
   const onScroll = () => {
     const b = win.current;
     if (!b) return;
     const next = { top: b.scrollTop > 2, end: b.scrollTop + b.clientHeight < b.scrollHeight - 2 };
     setEdges((o) => (o.top === next.top && o.end === next.end ? o : next));
+    setView((o) => (o.top === b.scrollTop && o.h === b.clientHeight ? o : { top: b.scrollTop, h: b.clientHeight }));
   };
 
   // An open school out of the window (opened from the globe or a link) is scrolled into view.
@@ -197,10 +212,11 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
       <ol className="tl-eras" aria-hidden="true">
         {bands.map((b) => {
           // A narrow band takes its short name (philosophy). Music's compressed "Before 1900" (L63) keeps its name at every
-          // width, on two lines when it must, also beside an open card (slice 2 critic gap 6, F4).
+          // width, also beside an open card (slice 2 critic gap 6, F4): on one line, ending 10 px short of its divider and
+          // running back over the axis's left margin where the band is narrower than the name (critic r2 gap 5).
           const text = b.w < WIDE || (hasCard && b.w < 200) ? b.short : b.name;
           const narrow = b.w < 100;
-          return <li key={b.name} className={narrow ? "narrow" : undefined} style={{ left: b.x + (narrow ? 6 : 10), top: TOP - 34, maxWidth: b.w - (narrow ? 8 : 20) }}>{text}</li>;
+          return <li key={b.name} className={narrow ? "narrow" : undefined} style={narrow ? { left: b.x + b.w - 10, top: TOP - 34 } : { left: b.x + 10, top: TOP - 34, maxWidth: b.w - 20 }}>{text}</li>;
         })}
       </ol>
       <ol className="tl-ticks" aria-hidden="true">
@@ -228,9 +244,18 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
           {ko.map((b, i) => <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx="4" fill="#000" />)}
         </mask>
         <g mask="url(#tl-ko)">
-          {curLinks.map((l) => (
-            <path key={`${l.from}-${l.to}`} className={l.type === "built" || l.type === "fused" ? "lk" : l.type === "against" ? "lk against" : "lk mixed"} d={curve(l.from, l.to)} />
-          ))}
+          {/* slice 2 critic r2 gap 2: with a card open there are no curves (a hub's 18 crossed every name between); the linked
+              rows stay lit with their relation word and the card's "One thread away" lists them. Hover keeps them. */}
+          {!hasCard && curLinks.map((l) => {
+            const c = curve(l.from === cur ? l.to : l.from, cur!);
+            if (!c) return null;
+            return (
+              <g key={`${l.from}-${l.to}`}>
+                <path className={l.type === "built" || l.type === "fused" ? "lk" : l.type === "against" ? "lk against" : "lk mixed"} d={c.d} />
+                {c.more && <path className="lk-more" d={`M${(c.more.x - 4).toFixed(1)} ${(c.more.y + (c.more.up ? 3 : -3)).toFixed(1)}l4 ${c.more.up ? -5 : 5}l4 ${c.more.up ? 5 : -5}`} />}
+              </g>
+            );
+          })}
         </g>
       </svg>
       <ol className="tl-rows" onKeyDown={onKeyDown} aria-label={words.timelineList}>
@@ -244,8 +269,7 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
           const from = side === "start" && widths ? g.xs + GAP + lw + 8 : g.xs;
           const rootsEnd = side === "before" && widths ? g.xs - GAP - lw - 8 : g.xs;
           // a name after its bar pushes the faint tail on past the name (and its link word, when one shows)
-          // shortcut: the link word's width is a fixed 110 px guess, measure it if a longer relation word is added
-          const tailFrom = side === "after" && widths ? g.xe + GAP + lw + 8 + (verbOf.has(id) ? 110 : 0) : Math.max(g.xe, from);
+          const tailFrom = side === "after" && widths ? g.xe + GAP + lw + 8 + (verbOf.has(id) ? VERB_ROOM : 0) : Math.max(g.xe, from);
           const cls = ["tb", st === "started" && "v", st === "explored" && "v xp", id === cur && "cur", lit.has(id) && "lit", r.span.open && "open"].filter(Boolean).join(" ");
           const when = whenOf(s);
           return (
@@ -277,7 +301,7 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
                     {traditionOf(s) && <small className="tag">{traditionOf(s)}</small>}
                   </span>
                   {/* F1: how a linked row relates to the current one, in the globe's words, so a later genre can't read as a parent */}
-                  {verbOf.get(id) && <small className="tl-vb">{verbOf.get(id)}</small>}
+                  {verbOf.get(id) && (side !== "before" || g.xs - GAP - lw - VERB_ROOM >= 4) && <small className="tl-vb">{verbOf.get(id)}</small>}
                 </span>
               </button>
             </li>

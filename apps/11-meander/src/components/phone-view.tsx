@@ -136,26 +136,35 @@ export function PhoneView({ nav }: { nav: Nav }) {
     body = (
       <>
         <h1 tabIndex={-1} ref={heading} className="sr-only">{words.listTitle}</h1>
+        {/* slice 2 critic r2 gap 3: the list reads as the whole map's groups, titled as on the laptop, in the phone
+            timeline's look (serif group headings, the same dots and lines) */}
+        <div className="gt-phone">
+          <h2>{field.families.length ? "Genre groups" : "Eras"}</h2>
+          <p>Tap one to find it on the globe</p>
+        </div>
         {groupsOf(field).map((g) => {
           const inGroup = [...g.schools].sort(byTime);
           if (!inGroup.length) return null;
           return (
-            <section key={g.id} className="fam" aria-label={g.name}>
-              <h2 className="famh">
+            <section key={g.id} className="fam tl-era" aria-label={g.name}>
+              <h3 className="psec famh">
                 <button type="button" aria-pressed={picked === g.id} data-group={g.id} onClick={() => pickGroup(g.id, g.schools.map((m) => m.id))}>
                   {g.name}<span className="sr-only">, show on the globe</span>
                 </button>
-              </h2>
-              <ul className="prog famlist">
+              </h3>
+              <ul className="field-list tlp famlist">
                 {inGroup.map((s) => {
-                  const st = states.get(s.id);
+                  const v = mark(s.id);
                   return (
                     <li key={s.id}>
-                      <button type="button" onClick={() => openSchool(s.id)}>
-                        <i className={st === "new" || !st ? "new" : st} aria-hidden="true" />
-                        <span className="nm">{nameOf(s)}{st && st !== "new" && <span className="sr-only">, {label(s.id)}</span>}</span>
-                        {/* the short range, always on its own line under the name (critic r3); the card keeps the full text */}
-                        <span className="ct long">{shortWhenOf(s)}</span>
+                      <button type="button" className={v} onClick={() => openSchool(s.id)}>
+                        <i aria-hidden="true" />
+                        <span>
+                          <b>{nameOf(s)}</b>
+                          {/* the short range, under the name (critic r3); the card keeps the full text */}
+                          <small>{shortWhenOf(s)}</small>
+                          {v && <span className="sr-only">, {label(s.id)}</span>}
+                        </span>
                       </button>
                     </li>
                   );

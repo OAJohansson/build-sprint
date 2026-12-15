@@ -75,3 +75,18 @@ Gaps, in order:
 5. The scroll window's two edges disagree (hard clip at the top, fade at the bottom), and at the bottom the left 55% of the screen is empty.
 6. Naming: "Earlier" here but "Before 1900" there; mixed band-name forms; the 60s band misses its tick; no break mark at 1900; the Jazz card has no title.
 Keep: the Classical group view, and the phone timeline.
+
+## Slice 2, round 2 (15 Dec): 7/10 (+1)
+
+Clutter 1/2, hierarchy 1/2, legibility 2/2 (+1), feel 2/2, copy 1/2.
+- **Fixed:** the Jazz and House rings ("now the best screen"); the pre-1900 band; the band names; both scroll edges; the key.
+- **Not moved:** the globe overview.
+- **Worse:** the phone globe's line mesh.
+
+Gaps, most important first:
+1. The resting globe is a hairball on laptop and phone. Hide the lines at rest and give about 10–12 anchors more weight. This is the owner's call, because it changes the approved resting globe.
+2. On the timeline, the connector curves of an open card stop in mid-air.
+3. The phone globe and the list under it don't match: the list opens with Classical, and its heading and dot style differ from the timeline's.
+4. The timeline label rule changes three times.
+5. The key's wording; "BEFORE 1900" touches its divider and wraps.
+6. The empty left of the timeline when scrolled to the end (lowest priority).

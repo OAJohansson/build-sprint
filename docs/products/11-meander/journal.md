@@ -297,3 +297,5 @@ For the shared pages (knowledge bank, problems, learnings, process changes), wri
 - **Slice 2 last toil (15 Dec):** T132–T134, commit 2aeb271; all checks 0. Known: in Jazz's card view its curves are hidden where they cross the first band's names. Slice 2 stops at 8/10; the remaining 2 points wait on the owner's resting-lines call.
 - **Owner: hide lines at rest (L79, 15 Dec).** Engineer builds it, then one critic pass on the resting globe.
 - **Slice 2 done (15 Dec):** critic 9/10 after L79; last toil T136–T140 (d2b5693). PM re-ran all checks at 0 (rim-spin, ring-threads, timeline-labels, hover-lines over 69, tap-phone ≥ 57 px) and spot-checked three philosophy schools (S9 pass). Evals S1, S2, S4, S8, S9 filled. Fresh preview next for the owner's final review.
+- **Preview for final review (15 Dec):** https://meander-r2apdjs5x-mimirswell.vercel.app (built from 5d12f4c).
+

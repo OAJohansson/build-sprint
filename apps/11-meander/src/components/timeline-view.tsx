@@ -76,8 +76,10 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
   const innerH = TOP - SCROLL_TOP + rowH * rows.length + 12;
   const geo = useMemo(
     () => rows.map((r) => {
-      const xs = scale(r.span.from), xe = Math.max(scale(r.span.to), xs + MIN_BAR);
-      return { xs, xe, xr: r.span.roots != null ? scale(r.span.roots) : null, xt: r.span.tail != null ? scale(r.span.tail) : null };
+      // one line weight (slice 2 critic r4): a genre still played runs as one line to today (no thick first-ten-years
+      // part); one that ended stops at its end
+      const xs = scale(r.span.from), xe = Math.max(scale(r.span.tail ?? r.span.to), xs + MIN_BAR);
+      return { xs, xe, xr: r.span.roots != null ? scale(r.span.roots) : null, xt: null as number | null };
     }),
     [rows, scale],
   );
@@ -100,7 +102,9 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
       // its name by the dot (20th-century classical's runs a century)
       const ended = !r.span.present && r.span.tail == null && !r.span.open;
       const afterFits = geo[i].xe + GAP + widths[r.item.id] <= x1 - 4;
-      map[r.item.id] = r.era > 0 && room[i] ? "before" : ended && afterFits ? "after" : "start";
+      // after the bar only for a short ended span (Baroque); a long one (20th-century classical) keeps its name by the dot
+      const short = geo[i].xe - geo[i].xs < 150;
+      map[r.item.id] = r.era > 0 && room[i] ? "before" : ended && short && afterFits ? "after" : "start";
     });
     setSides({ key, map, w: widths });
   }, [key, rows, geo, x1]);
@@ -132,10 +136,9 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
     return `M${f(x0)} ${f(y0)}Q${f(cx)} ${f(cy)} ${f(x1)} ${f(y1)}`;
   };
 
-  // Music only: its solid bars are a genre's years, or its first ten when it is still played (livingAfter); philosophy's
-  // tails mean something else (a living tradition after its classical period) and its key stays for a later round.
+  // Music only (critic r4): one line weight, so the key names only what a line can mean beyond its years.
   const legend = field.id !== "music" ? [] : [
-    ...(rows.some((r) => r.span.tail != null) ? [{ cls: "bar", text: "first ten years, or the whole run if it ended" }, { cls: "tail", text: "still played today" }] : []),
+    ...(rows.some((r) => r.span.tail != null || r.span.present) ? [{ cls: "tail", text: "still played today" }] : []),
     ...(rows.some((r) => r.span.roots != null) ? [{ cls: "roots", text: "roots" }] : []),
   ];
 
@@ -145,7 +148,7 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
   const [ko, setKo] = useState<{ x: number; y: number; w: number; h: number }[]>([]);
   useLayoutEffect(() => {
     const el = inner.current;
-    if (!el || !curLinks.length || hasCard) { setKo((o) => (o.length ? [] : o)); return; }
+    if (!el || !curLinks.length) { setKo((o) => (o.length ? [] : o)); return; }
     const r0 = el.getBoundingClientRect(), k = r0.width / (el.offsetWidth || 1) || 1;
     const next = [...el.querySelectorAll<HTMLElement>(".tl-lb.placed")].map((e) => {
       const r = e.getBoundingClientRect();
@@ -247,9 +250,8 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
           {ko.map((b, i) => <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} rx="4" fill="#000" />)}
         </mask>
         <g mask="url(#tl-ko)">
-          {/* slice 2 critic r2 gap 2: with a card open there are no curves (a hub's 18 crossed every name between); the linked
-              rows stay lit with their relation word and the card's "One thread away" lists them. Hover keeps them. */}
-          {!hasCard && curLinks.map((l) => {
+          {/* slice 2 critic r4: hover and an open card draw the same curves, each dot to dot, only to linked rows in view */}
+          {curLinks.map((l) => {
             const d = curve(l.from === cur ? l.to : l.from, cur!);
             return d && <path key={`${l.from}-${l.to}`} className={l.type === "built" || l.type === "fused" ? "lk" : l.type === "against" ? "lk against" : "lk mixed"} d={d} />;
           })}
@@ -263,10 +265,13 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
           // The bar never runs under its own name (round 4): a name right of the dot pushes the visible bar (or tail) on to
           // just past its end, and a name left of the dot cuts the faint roots line short of it.
           const lw = widths?.[id] ?? 0;
-          const from = side === "start" && widths ? g.xs + GAP + lw + 8 : g.xs;
+          // the link word shows beside the name only where the chart has room for it
+          const showVerb = !!verbOf.get(id) && (side === "before" ? g.xs - GAP - lw - VERB_ROOM >= X0 : (side === "after" ? g.xe : g.xs) + GAP + lw + VERB_ROOM <= x1);
+          // a name right of its dot pushes the line on to just past the name and its link word
+          const from = side === "start" && widths ? g.xs + GAP + lw + 8 + (showVerb ? VERB_ROOM : 0) : g.xs;
           const rootsEnd = side === "before" && widths ? g.xs - GAP - lw - 8 : g.xs;
           // a name after its bar pushes the faint tail on past the name (and its link word, when one shows)
-          const tailFrom = side === "after" && widths ? g.xe + GAP + lw + 8 + (verbOf.has(id) ? VERB_ROOM : 0) : Math.max(g.xe, from);
+          const tailFrom = side === "after" && widths ? g.xe + GAP + lw + 8 + (showVerb ? VERB_ROOM : 0) : Math.max(g.xe, from);
           const cls = ["tb", st === "started" && "v", st === "explored" && "v xp", id === cur && "cur", lit.has(id) && "lit", r.span.open && "open"].filter(Boolean).join(" ");
           const when = whenOf(s);
           return (
@@ -298,7 +303,7 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
                     {traditionOf(s) && <small className="tag">{traditionOf(s)}</small>}
                   </span>
                   {/* F1: how a linked row relates to the current one, in the globe's words, so a later genre can't read as a parent */}
-                  {verbOf.get(id) && (side === "before" ? g.xs - GAP - lw - VERB_ROOM >= X0 : (side === "after" ? g.xe : g.xs) + GAP + lw + VERB_ROOM <= x1) && <small className="tl-vb">{verbOf.get(id)}</small>}
+                  {showVerb && <small className="tl-vb">{verbOf.get(id)}</small>}
                 </span>
               </button>
             </li>

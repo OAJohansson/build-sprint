@@ -533,7 +533,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .tl-key span { display: inline-flex; align-items: center; gap: 8px; }
 .tl-key i { display: inline-block; width: 22px; }
 .tl-key i.bar { height: 3px; border-radius: 2px; background: rgba(233, 226, 212, 0.42); }
-.tl-key i.tail { height: 1.5px; background: rgba(233, 226, 212, 0.3); }
+.tl-key i.tail { height: 2px; background: rgba(233, 226, 212, 0.36); }
 .tl-key i.roots { height: 0; border-top: 1px dashed rgba(233, 226, 212, 0.5); }
 .tl-ticks li { position: absolute; transform: translateX(-50%); font-size: 13px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* the rows' window (T102): at rest it is only a frame (nothing clips); with more rows than room it scrolls under the
@@ -550,7 +550,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .tb:active { transform: none; }
 .tb:focus-visible { outline: none; }
 .tb > i, .tb .tl-lb { position: absolute; top: 0; }
-.tb .bar { height: 3px; margin-top: -1.5px; border-radius: 2px; background: rgba(233, 226, 212, 0.42); transition: background-color 160ms ease, opacity 160ms ease; }
+/* one line weight (slice 2 critic r4): a span is one line, to today when still played */
+.tb .bar { height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(233, 226, 212, 0.36); transition: background-color 160ms ease, opacity 160ms ease; }
 /* a span with no end ("from 335 BCE") fades out instead of stopping */
 .tb.open .bar { background: linear-gradient(90deg, rgba(233, 226, 212, 0.42) 60%, rgba(233, 226, 212, 0)); }
 /* a living tradition after its classical period: a faint tail on to the present */

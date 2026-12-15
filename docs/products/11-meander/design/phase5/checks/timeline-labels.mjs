@@ -8,7 +8,7 @@
 //   ticks    year labels that overlap
 //   curves   a link curve visibly through a row's name (points under the curves' knockout don't count), or one that
 //            ends in mid-air: each must run from the hovered row's dot to a linked row's dot, both clear of the
-//            window's fades (critic r3 gap 2: none to rows out of view); with a card open, none
+//            window's fades (critic r3 gap 2: none to rows out of view), the same with a card open (r4)
 //   offstage a name or heading outside the chart (the axis's span), a heading wrapped to two lines or within 6 px of
 //            its divider
 // Views: music and philosophy with nothing open, music with a card open (jazz, trip hop, baroque, house music) and
@@ -57,7 +57,8 @@ for (const v of views) for (const at of ["top", "mid", "end"]) {
     for (let i = 0; i < seen.length; i++) for (let j = i + 1; j < seen.length; j++) if (over(seen[i].box, seen[j].box)) names.push(`${seen[i].id} / ${seen[j].id}`);
     for (const r of rows) {
       if (!r.nm) continue;
-      for (const k of r.t.querySelectorAll(".bar, .tail, .roots")) { const kb = R(k); kb.y -= 1; kb.h = Math.max(kb.h, 2); if (over(r.nm, kb, 1)) ownbar.push(`${r.id} over its ${k.className}`); }
+      // the name and its link word
+      for (const k of r.t.querySelectorAll(".bar, .tail, .roots")) { const kb = R(k); kb.y -= 1; kb.h = Math.max(kb.h, 2); if (over(r.nm, kb, 1) || (r.box && over(r.box, kb, 1))) ownbar.push(`${r.id} over its ${k.className}`); }
     }
     // ended spans (no tail, a fixed end) must show a bar of 10 px or more
     for (const r of rows) {
@@ -93,7 +94,6 @@ for (const v of views) for (const at of ["top", "mid", "end"]) {
     const svg = tl.querySelector(".tl-lks"), sr = svg.getBoundingClientRect();
     const ko = [...svg.querySelectorAll('mask rect[fill="#000"]')].map((r) => ({ x: sr.left + +r.getAttribute("x"), y: sr.top + +r.getAttribute("y"), w: +r.getAttribute("width"), h: +r.getAttribute("height") }));
     const paths = [...svg.querySelectorAll("path.lk")];
-    if (card && paths.length) curves.push(`${paths.length} curves with a card open`);
     const dot = (id) => { const m = tl.querySelector(`.tb[data-id="${id}"] .mk`).getBoundingClientRect(); return { x: m.left + m.width / 2, y: m.top + m.height / 2 }; };
     const near = (a, c, d) => Math.hypot(a.x - c.x, a.y - c.y) <= d;
     const ends = new Set(rows.filter((r) => r.t.classList.contains("lit")).map((r) => r.id));
@@ -103,7 +103,7 @@ for (const v of views) for (const at of ["top", "mid", "end"]) {
       if (!cur || !near(a, dot(cur), 3)) curves.push(`curve starts away from the current dot`);
       const atDot = [...ends].some((id) => near(z, dot(id), 3));
       if (!atDot) curves.push(`curve ends in mid-air at ${Math.round(z.x)},${Math.round(z.y)}`);
-      if ([a, z].some((q) => q.y < win.top + 25 || q.y > win.bottom - 25)) curves.push(`curve end inside the fade`);
+      if (tl.querySelector(".tl-win.scrolls") && [a, z].some((q) => q.y < win.top + 25 || q.y > win.bottom - 25)) curves.push(`curve end inside the fade`);
     }
     for (const path of paths) {
       const len = path.getTotalLength(), hit = new Set();

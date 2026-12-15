@@ -164,3 +164,4 @@ previous gate is passed. Full detail in `kickoff-source.md`.
 - Progress dots on Make's Drums tab (kick, clap, hats), each filling when the row passes a closeness bar or is saved: "which drum is next?" (U8 slice 1 test, 15 Dec).
 - "What's left in the top" line in Make's tab bar (chords ✓ · lead – · pads –), filling as rows are saved (U9 slice 2 test, 15 Dec).
 - Owned songs: "carry on in Make" from the row, and a "17 to fill → 9 to fill" cell per song from its rebuild (U10 slice 3 test, 15 Dec).
+- Owned songs' parts as FLAC in a worker (about 40–55 % smaller, lossless) if the ~1.4 MB per second bites (15 Dec).

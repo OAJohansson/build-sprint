@@ -358,7 +358,7 @@ export function MakeRoom(p: RoomProps) {
   return (
     <div className={s.room} data-rail={railFolded ? "folded" : undefined}>
       <section className={s.synth} aria-label={`Make ${family === "bass" ? `a ${name}` : family === "drums" ? "drums" : family}`}>
-        <div className={s.fam} role="tablist" aria-label="What to make">
+        <div className={s.fam} data-sticky-fam="" role="tablist" aria-label="What to make">
           {FAMILIES.map((f) => (
             <button key={f.id} role="tab" aria-selected={family === f.id} className={s.famTab} onClick={() => p.onFamily(f.id)}>
               <i style={{ background: f.color }} aria-hidden />{f.name}{f.id === "melody" && !MELODY_ON && <em>next</em>}

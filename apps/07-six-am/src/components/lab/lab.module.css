@@ -955,3 +955,25 @@
 /* U12-2: a tip near the right edge opens leftward from its control. */
 .tipWrap[data-place="belowEnd"] { position: relative; }
 .tipWrap[data-place="belowEnd"] .tip { right: -6px; left: auto; top: calc(100% + 10px); }
+
+/* Phase 8 final3 (tester 2): the part tabs and "Ask the Mentor" stay in view while the room scrolls;
+   the Melody rows stick under them. */
+.synth { --padT: clamp(10px, 1.8vh, 20px); --famStick: calc(52px - var(--padT)); padding-top: var(--padT); }
+.fam { position: sticky; top: calc(-1 * var(--padT)); z-index: 6; background: var(--bg); }
+/* Phase 8 final3 (tester 3): the Vocals blocks are the palest colour, so the shade outside the loop
+   is deeper there to read as dimmed like the other lanes. */
+.lane[data-part="vocals"] .outShade { background: rgba(19, 17, 16, .82); }
+.lane[data-part="vocals"] .outShade[data-mid] { background: rgba(19, 17, 16, .45); }
+/* Phase 8 final3 (critic b): the amber loop line sits on the section row's bottom edge in every case,
+   drawn by the loop band, never through the section's name. */
+.sec[aria-pressed="true"], .sec[data-looped] { box-shadow: none; }
+.loopBand { box-shadow: inset 0 -2px 0 var(--gold); }
+/* Phase 8 final3 (critic d): the reserved band above Vocals is tinted like the aid rows it stands in
+   for (label #161311, lane rgba(0,0,0,.12) over the page), with no rule on top (a 1px shadow covers
+   the row above's bottom line). */
+.lh[data-pad] { background: #161311; border-right: 1px solid var(--line); box-shadow: 0 -1px 0 #161311; }
+.lane[data-pad] { background: rgba(0,0,0,.12); box-shadow: 0 -1px 0 #110f0e; }
+/* Phase 8 final3 (critic e): the copy icon's label shows on hover anywhere on its 24 px button, at once,
+   above the rows that follow. */
+.pgCopy { position: relative; z-index: 6; }
+.pgCopy:hover .tip, .pgCopy:focus-visible .tip { visibility: visible; opacity: 1; transition: none; }

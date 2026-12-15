@@ -72,7 +72,8 @@ export function ChordTiles({ v, from, bars, onOpen }: { v: View; from: number | 
 export function reveal(el: HTMLElement | null) {
   if (!el) return;
   const rows = document.querySelector<HTMLElement>("[data-sticky-rows]"), ab = document.querySelector<HTMLElement>("[data-sticky-ab]");
-  el.style.scrollMarginTop = `${(rows?.offsetHeight ?? 0) + 8}px`;
+  const fam = document.querySelector<HTMLElement>("[data-sticky-fam]");
+  el.style.scrollMarginTop = `${(rows?.offsetHeight ?? 0) + (fam?.offsetHeight ?? 0) + 8}px`;
   el.style.scrollMarginBottom = `${(ab?.offsetHeight ?? 0) + 8}px`;
   el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
@@ -139,16 +140,17 @@ export function ChordPanel({ m, from, playing, onAsk }: { m: MelodyModel; from: 
           <span>Track</span>
         </button>
         <div className={c.choices} role="group" aria-label="Chords to try">{list.map(card)}</div>
+        {/* Phase 8 (critic): More is a quiet link at the end of the cards, not a third pill. */}
+        {v.keyChords.length > 0 && (
+          <button className={c.moreLink} aria-expanded={v.more} onClick={() => m.setMore(!v.more)} aria-label={v.more ? "Fewer chords" : "More chords that fit this song's key"}>
+            {v.more ? "Fewer" : "More chords"}
+          </button>
+        )}
       </div>
       {/* CS1-6: shown whenever twins exist, before any pick, on by default per bar; CS1-7: the tools stay put, More's cards go under them. */}
       <div className={c.tools}>
         {allBox}
         <span className={c.grow} />
-        {v.keyChords.length > 0 && (
-          <button className={c.chip} aria-expanded={v.more} onClick={() => m.setMore(!v.more)} aria-label={v.more ? "Fewer chords" : "More chords that fit this song's key"}>
-            {v.more ? "Fewer chords" : "More chords"}
-          </button>
-        )}
         <button className={c.chip} onClick={() => m.setPiano(true)} aria-label="Build the chord on a piano"><Piano size={15} aria-hidden /> Piano</button>
         {/* K10: the Mentor explains the open chord (the theory facts come from code, the Mentor writes the words). */}
         {onAsk && cur && m.labChord && (

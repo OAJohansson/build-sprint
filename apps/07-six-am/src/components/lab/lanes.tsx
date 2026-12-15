@@ -305,7 +305,7 @@ function Lane({ x, levels, on, focus, hear, onOnly, onMute, loop, pct, w, seekAt
         </div>
         {status}
       </div>
-      <div className={s.lane} data-st={state} data-focus={f} onClick={seekAt}>
+      <div className={s.lane} data-st={state} data-focus={f} data-part={x.id} onClick={seekAt}>
         {loop && <i className={s.loopShade} style={{ left: pct(loop.from), width: w(loop.from, loop.to) }} />}
         <div className={s.subs}>
           <div className={s.subRow}>

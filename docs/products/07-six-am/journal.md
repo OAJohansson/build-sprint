@@ -981,3 +981,11 @@ data-evals (`-grade.md`): MDX23C DrumSep is the only candidate passing kick and 
 shakers"; quiet snares under dense percussion fail everywhere (L304). Browser gate
 (`-drumsep-webgpu-gate.md`): runs on WebGPU in Chrome on this Mac, fp16 219 MB, ~10 s per 30 s
 loop, output matches the reference (L305). Open: where to host the model file for the live app.
+
+### 11–15 Dec: design (Unfold) and canvas
+
+- Designer built 10 directions; the owner picked one, Unfold (L308), so no 3-way round.
+- Rounds 2–5 with one critic: 5 → 7 → 8 → 8/10 (9 on this phase's own screens; Make's existing
+  workbench holds clutter and feel at 1, out of scope, T264). Rounds stopped (T265).
+- Paused for a usage limit (12–15 Dec); resumed on the owner's yes.
+- Canvas sign-off published with 15 final screens: https://claude.ai/artifact/Q91MmFejgvMzNYUyL9D5BA

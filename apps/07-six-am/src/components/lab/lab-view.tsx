@@ -230,17 +230,18 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     // Chord names and part levels (numbers only, L181, LS1-N1) go onto the saved map together, a
     // few seconds after they change.
-    const saved = { chords: map.chords, partLevels: map.partLevels };
+    const saved = { chords: map.chords, partLevels: map.partLevels, drumLevels: map.drumLevels };
     const save = () => {
       clearTimeout(saveTimer);
       if (local || owned) return; // a test loop's map is made up; a song you own keeps its map in this browser (H7)
       saveTimer = setTimeout(() => { mentorApi(code).putMap({ ...map, ...saved }).catch(() => {}); }, 8000);
     };
     const t = new LabTransport({
-      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, quiet, deckPath: "/deck", roughSplit, own: owned?.src,
+      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, knownDrumLevels: map.drumLevels, quiet, deckPath: "/deck", roughSplit, own: owned?.src,
       onChange: setTs,
       onChords: (cells) => { setChords(cells); saved.chords = cells; save(); },
       onLevels: (lv) => { setLevels(lv); saved.partLevels = lv; save(); },
+      onDrumLevels: (lv) => { saved.drumLevels = lv; save(); },
     });
     tr.current = t;
     try { const saved = Number(sessionStorage.getItem(POS_KEY(map.id))); if (saved > 0) t.seek(saved); } catch { /* storage blocked */ }

@@ -40,6 +40,10 @@ describe("etaText", () => {
     expect(etaText(0.01, 5000)).toBeNull();
     expect(etaText(1, 5000)).toBeNull();
   });
+  it("times itself from where timing started (U10-3)", () => {
+    expect(etaText(0.11, 5000, 0.1)).toBeNull();
+    expect(etaText(0.2, 60_000, 0.1)).toBe("8 min left");
+  });
   it("says minutes from the speed so far", () => expect(etaText(0.25, 60_000)).toBe("3 min left"));
   it("says under a minute near the end", () => expect(etaText(0.95, 300_000)).toBe("under a minute left"));
   it("says about a minute in between", () => expect(etaText(0.5, 70_000)).toBe("about a minute left"));

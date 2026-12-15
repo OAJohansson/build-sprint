@@ -36,11 +36,14 @@ export function jobProgress(stage: Stage, within: number): number {
 
 /**
  * Time left, in the row's words: "2 min left", "about a minute left", "under a minute left"; null
- * until there is a speed to go by (the first 3 %, which includes loading the models).
+ * until there is a speed to go by. The speed is measured from `from` (the progress when timing
+ * started, U10-3: the split times itself from the parts stage on, so a cold model download in the
+ * analysis doesn't skew it) and needs 2 % of progress since then.
  */
-export function etaText(progress: number, elapsedMs: number): string | null {
-  if (!(progress >= 0.03) || progress >= 1 || elapsedMs <= 0) return null;
-  const leftS = (elapsedMs / 1000) * ((1 - progress) / progress);
+export function etaText(progress: number, elapsedMs: number, from = 0): string | null {
+  const done = progress - from;
+  if (!(done >= 0.02) || progress >= 1 || elapsedMs <= 0) return null;
+  const leftS = (elapsedMs / 1000) * ((1 - progress) / done);
   if (leftS < 45) return "under a minute left";
   if (leftS < 90) return "about a minute left";
   return `${Math.round(leftS / 60)} min left`;

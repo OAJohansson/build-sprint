@@ -179,6 +179,14 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
   const ticks = p.sections.filter((x) => ((x.to - x.from) / bars) * px >= 28).map((x) => x.from);
   // A section name that doesn't fit becomes a short code, never an ellipsis (full name in its label).
   const label = (x: LabSection) => (x.label.length * 7.2 + 16 <= ((x.to - x.from) / bars) * px ? x.label : CODES[x.name.toLowerCase()] ?? x.name.slice(0, 3));
+  // U10-4: a section whose name is cut (a short code, or the owned song's "Loop" over it) shows its
+  // full name under the pointer or focus, on the ruler's lower line.
+  const cut = (x: LabSection) => label(x) !== x.label || (!!p.owned && x.label.length * 7.2 + 16 + 46 > ((x.to - x.from) / bars) * px);
+  const [peek, setPeek] = useState<LabSection | null>(null);
+  const peekOn = (x: LabSection) => ({
+    onMouseEnter: () => setPeek(cut(x) ? x : null), onMouseLeave: () => setPeek(null),
+    onFocus: () => setPeek(cut(x) ? x : null), onBlur: () => setPeek(null),
+  });
   // Every 8-bar cell (LS1-5): not heard yet (faint dash), heard without a clear chord (–), or a name.
   const allCells = p.chords.map((name, i) => ({ from: 1 + i * BARS_PER_CHORD, to: Math.min(1 + (i + 1) * BARS_PER_CHORD, bars + 1), name })).filter((c) => c.from <= bars);
   const anyHeard = p.chords.some((c) => c !== null);
@@ -186,7 +194,7 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
   const on = heardParts(p.hear, p.parts.map((x) => x.id));
   const head = <i className={s.playhead} data-catching={p.catching ? "" : undefined} style={{ left: "var(--ph, 0%)" }} />;
   return (
-    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : x.id === "other" ? `minmax(56px, 1fr) 40px repeat(${AID_ROWS}, 44px)` : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
+    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : x.id === "other" ? `minmax(56px, 1fr) 40px repeat(${AID_ROWS}, 46px)` : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
       <div className={s.corner} />
       <div ref={ruler} className={s.ruler} onClick={seekAt} role="slider" tabIndex={0} aria-label="Playhead, bar" aria-valuemin={1} aria-valuemax={bars} aria-valuenow={Math.floor(p.bar)}
         onKeyDown={(e) => {
@@ -198,21 +206,22 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
           p.owned ? (
             <Fragment key={x.from}>
               <button className={s.sec} data-own="" style={{ left: pct(x.from), width: w(x.from, x.to) }} title={`Play from ${x.label}, bar ${x.from}`}
-                onClick={(e) => { e.stopPropagation(); p.onSeek(x.from); }} aria-label={`Play from ${x.label}, bar ${x.from}`}>
+                onClick={(e) => { e.stopPropagation(); p.onSeek(x.from); }} aria-label={`Play from ${x.label}, bar ${x.from}`} {...peekOn(x)}>
                 {label(x)}
               </button>
               {/* T266: "Loop" is its own small button, apart from the name; it shows on hover or focus, and stays while looped. */}
               <button className={s.secLoop} style={{ left: `calc(${pct(x.to)} - 46px)` }} onClick={(e) => { e.stopPropagation(); p.onLoop(x); }}
-                aria-pressed={loopedSection === x} aria-label={`Loop ${x.label}, bars ${x.from} to ${x.to - 1}`} title={`Loop ${x.label}, bars ${x.from}–${x.to - 1}`}>Loop</button>
+                aria-pressed={loopedSection === x} aria-label={`Loop ${x.label}, bars ${x.from} to ${x.to - 1}`} title={`Loop ${x.label}, bars ${x.from}–${x.to - 1}`} {...peekOn(x)}>Loop</button>
             </Fragment>
           ) : (
           <button key={x.from} className={s.sec} style={{ left: pct(x.from), width: w(x.from, x.to) }} title={`Loop ${x.label}, bars ${x.from}–${x.to - 1}`}
-            onClick={(e) => { e.stopPropagation(); p.onLoop(x); }} aria-pressed={loopedSection === x} aria-label={`Loop ${x.label}, bars ${x.from} to ${x.to - 1}`}>
+            onClick={(e) => { e.stopPropagation(); p.onLoop(x); }} aria-pressed={loopedSection === x} aria-label={`Loop ${x.label}, bars ${x.from} to ${x.to - 1}`} {...peekOn(x)}>
             {label(x)}
           </button>
           )
         ))}
         {ticks.map((b) => <span key={b} className={s.num} style={{ left: pct(b) }}>{b}</span>)}
+        {peek && <span className={s.secPeek} aria-hidden style={(peek.from - 1) / bars > 0.7 ? { right: `${(1 - (peek.to - 1) / bars) * 100}%` } : { left: pct(peek.from) }}>{peek.label} · bars {peek.from}–{peek.to - 1}</span>}
         <i className={`${s.playhead} ${s.playheadTop}`} data-catching={p.catching ? "" : undefined} style={{ left: "var(--ph, 0%)" }} />
       </div>
       <div className={s.lhChord}>Chords <small>est.</small></div>

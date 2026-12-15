@@ -47,10 +47,22 @@ export type SaveStatus = "saved" | "saving" | "error";
  *  has no map (a track with no map has no rebuild, L272). */
 async function openRebuild(client: Api, code: string, mapId: string): Promise<Track | null> {
   const id = rebuildTrackId(mapId);
-  try { return await client.get(id); } catch (e) { if (!(e instanceof ApiError && e.status === 404)) throw e; }
+  // Phase 8 slice 3 (H6, H7): a song you own keeps its map in this browser only. U10-5: its drum
+  // hints come from its split drum parts (songs split before drumLevels was saved carry them in song.json).
+  const own = isOwnId(mapId) ? await readSongData(mapId) : null;
+  const ownMap = own ? { ...own.map, drumLevels: own.map.drumLevels ?? own.drums.subLevels.slice(0, 3) } : null;
+  try {
+    const t = await client.get(id);
+    // A rebuild made before U10-5: its hints are refreshed from the split parts (same sections only).
+    const rb = t.doc.rebuild;
+    if (ownMap && rb) {
+      const fresh = rebuildDoc(ownMap).rebuild!.sections;
+      if (fresh.length === rb.sections.length && fresh.every((x, i) => x.start === rb.sections[i].start && x.bars === rb.sections[i].bars)) t.doc = { ...t.doc, rebuild: { ...rb, sections: fresh } };
+    }
+    return t;
+  } catch (e) { if (!(e instanceof ApiError && e.status === 404)) throw e; }
   let map;
-  // Phase 8 slice 3 (H6, H7): a song you own keeps its map in this browser only.
-  if (isOwnId(mapId)) map = (await readSongData(mapId))?.map;
+  if (ownMap) map = ownMap;
   else try { map = await mentorApi(code).map(mapId); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
   if (!map) return null;
   return client.save(id, `${shortTitle(map.title || "Untitled")}, rebuilt`.slice(0, 80), rebuildDoc(map));

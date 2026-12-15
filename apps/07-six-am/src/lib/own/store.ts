@@ -184,6 +184,14 @@ export async function measureSong(id: string) {
  * be split again without choosing the file); a kept song whose parts are gone says so.
  */
 export async function checkSongs(ns: OwnNs, running: string | null) {
+  // U10-6: a folder no row points to (a removal the closing page didn't finish) is deleted.
+  try {
+    const ids = new Set(readSongs(ns).map((x) => dirName(x.id)));
+    const dir = await nsDir(ns);
+    const stray: string[] = [];
+    for await (const [name] of (dir as unknown as { entries(): AsyncIterable<[string, FileSystemHandle]> }).entries()) if (!ids.has(name)) stray.push(name);
+    for (const name of stray) await dir.removeEntry(name, { recursive: true }).catch(() => {});
+  } catch { /* no OPFS: nothing to sweep */ }
   for (const s of readSongs(ns)) {
     if (s.id === running) continue;
     if (s.state === "splitting") patchSong(ns, s.id, { state: "stopped", bytes: await measureSong(s.id) });

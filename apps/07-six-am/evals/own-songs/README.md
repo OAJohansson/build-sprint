@@ -48,5 +48,18 @@ Rebuild (`/?rebuild=own:sb:<id>`) needs the sandbox access code (`test-code` on 
 | The parts: bass, other, vocals, kick, claps, hats, rest (`*.pcm`, 16-bit stereo 44.1 kHz) | OPFS `<ns>/<id>/` | never |
 | Analysis, map, drum method, per-bar levels (`song.json`, numbers) | OPFS `<ns>/<id>/` | never |
 | The list (name, size, tempo, key, styles) | localStorage `07-six-am:<ns>:songs` | never |
-| A rebuild of the song (sections, the song's id, title) | the Studio's tracks (server), as any rebuild | yes, numbers only |
-| Mentor questions in its Lab | the Mentor (server), as for any song | yes, numbers only |
+| A rebuild of the song | the Studio's tracks (server), as any rebuild | yes: see below |
+| Mentor questions in its Lab | the Mentor (server), as for any song | yes: see below |
+
+### Exactly what reaches the server for a song you own
+
+No audio, no file and no map file ever leave the browser. The song's name (its file name without the extension) and id do, in these requests (slice 3 grade, 15 Dec, plus the Lab question path read from the code):
+
+| Request | What it carries |
+| --- | --- |
+| `GET /api/sounds?source=own:<id>&part=bass\|drums\|other` | the song's id in the query string (Make's sound list for the song) |
+| `GET /api/mentor?thread=lab:own:<id>` | the song's id in the query string (its Mentor thread) |
+| `POST /api/mentor` with `job: "lab"` (only when the owner asks a question in its Lab) | the question and, as for any song, the song's analysis (the song's id as `url`, its name as `title`, duration, tempo, key, style and energy numbers) and the Lab's numbers (part, bar, loop, chord names, per-bar levels) |
+| `POST /api/mentor` with `job: "learn"` (only if a genre was typed, sent on page hide) | the typed genre note with the song's name |
+| `GET /api/tracks?id=<uuid>` | the rebuild's track id |
+| `PUT /api/tracks?id=<uuid>` (about 1.8 kB JSON) | the rebuild: its name, the song's name + ", rebuilt" (e.g. "Night Drive, rebuilt"; the owner confirms keeping it at the final review, L326), bars, bpm, key, the ten lanes, `analysisId` and `mapId` = the song's id, the section markers, and per section its name, start, bars, `has` (the parts the original has there) and `split` |

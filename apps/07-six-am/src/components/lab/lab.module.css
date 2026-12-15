@@ -837,3 +837,9 @@
 .secLoop[aria-pressed="true"] { color: var(--gold); border-color: rgba(242,177,52,.5); }
 .secLoop:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .secLoop { transition: none; } }
+/* U10-8: aid rows are 46 px (descenders of the second line fit at 1280); the empty third row under a
+   two-part aid is quiet: the page's own background, no column rule. */
+.lh[data-pad] { background: var(--bg); border-right-color: transparent; }
+.lane[data-pad] { background: none; }
+/* U10-4: a cut section's full name, on the ruler's lower line while it is pointed at or focused. */
+.secPeek { position: absolute; bottom: 2px; z-index: 3; padding: 0 6px; font: 400 11px/16px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; white-space: nowrap; pointer-events: none; }

@@ -63,6 +63,9 @@ export const runningId = () => running?.state.id ?? null;
 export const queuedIds = () => queue.map((q) => q.id);
 
 class Cancelled extends Error {}
+class TooShort extends Error {}
+/** U10-2: the shortest file Six AM splits. */
+export const MIN_SECONDS = 10;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const stemOf = (name: string) => name.replace(/\.[^.]+$/, "");
 
@@ -134,6 +137,10 @@ async function next() {
     if (e instanceof Cancelled) {
       await removeSongFiles(q.id);
       dropSong(ns, q.id);
+    } else if (e instanceof TooShort) {
+      // Nothing to split again: the kept copy goes too; the row says why and offers Remove only.
+      await removeSongFiles(q.id);
+      patchSong(ns, q.id, { state: "failed", error: "short", bytes: 0 });
     } else {
       // The parts made so far are deleted; the kept copy stays for "Split again".
       await removePartsOnly(q.id);
@@ -160,11 +167,15 @@ async function run(r: Running) {
   const ns = r.ns, signal = r.abort.signal;
   const check = () => { if (signal.aborted) throw new Cancelled(); };
   let stageAt = performance.now();
+  // U10-3: no time left until the split has timed itself: from the parts stage on (the analysis can
+  // include a first-time model download, ~48 s cold against ~2-7 s warm).
+  let timing: { at: number; from: number } | null = null;
   const stage = (s: Stage, within = 0) => {
     if (s !== r.state.stage) { r.state.ms[r.state.stage] = Math.round(performance.now() - stageAt); stageAt = performance.now(); }
     r.state.stage = s;
     r.state.progress = jobProgress(s, within);
-    r.state.left = etaText(r.state.progress, performance.now() - r.state.startedAt);
+    if (!timing && s === "parts") timing = { at: performance.now(), from: r.state.progress };
+    r.state.left = timing ? etaText(r.state.progress, performance.now() - timing.at, timing.from) : null;
     emit();
   };
   const dir = await songDir(id, true);
@@ -177,6 +188,8 @@ async function run(r: Running) {
   check();
   const n = ch[0].length, durationSec = n / RATE;
   patchSong(ns, id, { durationSec });
+  // U10-2: a clip shorter than this can't be mapped or split (htdemucs works on 7.8 s windows, a map needs bars).
+  if (durationSec < MIN_SECONDS) throw new TooShort();
   // Room on this computer: the parts (7 stored + the drums part while it's split) beside what's kept.
   const need = partBytes(n) * 8;
   const est = await navigator.storage.estimate?.().catch(() => null);
@@ -297,7 +310,7 @@ async function run(r: Running) {
   stage("save");
   const data: OwnSongData = {
     version: 1,
-    map: { ...map, partLevels: levels.levels.map((a) => [...a]), chords: [...chords.cells] },
+    map: { ...map, partLevels: levels.levels.map((a) => [...a]), chords: [...chords.cells], drumLevels: subLevels.levels.slice(0, 3).map((a) => [...a]) },
     analysis, frames: n, rate: RATE,
     drums: { method, why, subLevels: subLevels.levels.slice(0, 4).map((a) => [...a]) },
   };

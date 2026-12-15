@@ -177,6 +177,10 @@ export type TransportOptions = {
   knownLevels?: PartLevels | null;
   /** The separated parts' levels per bar changed (numbers only; save them with the map if wanted). */
   onLevels?: (levels: PartLevels) => void;
+  /** U10-5: the drum split's parts (kick, claps, hats) per bar, already known from the saved map. */
+  knownDrumLevels?: (number | null)[][] | null;
+  /** U10-5: a loop's drums were split by the model: kick, claps and hats per bar (numbers only; save with the map). */
+  onDrumLevels?: (levels: (number | null)[][]) => void;
 };
 
 export class LabTransport {
@@ -196,6 +200,9 @@ export class LabTransport {
   private error: string | null = null;
   private chordCells: ChordCells;
   private barLevels: BarLevels;
+  /** U10-5: the split drum parts' levels per bar (rows kick, claps, hats, rest), where a loop was split. */
+  private drumBars: BarLevels;
+  private drumRun = 0;
   private deckStoppedAt: number | null = null;
   private wasCatching = false;
   private lastKey = "";
@@ -235,6 +242,7 @@ export class LabTransport {
   constructor(private o: TransportOptions) {
     this.chordCells = new ChordCells(o.bars, o.bpm, o.originSec, o.knownChords);
     this.barLevels = new BarLevels(o.bars, o.bpm, o.originSec, o.knownLevels);
+    this.drumBars = new BarLevels(o.bars, o.bpm, o.originSec, o.knownDrumLevels);
     this.deck = new DeckRemote(o.url, (s) => this.onDeck(s));
     this.timer = setInterval(() => this.poll(), POLL_MS);
     if (o.own) {
@@ -1173,6 +1181,10 @@ export class LabTransport {
         if (!res) return;
         if (!alive() || !this.live) { res.parts.forEach((a) => a.fill(0)); return; }
         const ctx = this.live.ctx;
+        // U10-5: where the model split the drums, Rebuild's drum hints come from these parts.
+        if (res.method === "model" && this.drumBars.add(res.parts, 0, res.parts[0].length, l.startMs / 1000, src.sampleRate, ++this.drumRun).length) {
+          this.o.onDrumLevels?.(this.drumBars.levels.slice(0, 3).map((a) => [...a]));
+        }
         d.audio = [0, 1, 2, 3].map((p) => {
           const b = ctx.createBuffer(2, res.parts[p * 2].length, src.sampleRate);
           b.copyToChannel(res.parts[p * 2], 0);

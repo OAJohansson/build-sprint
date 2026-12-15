@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { energyLabel, brightnessLabel, formatDuration, keyLabel, pct } from "@/lib/ears/labels";
 import { styleLabels } from "@/lib/ears/styles";
-import { ACCEPT, addOwnFile, cancelJob, getJob, queuedIds, runningId, splitAgain } from "@/lib/own/job";
+import { ACCEPT, addOwnFile, cancelJob, getJob, MIN_SECONDS, queuedIds, runningId, splitAgain } from "@/lib/own/job";
 import { formatSize, totalBytes } from "@/lib/own/size";
 import { checkSongs, dropSong, readSongs, removeSongFiles, songFiles, type OwnNs, type OwnSong } from "@/lib/own/store";
 import a from "@/components/analyse/analyse.module.css";
@@ -17,7 +17,8 @@ import o from "./own.module.css";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 const UNDO_MS = 6000;
-const KEPT_TIP = "Kept in this browser, on this computer. Nothing is uploaded.";
+// U10-1: why a 63 MB WAV takes 505 MB: the copy of the file plus 7 split parts, each as big as an uncompressed WAV of the song.
+const KEPT_TIP = "Kept in this browser, on this computer: each song is a copy of your file plus its 7 split parts, each as big as an uncompressed WAV of the song. Nothing is uploaded.";
 
 declare global {
   interface Window {
@@ -39,7 +40,7 @@ declare global {
   }
 }
 
-// shortcut: the Undo moment lives in this page; leaving during it keeps the song (it is removed only after 6 s here).
+// shortcut: the Undo moment lives in this page; leaving or reloading during it finishes the removal (U10-6), and a folder whose delete the closing page cut short is swept on the next load. Move Undo into a store if it should survive a reload.
 export function OwnSongs({ ns, onOpen }: { ns: OwnNs; onOpen?: (id: string) => void }) {
   const songs = useOwnSongs(ns);
   const job = useOwnJob();
@@ -95,8 +96,23 @@ export function OwnSongs({ ns, onOpen }: { ns: OwnNs; onOpen?: (id: string) => v
     undoTimer.current = setTimeout(() => { finishRemove(s.id); setRemoved(null); }, UNDO_MS);
   };
   const undo = () => { if (undoTimer.current) clearTimeout(undoTimer.current); setRemoved(null); };
-  useEffect(() => () => { if (undoTimer.current) clearTimeout(undoTimer.current); }, []);
-  // Leaving the page during the Undo moment keeps the song (nothing is deleted by surprise).
+  // U10-6: leaving or reloading during the Undo moment finishes the removal (it doesn't come back).
+  // The row goes from the list at once (localStorage, synchronous); a folder whose delete didn't
+  // finish before the page went is swept on the next load (checkSongs).
+  const removedRef = useRef(removed);
+  useEffect(() => { removedRef.current = removed; }, [removed]);
+  useEffect(() => {
+    const flush = () => {
+      const r = removedRef.current;
+      if (!r) return;
+      if (undoTimer.current) clearTimeout(undoTimer.current);
+      dropSong(ns, r.id);
+      void removeSongFiles(r.id);
+      removedRef.current = null;
+    };
+    addEventListener("pagehide", flush);
+    return () => { removeEventListener("pagehide", flush); flush(); };
+  }, [ns]);
 
   const open = (id: string) => { if (onOpen) onOpen(id); else router.push(`/map?id=${encodeURIComponent(id)}`); };
 
@@ -198,6 +214,7 @@ function SongRow({ s, n, job, queued, onOpen, onRemove }: { s: OwnSong; n: numbe
     );
   } else if (queued) status = <span className={a.muted}>Waiting to split</span>;
   else if (s.state === "stopped") status = <span className={a.muted}>Split stopped when the page closed · <button type="button" className={a.actBtn} onClick={(e) => { e.stopPropagation(); splitAgain(s.id); }}>Split again</button></span>;
+  else if (s.state === "failed" && s.error === "short") status = <span className={a.failed}>Too short to split (under {MIN_SECONDS} s)</span>;
   else if (s.state === "failed") {
     status = (
       <span title={s.error}>
@@ -217,35 +234,28 @@ function SongRow({ s, n, job, queued, onOpen, onRemove }: { s: OwnSong; n: numbe
     >
       <span className={cx(a.num, a.idx)} role="gridcell">{n}</span>
       <span className={a.track} role="gridcell" title={s.fileName}><b>{s.name}</b></span>
-      {status ? (
-        <>
-          {r && !job ? style(0) : <span role="gridcell" className={a.dim}>{r ? "" : "–"}</span>}
-          <span role="gridcell" className={o.status}>{status}</span>
-          <span className={cx(a.time, a.lo)} role="gridcell">{s.durationSec ? formatDuration(s.durationSec * 1000) : ""}</span>
-          <span className={cx(a.lo, o.sizeCell)} role="gridcell">{s.bytes ? formatSize(s.bytes) : ""}</span>
-          <span role="gridcell" className={o.act}>
-            {busy ? <button type="button" className={cx(a.actBtn, o.tbtn)} onClick={(e) => { e.stopPropagation(); cancelJob(s.id); }}>Cancel</button>
-              : <button type="button" className={cx(a.actBtn, o.rm)} aria-label={`Remove ${s.name}`} onClick={(e) => { e.stopPropagation(); onRemove(); }}>Remove</button>}
-          </span>
-        </>
-      ) : (
-        <>
-          {style(0)}
-          {style(1, true)}
-          <span className={a.bpm} role="gridcell">{r ? r.bpm.toFixed(1) : "–"}</span>
-          <span role="gridcell" className={a.keyCell}>{r ? keyLabel(r.key, r.scale) : "–"}</span>
-          <span role="gridcell">{r ? <Energy value={r.energy} /> : "–"}</span>
-          <span role="gridcell" className={cx(a.muted, a.lo)}>{r ? brightnessLabel(r.brightness) : ""}</span>
-          <span className={cx(a.time, a.lo)} role="gridcell">{formatDuration(s.durationSec * 1000)}</span>
-          <span className={cx(a.lo, o.sizeCell)} role="gridcell">{formatSize(s.bytes)}</span>
-          <span role="gridcell" className={o.act}>
-            <button type="button" className={cx(a.actBtn, o.rm)} aria-label={`Remove ${s.name}`} onClick={(e) => { e.stopPropagation(); onRemove(); }}>Remove</button>
-          </span>
-        </>
-      )}
-      {job ? <span className={a.rowProg} aria-hidden><i style={{ transform: `scaleX(${job.progress})` }} /></span> : null}
+      {/* While splitting (or stopped), the status takes Style and Also; tempo, key, energy and tone
+          fill in as soon as the analysis is done (U10-3). */}
+      {status ? <span role="gridcell" className={o.status}>{status}</span> : <>{style(0)}{style(1, true)}</>}
+      <span className={a.bpm} role="gridcell">{r ? r.bpm.toFixed(1) : <span className={a.dim}>–</span>}</span>
+      <span role="gridcell" className={a.keyCell}>{r ? keyLabel(r.key, r.scale) : <span className={a.dim}>–</span>}</span>
+      <span role="gridcell">{r ? <Energy value={r.energy} /> : <span className={a.dim}>–</span>}</span>
+      <span role="gridcell" className={cx(a.muted, a.lo)}>{r ? brightnessLabel(r.brightness) : ""}</span>
+      <span className={cx(a.time, a.lo)} role="gridcell">{s.durationSec ? formatDuration(s.durationSec * 1000) : ""}</span>
+      <span className={cx(a.lo, o.sizeCell)} role="gridcell" title={sizeTip(s)}>{s.bytes ? formatSize(s.bytes) : ""}</span>
+      <span role="gridcell" className={o.act}>
+        {busy ? <button type="button" className={cx(a.actBtn, o.tbtn)} onClick={(e) => { e.stopPropagation(); cancelJob(s.id); }}>Cancel</button>
+          : <button type="button" className={cx(a.actBtn, o.rm)} aria-label={`Remove ${s.name}`} onClick={(e) => { e.stopPropagation(); onRemove(); }}>Remove</button>}
+      </span>
     </div>
   );
+}
+
+/** U10-1: what a row's size is made of. */
+function sizeTip(s: OwnSong): string | undefined {
+  if (!s.bytes) return undefined;
+  if (s.state !== "kept") return `Your file's copy, ${formatSize(s.bytes)}`;
+  return `A copy of your file (${formatSize(s.fileBytes)}) plus its 7 split parts (${formatSize(Math.max(0, s.bytes - s.fileBytes))})`;
 }
 
 function Energy({ value }: { value: number }) {

@@ -15,15 +15,18 @@
 .drop p { margin: 4px 0 0; color: var(--o-faint); }
 
 .head { position: static; }
-.row .rm { opacity: 0; color: var(--o-mute); }
+.row .rm { visibility: hidden; color: var(--o-mute); }
 /* Remove shows on the row under the pointer, and on keyboard focus (of the row or the button itself, T270). */
-.row:hover .rm, .row:focus-within .rm, .rm:focus-visible { opacity: 1; }
+/* U10-7: hidden (not just transparent) until then, so it takes no stray clicks; still reached by Tab from the row (focus-within shows it first). */
+.row:hover .rm, .row:focus-within .rm { visibility: visible; }
 .rm:hover { color: var(--o-ink); }
 .act { justify-self: end; }
 .sizeCell { color: var(--o-mute); font-variant-numeric: tabular-nums; }
-.status { grid-column: span 5; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--o-ink); }
-.prog { display: inline-flex; align-items: center; gap: 12px; }
-.pb { display: inline-block; width: 96px; height: 2px; background: #3a322c; flex: none; overflow: hidden; }
+.status { grid-column: span 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--o-ink); }
+/* The status now has Style and Also only (tempo and key show beside it, U10-3): the bar gives way first so the time left is never cut. */
+.prog { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.prog > span:last-child { flex: none; }
+.pb { display: inline-block; flex: 0 1 96px; min-width: 32px; height: 2px; background: #3a322c; overflow: hidden; }
 .pb i { display: block; height: 100%; background: var(--o-gold, #f2b134); transform-origin: left; transition: transform 600ms linear; }
 @media (prefers-reduced-motion: reduce) { .pb i { transition: none; } }
 

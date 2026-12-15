@@ -6,6 +6,7 @@
 // is an ordinary Studio Doc (plays, saves and undoes like any track) plus `doc.rebuild`.
 // Unit tested in rebuild.test.ts.
 import { clips, labSections } from "@/lib/lab/view";
+import { barActivity } from "@/lib/lab/activity";
 import { libLaneType, libLoopFrom } from "@/lib/make/lib-loop";
 import type { LibrarySound } from "@/lib/make/library";
 import { LAYERS, type LayerName, type TrackMap } from "@/lib/map/types";
@@ -16,7 +17,12 @@ import { barToMs, msToBar } from "@/lib/lab/timing";
 
 /** One section of the original, on the Studio's bars (1-based, `bars` long). `has` = the measured
  *  layers the map shows there (estimates from the full mix). */
-export type RebuildSection = { name: string; start: number; bars: number; has: LayerName[] };
+export type RebuildSection = { name: string; start: number; bars: number; has: HintLayer[]; split?: true };
+/** What a hint can name: the map's measured layers, plus claps where the drums were split (U10-5). */
+export const HINT_LAYERS = [...LAYERS, "claps"] as const;
+export type HintLayer = LayerName | "claps";
+/** The drum lanes whose hints come from the drum split's parts where it ran (map.drumLevels rows). */
+const DRUM_ROWS: Record<string, number> = { kick: 0, claps: 1, hats: 2 };
 /** The original's bar grid (slice 4, L270): its exact tempo and first downbeat, to find a bar in it. */
 export type Grid = { bpm: number; originSec: number };
 /** What makes a Studio track a rebuild. `left` = slots the owner chose to leave empty ("i:laneId");
@@ -24,9 +30,9 @@ export type Grid = { bpm: number; originSec: number };
 export type Rebuild = { mapId: string; sections: RebuildSection[]; left?: string[]; grid?: Grid };
 
 /** The rebuild's lanes, in the approved design's order; `layer` = the map layer that gives the hint. */
-export const REBUILD_LANES: { id: string; type: LaneType; name: string; layer?: LayerName }[] = [
+export const REBUILD_LANES: { id: string; type: LaneType; name: string; layer?: HintLayer }[] = [
   { id: "kick", type: "kick", name: "Kick", layer: "kick" },
-  { id: "claps", type: "clap", name: "Claps" },
+  { id: "claps", type: "clap", name: "Claps", layer: "claps" },
   { id: "hats", type: "hats", name: "Hats", layer: "hats" },
   { id: "perc", type: "perc", name: "Percussion" },
   { id: "bass", type: "bass", name: "Bass", layer: "bass" },
@@ -44,27 +50,44 @@ const HAS_SHARE = 0.5;
 /** The original's sections on the Studio's bars, named as the Lab names them ("Drop 1", "Drop 2"),
  *  contiguous from bar 1 to `bars` (a gap before the first or between two is given to a section, so
  *  every bar is in exactly one; each section still starts on its map bar). */
-export function rebuildSections(map: Pick<TrackMap, "sections" | "energy" | "layers">, bars: number): RebuildSection[] {
+export function rebuildSections(map: Pick<TrackMap, "sections" | "energy" | "layers" | "drumLevels">, bars: number): RebuildSection[] {
   const named = labSections(map)
     .map((s) => ({ name: s.label, from: Math.max(1, Math.round(s.from)), to: Math.min(bars + 1, Math.round(s.to)) }))
     .filter((s) => s.to > s.from);
-  if (!named.length) return [{ name: "Whole song", start: 1, bars, has: layersIn(map, 1, bars + 1) }];
+  if (!named.length) return [{ name: "Whole song", start: 1, bars, has: layersIn(map, 1, bars + 1), ...splitIn(map, 1, bars + 1) }];
   // shortcut: bars before the map's first section join it (maps start at their first downbeat); give them their own section if a map ever starts later.
   named[0].from = 1;
   const out: RebuildSection[] = [];
   named.forEach((s, i) => {
     const end = i + 1 < named.length ? named[i + 1].from : bars + 1;
     if (end <= s.from) return;
-    out.push({ name: s.name.slice(0, 40), start: s.from, bars: end - s.from, has: layersIn(map, s.from, end) });
+    out.push({ name: s.name.slice(0, 40), start: s.from, bars: end - s.from, has: layersIn(map, s.from, end), ...splitIn(map, s.from, end) });
   });
   return out;
 }
 
-/** The measured layers the Lab draws solid on ≥ half of bars [from, to) (1-based). */
-function layersIn(map: Pick<TrackMap, "layers">, from: number, to: number): LayerName[] {
-  return LAYERS.filter((layer) => {
+/** `split: true` when the drums were split on at least half of the section's bars (claps are then measured). */
+function splitIn(map: Pick<TrackMap, "drumLevels">, from: number, to: number): { split?: true } {
+  const row = map.drumLevels?.[0];
+  if (!row) return {};
+  let n = 0;
+  for (let b = from; b < to; b++) if (row[b - 1] !== null && row[b - 1] !== undefined) n++;
+  return n / Math.max(1, to - from) >= HAS_SHARE ? { split: true } : {};
+}
+
+/**
+ * The measured layers the Lab draws solid on >= half of bars [from, to) (1-based). Kick, claps and
+ * hats: where the drums were split (map.drumLevels), the split part's own level decides, as Listen's
+ * sub-lanes draw it ("likely"); elsewhere kick and hats keep the map's estimate and claps has none.
+ */
+function layersIn(map: Pick<TrackMap, "layers" | "drumLevels">, from: number, to: number): HintLayer[] {
+  const rows = map.drumLevels;
+  return HINT_LAYERS.filter((layer) => {
     const on = Array(to + 1).fill(false);
-    for (const c of clips(map.layers[layer] ?? [])) if (c.level === "likely") for (let b = c.from; b < c.to; b++) on[b] = true;
+    const est = layer === "claps" ? [] : clips(map.layers[layer] ?? []);
+    for (const c of est) if (c.level === "likely") for (let b = c.from; b < c.to; b++) on[b] = true;
+    const act = rows && layer in DRUM_ROWS ? barActivity(rows[DRUM_ROWS[layer]] ?? []) : null;
+    if (act) for (let b = 1; b <= to; b++) { const a = act[b - 1]; if (a !== null && a !== undefined) on[b] = a === 2; }
     let n = 0;
     for (let b = from; b < to; b++) if (on[b]) n++;
     return n / Math.max(1, to - from) >= HAS_SHARE;
@@ -72,7 +95,7 @@ function layersIn(map: Pick<TrackMap, "layers">, from: number, to: number): Laye
 }
 
 /** A new rebuild: the map's tempo, key and length, its sections, ten lanes, no blocks (L269). */
-export function rebuildDoc(map: Pick<TrackMap, "id" | "bpm" | "key" | "scale" | "bars" | "sections" | "energy" | "layers" | "originSec">): Doc {
+export function rebuildDoc(map: Pick<TrackMap, "id" | "bpm" | "key" | "scale" | "bars" | "sections" | "energy" | "layers" | "originSec" | "drumLevels">): Doc {
   // shortcut: a song longer than MAX_BARS (512) is cut to 512 bars; raise MAX_BARS if one is.
   const bars = Math.min(MAX_BARS, Math.max(MIN_BARS, Math.round(map.bars)));
   const sections = rebuildSections(map, bars);
@@ -98,6 +121,8 @@ export type Hint = "has" | "vocals" | "none" | null;
 export function slotHint(sec: RebuildSection, laneId: string): Hint {
   const layer = rebuildLane(laneId)?.layer;
   if (!layer) return null;
+  // Claps are only measured where the drums were split (U10-5); elsewhere no hint rather than "none".
+  if (layer === "claps" && !sec.split && !sec.has.includes("claps")) return null;
   if (!sec.has.includes(layer)) return "none";
   return layer === "vocals" ? "vocals" : "has";
 }
@@ -197,8 +222,8 @@ export function parseRebuild(v: unknown, total: number): Rebuild | null {
   for (const x of o.sections as Record<string, unknown>[]) {
     if (!x || typeof x.name !== "string" || !x.name.trim() || x.name.length > 40) return null;
     if (!Number.isInteger(x.start) || !Number.isInteger(x.bars) || x.start !== next || (x.bars as number) < 1) return null;
-    if (!Array.isArray(x.has) || !x.has.every((h) => (LAYERS as readonly unknown[]).includes(h))) return null;
-    sections.push({ name: x.name.trim(), start: x.start as number, bars: x.bars as number, has: LAYERS.filter((l) => (x.has as unknown[]).includes(l)) });
+    if (!Array.isArray(x.has) || !x.has.every((h) => (HINT_LAYERS as readonly unknown[]).includes(h))) return null;
+    sections.push({ name: x.name.trim(), start: x.start as number, bars: x.bars as number, has: HINT_LAYERS.filter((l) => (x.has as unknown[]).includes(l)), ...(x.split === true ? { split: true as const } : {}) });
     next = (x.start as number) + (x.bars as number);
   }
   if (next - 1 !== total) return null;

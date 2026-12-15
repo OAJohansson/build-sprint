@@ -11,7 +11,8 @@ export type SplitMethod = "model" | "bands";
 /** Lane names (H5: "Hats & shakers" never claims to be the hi-hat alone). */
 export const SUB_NAMES: Record<SplitMethod, Record<DrumSub, string>> = {
   model: { kick: "Kick", claps: "Claps & snares", hats: "Hats & shakers" },
-  bands: { kick: "Low band", claps: "Mid band", hats: "High band" },
+  // U8-7: a band says which drum it mostly holds, without a hover.
+  bands: { kick: "Low band · mostly kick", claps: "Mid band · mostly claps", hats: "High band · mostly hats" },
 };
 
 /**
@@ -195,4 +196,15 @@ function filtfilt(x: Float32Array, k: Coef): Float32Array<ArrayBuffer> {
   run(x, k, a, false);
   run(a, k, b, true);
   return b;
+}
+
+/**
+ * U8-7: why the split is rough, in plain words (the worker's `why` is technical: "no WebGPU in this
+ * browser", "WebGPU couldn't run the model: …", "WebGPU switched off for this run").
+ */
+export function roughReason(why: string | null | undefined): string {
+  if (!why) return "This browser can’t run the drum splitter, so these are rough pitch bands: low, mid and high.";
+  if (/switched off/i.test(why)) return "The drum splitter is switched off for this test, so these are rough pitch bands: low, mid and high.";
+  if (/couldn.t run|failed/i.test(why)) return "The drum splitter couldn’t start in this browser, so these are rough pitch bands: low, mid and high. Another browser (Chrome or Edge) may split properly.";
+  return "This browser has no graphics acceleration for the drum splitter, so these are rough pitch bands: low, mid and high. Chrome or Edge on a recent computer splits properly.";
 }

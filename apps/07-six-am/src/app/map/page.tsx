@@ -8,7 +8,9 @@ import { MapView } from "@/components/map/map-view";
 export const metadata: Metadata = { title: "Six AM Map" };
 
 export default async function Page(props: PageProps<"/map">) {
-  const { id, url, auto, quiet } = await props.searchParams;
+  const { id, url, auto, quiet, mode, make } = await props.searchParams;
   const track = typeof id === "string" && id ? id : typeof url === "string" ? url : "";
-  return <MapView id={track} auto={auto === "1"} quiet={quiet === "1"} />;
+  // U8-11: ?mode=make&make=drums is read here, so the server and the browser render the same mode.
+  const start = { mode: typeof mode === "string" ? mode : undefined, make: typeof make === "string" ? make : undefined };
+  return <MapView id={track} auto={auto === "1"} quiet={quiet === "1"} start={start} />;
 }

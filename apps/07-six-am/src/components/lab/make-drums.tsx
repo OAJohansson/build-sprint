@@ -17,7 +17,7 @@
 // bar ruler over the rows plays from the spot you click.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import type { DrumSplitState, LabTransport, LoopState } from "@/lib/lab/transport";
-import { SUB_NAMES, type DrumSub } from "@/lib/lab/drum-split";
+import { SUB_NAMES, roughReason, type DrumSub } from "@/lib/lab/drum-split";
 import { Tip } from "./lanes";
 import { clampDrumMacros, drumKnobDetail, drumKnobShown, drumKnobSpec, drumMoves, drumSoundAbout, drumSoundName, drumSuggestLine, isDrumPreset, isKitId, knobsOf, makeRowOf, type DrumMacros, type DrumSoundId } from "@/lib/make/drum-synth";
 import { EAR_ROWS, MAKE_ROWS, READ_OPEN_HATS, ROW_SCORE_SCALE, foldRow, rowCandidates, type DrumsCloseness, type DrumsReading, type DrumsReport, type MakeRow, type RowHit, type RowSound, type RowTarget } from "@/lib/make/drums-make";
@@ -37,7 +37,9 @@ import s from "./lab.module.css";
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
 type ReadState = "idle" | "reading" | "ready" | "nohits" | "error";
 type Row = MakeRow;
-type Read = { loopKey: string; d: DrumsReading; targets: Record<Row, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; samples: number; rate: number };
+/** `src`: read from the full drums part ("mix") or, once the drums are split, each row from its own part ("parts", L317). */
+type Read = { loopKey: string; src: ReadSrc; d: DrumsReading; targets: Record<Row, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; samples: number; rate: number; partLevels: Record<DrumSub, { levelDb: number; lufs: number }> | null };
+type ReadSrc = "mix" | "parts";
 type Sound = { preset: DrumSoundId; macros: DrumMacros };
 /** Phase 7 (design, L278, T243): each row starts on a sampled sound that suits house. */
 const HOME: Record<Row, DrumSoundId> = { kick: "kick-house-bounce", clap: "clap-909-clap", hat: "hat-909-closed", ohat: "ohat-909-open", perc: "perc-egg-shaker", ride: "ride-ride-22" };
@@ -109,7 +111,7 @@ export function originalLabel(row: MakeRow, split: DrumSplitState | null | undef
     return { part: "drums", word: "for now", tip: split ? `${alone} once the drums are split, ${eta}.` : `${alone} once the loop is in memory and its drums are split.`, plays: "drums" };
   }
   if (split.method === "bands") {
-    return { part: SUB_NAMES.bands[p].toLowerCase(), word: "rough", tip: "This browser can’t run the drum split, so this is a rough pitch band.", plays: p };
+    return { part: SUB_NAMES.bands[p].toLowerCase(), word: "rough", tip: roughReason(split.why), plays: p };
   }
   const tip = p === "hats" ? "All the high sounds together: hi-hats, shakers and rides." : p === "kick" ? "Just the kick, split from the drums." : "Claps and snares together, split from the drums.";
   const unsure = split.unsure?.[p];
@@ -136,7 +138,9 @@ export function useDrums(o: DrumsOpts) {
   const [ticksS, setTicks] = useState<Record<Row, { for: string; macros: DrumMacros; moved: string | null; closer?: { preset: DrumSoundId; distance: number; own: number } | null } | null>>(() => perRow(() => null));
   const [suggesting, setSuggesting] = useState<Row | null>(null);
   const [readS, setReadS] = useState<Read | null>(null);
-  const [state, setState] = useState<{ loopKey: string; state: ReadState; error?: string } | null>(null);
+  const [state, setState] = useState<{ loopKey: string; state: ReadState; error?: string; src?: ReadSrc } | null>(null);
+  // L318: B plays the open row of Mine against A's part; "Whole kit" puts both sides back on all the drums.
+  const [wholeKit, setWholeKit] = useState(false);
   const [anywayS, setAnyway] = useState<{ loopKey: string | null; rows: Row[] }>({ loopKey: null, rows: [] });
   const [ab, setAb] = useState<"a" | "b">("a");
   // P7: the original bass under both A and B. Phase 8 (slice 1 grade): on by default on Kick and
@@ -196,7 +200,10 @@ export function useDrums(o: DrumsOpts) {
   // A row whose recording hasn't loaded yet isn't in the signature as ready, so Mine renders again once it is.
   const signature = (x: Record<Row, Sound>) => MAKE_ROWS.map((r) => `${x[r].preset}:${knobsOf(x[r].preset).map((k) => (x[r].macros[k] ?? 0).toFixed(3)).join(",")}:${plays[r] ? 1 : 0}:${plays[r] && played ? played[r].map((h) => h.step).join(".") : ""}:${isKitId(x[r].preset) && !hasKitSample(x[r].preset) ? "wait" : "ok"}`).join("|");
   void samplesV; // a re-render after a load recomputes the signature
-  const mineKeyNow = read ? `${read.loopKey}|${signature(sounds)}` : null;
+  // L318: with the drums split (and Whole kit off), B plays only the open row, like A.
+  const rowMode = !wholeKit && o.split?.state === "ready";
+  const bPlays = useMemo(() => perRow((r) => plays[r] && (!rowMode || r === open)), [plays, rowMode, open]);
+  const mineKeyNow = read ? `${read.loopKey}|${read.src}|${rowMode ? `row:${open}` : "kit"}|${signature(sounds)}` : null;
   const mine = mineS && read && mineS.key.startsWith(`${read.loopKey}|`) ? mineS : null;
 
   const suggest = useCallback(async (r: Read, row: Row, snd: Sound, before: DrumMacros | null) => {
@@ -223,45 +230,58 @@ export function useDrums(o: DrumsOpts) {
 
   // Read the looped drum part once it's in memory: a copy goes to the worker, which zeroes it (C2).
   const readFor = state?.loopKey ?? null;
+  // L317: once the drums are split (by the model, not rough bands), each row is read from its own part.
+  const splitDbRef = useRef<Record<DrumSub, number> | null>(null);
+  useEffect(() => { splitDbRef.current = o.split?.levelsDb ?? null; }, [o.split?.levelsDb]);
+  const wantSrc: ReadSrc = o.split?.state === "ready" && o.split.method === "model" ? "parts" : "mix";
   const soundsRef = useRef(sounds);
   useEffect(() => { soundsRef.current = sounds; }, [sounds]);
-  const startRead = useCallback((key: string) => {
+  const startRead = useCallback((key: string, src: ReadSrc) => {
     const held = tr.current?.loopPart(0);
     if (!held) return;
-    setState({ loopKey: key, state: "reading" });
+    // C2: copies of the in-memory parts go to the worker, which zeroes them; only numbers come back.
+    const sub = (p: DrumSub) => { const x = tr.current?.loopDrumPart(p); return x ? [x.left.slice(), x.right.slice()] : null; };
+    const k = src === "parts" ? sub("kick") : null, c = src === "parts" ? sub("claps") : null, h = src === "parts" ? sub("hats") : null;
+    const parts = k && c && h ? { kick: k, claps: c, hats: h } : undefined;
+    const from: ReadSrc = parts ? "parts" : "mix";
+    setState({ loopKey: key, state: "reading", src: from });
     setTicks(perRow(() => null));
     const l = held.left.slice(), rt = held.right.slice();
     const samples = l.length, rate = held.rate;
-    cl().drumsRead({ left: l, right: rt, rate, bpm: o.bpm, openHats: readOpen }).then(async (res) => {
+    cl().drumsRead({ left: l, right: rt, rate, bpm: o.bpm, openHats: readOpen, parts, partDb: parts ? splitDbRef.current ?? undefined : undefined }).then(async (res) => {
       const n = MAKE_ROWS.map((r) => res.reading.rows[r].hits.length);
       console.info(`[make] drums read in ${res.ms} ms: ${MAKE_ROWS.map((r, i) => `${r} ${n[i]}`).join(", ")} hits, grid ${res.reading.gridMs} ms, swing ${res.reading.swingMs} ms`);
-      if (!n.some((x) => x > 0)) { setState({ loopKey: key, state: "nohits" }); return; }
-      const r: Read = { loopKey: key, d: res.reading, targets: res.targets, report: res.report, levelDb: res.levelDb, lufs: res.lufs, samples, rate };
+      if (!n.some((x) => x > 0)) { setState({ loopKey: key, state: "nohits", src: from }); return; }
+      const r: Read = { loopKey: key, src: from, d: res.reading, targets: res.targets, report: res.report, levelDb: res.levelDb, lufs: res.lufs, samples, rate, partLevels: res.partLevels ?? null };
       setReadS(r);
-      setState({ loopKey: key, state: "ready" });
+      setState({ loopKey: key, state: "ready", src: from });
       // Gold ticks for every row with hits, one after another in the search worker.
       for (const row of MAKE_ROWS) if (r.targets[row]) await suggest(r, row, soundsRef.current[row], null);
-    }, (e) => setState({ loopKey: key, state: "error", error: `Make couldn't read the drums: ${e instanceof Error ? e.message : String(e)}` }));
+    }, (e) => setState({ loopKey: key, state: "error", src: from, error: `Make couldn't read the drums: ${e instanceof Error ? e.message : String(e)}` }));
   }, [o.bpm, tr, suggest, readOpen]);
   useEffect(() => {
-    if (!o.active || !loopKey || readFor === loopKey) return;
-    const t = setTimeout(() => startRead(loopKey), 0);
+    // A new loop is read; the same loop is read again once its split parts are ready (L317).
+    if (!o.active || !loopKey || state?.state === "reading" || (readFor === loopKey && (state?.src ?? "mix") === wantSrc)) return;
+    if (readFor === loopKey && state?.state !== "ready") return; // a failed or empty read isn't retried by itself
+    const t = setTimeout(() => startRead(loopKey, wantSrc), 0);
     return () => clearTimeout(t);
-  }, [o.active, loopKey, readFor, startRead]);
+  }, [o.active, loopKey, readFor, startRead, wantSrc, state?.state, state?.src]);
 
   // Mine: the rows rendered together on every change (debounced), swapped in, in sync.
   useEffect(() => {
     // Mine is one buffer for every family: render again when the bass's sound took it meanwhile.
     if (!o.active || !read || !played || !mineKeyNow || (mineKeyNow === mineS?.key && tr.current?.mineOwner === "drums")) return;
     // Phase 7: load a row's recording first (its first tap); Mine renders once it is in.
-    const need = kitIdsOf(MAKE_ROWS.filter((r) => plays[r]).map((r) => sounds[r])).filter((id) => !hasKitSample(id));
+    const need = kitIdsOf(MAKE_ROWS.filter((r) => bPlays[r]).map((r) => sounds[r])).filter((id) => !hasKitSample(id));
     if (need.length) { void loadSamples(need).then(() => setSamplesV((v) => v + 1)); return; }
     const t = setTimeout(() => {
       const levels = perRow((r) => read.targets[r]?.levelDb ?? null);
-      const rowSounds: Record<Row, RowSound> = perRow((r) => ({ ...sounds[r], on: plays[r] }));
+      const rowSounds: Record<Row, RowSound> = perRow((r) => ({ ...sounds[r], on: bPlays[r] }));
+      // L318: one row of Mine is matched to the loudness of A's part (that row's split part).
+      const lv = rowMode && read.partLevels ? read.partLevels[ORIGINAL_PART[open]] : { levelDb: read.levelDb, lufs: read.lufs };
       // R4: Mine plays the edited pattern (what Save keeps), the muted rows silent.
       const reading: DrumsReading = { ...read.d, rows: perRow((r) => ({ ...read.d.rows[r], hits: played[r] })) };
-      cl().drumsRender({ reading, sounds: rowSounds, levels, report: read.report, bpm: o.bpm, rate: read.rate, samples: read.samples, levelDb: read.levelDb, lufs: read.lufs, targets: read.targets }, kitIdsOf(MAKE_ROWS.map((r) => sounds[r]))).then(({ res, stale }) => {
+      cl().drumsRender({ reading, sounds: rowSounds, levels, report: read.report, bpm: o.bpm, rate: read.rate, samples: read.samples, levelDb: lv.levelDb, lufs: lv.lufs, targets: read.targets }, kitIdsOf(MAKE_ROWS.map((r) => sounds[r]))).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== read.loopKey) return;
         tr.current?.setMine(res, "drums");
         // W12: when the tapped sound first plays in Mine (ms after the tap), for the dev hook.
@@ -270,7 +290,7 @@ export function useDrums(o: DrumsOpts) {
       }, (e) => console.warn("[make] drums render failed", e));
     }, 60);
     return () => clearTimeout(t);
-  }, [o.active, read, played, plays, mineKeyNow, mineS?.key, sounds, o.bpm, tr]);
+  }, [o.active, read, played, plays, bPlays, rowMode, open, mineKeyNow, mineS?.key, sounds, o.bpm, tr]);
 
   // Phase 7 (W12): the rows' current recordings load as soon as Drums opens, before the loop is read.
   useEffect(() => {
@@ -289,7 +309,7 @@ export function useDrums(o: DrumsOpts) {
 
   // L288: restore this loop's fixes by ear once it is read (rebuilt on this reading, which may differ a little), then keep them.
   useEffect(() => {
-    if (!read || !o.url || restored === read.loopKey) return;
+    if (!read || !o.url || restored === `${read.loopKey}|${read.src}`) return;
     const v = loadEdits(o.url, read.loopKey);
     const t = setTimeout(() => {
       if (v) {
@@ -303,14 +323,14 @@ export function useDrums(o: DrumsOpts) {
         setLeft({ loopKey: read.loopKey, rows: (v.left ?? []).filter((r) => MAKE_ROWS.includes(r)) });
       }
       setMute(perRow((r) => (v?.mute ?? []).includes(r)));
-      setRestored(read.loopKey);
+      setRestored(`${read.loopKey}|${read.src}`);
     }, 0);
     return () => clearTimeout(t);
     // sps follows the tempo, fixed for a track; the restore runs once per reading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [read, o.url, restored]);
   useEffect(() => {
-    if (!read || !played || !o.url || restored !== read.loopKey) return;
+    if (!read || !played || !o.url || restored !== `${read.loopKey}|${read.src}`) return;
     // L294: a row the owner edited (or that came back on its own baseline) keeps its taps and its played steps.
     const rows = MAKE_ROWS.filter((r) => editCount(edits[r]) > 0 || !!base[r]);
     const muted = MAKE_ROWS.filter((r) => mute[r]);
@@ -387,7 +407,8 @@ export function useDrums(o: DrumsOpts) {
   };
   const leaveEmpty = (row: Row, on: boolean) => setLeft({ loopKey, rows: on ? [...left.filter((r) => r !== row), row] : left.filter((r) => r !== row) });
   const toggleMute = (row: Row) => setMute((x) => ({ ...x, [row]: !x[row] }));
-  const toggleSolo = (row: Row) => setSolo((x) => ({ ...x, [row]: !x[row] }));
+  /** "Only this" (U8-10, T273): this row alone; with `add` (⇧-click) it joins the rows already alone. */
+  const toggleSolo = (row: Row, add = false) => setSolo((x) => (x[row] ? { ...x, [row]: false } : add ? { ...x, [row]: true } : { ...perRow(() => false), [row]: true }));
 
   // Save the open row (P9): its sound, and exactly the hits it plays, folded to their shortest exact repeat (W6).
   const scale = o.scale === "major" || o.scale === "minor" ? o.scale : null;
@@ -441,7 +462,9 @@ export function useDrums(o: DrumsOpts) {
     split: o.split ?? null,
     ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, closeness: mine?.closeness ?? null, rowCloseness: mine?.rowCloseness ?? null,
     /** M-F3: no row is heard in Mine (every row off, muted or left out by solo): B would play silence. */
-    allOff: !!read && !MAKE_ROWS.some((r) => plays[r]),
+    allOff: !!read && !MAKE_ROWS.some((r) => bPlays[r]),
+    /** L318: B plays only the open row (the drums are split and Whole kit is off). */
+    rowMode, wholeKit, setWholeKit,
     mySounds, loadSound, saveWhy, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, savedRows,
     saved: { state: saveState.state, text: saveState.text, savedAs: lastRow && sameSaved(open) ? lastRow.name : null, action: action.kind },
     bpm: o.bpm,
@@ -453,7 +476,9 @@ export function useDrums(o: DrumsOpts) {
     /** Graders (Phase 5, Phase 7 slice 2): what Make's drums hold now, numbers only. */
     debug: () => ({
       /** Phase 8 (H4, E8): which part A plays on the open row now ("drums" until the split is ready). */
-      original: originalLabel(open, o.split).plays,
+      original: wholeKit ? "drums" as const : originalLabel(open, o.split).plays,
+      /** L317, L318: where the rows were read from; what B plays (the open row, or the whole kit). */
+      readFrom: read?.src ?? null, bPlays: rowMode ? open : "kit",
       readState, open, ab, bed, on, anyway, steps: read?.d.steps ?? null, gridMs: read?.d.gridMs ?? null, swingMs: read?.d.swingMs ?? null,
       rows: read && played && kinds ? perRow((r) => ({
         /** What the row plays and saves (read hits not taken out, plus added). */
@@ -739,7 +764,7 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
       </div>,
       <span key={`${r}-m`} className={s.ms}>
         <button type="button" className={s.mbtn} aria-pressed={m.mute[r]} onClick={() => m.toggleMute(r)} aria-label={`Mute ${rowName(r)}`} title="Mute this row (the hits stay; Save keeps them)">Mute</button>
-        <button type="button" className={s.mbtn} aria-pressed={m.solo[r]} onClick={() => m.toggleSolo(r)} aria-label={`Solo ${rowName(r)}`} title="Hear only this row (and other soloed rows)">Solo</button>
+        <button type="button" className={s.mbtn} aria-pressed={m.solo[r]} onClick={(e) => m.toggleSolo(r, e.shiftKey)} aria-label={`Hear only ${rowName(r)}`} title="Hear only this row of Mine (⇧-click adds it to the rows already alone)">Only this</button>
       </span>,
       under ? <div key={`${r}-u`} className={s.underCell}>{under}</div> : null,
     ];
@@ -749,7 +774,8 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
   return (
     <div className={s.drums}>
       <div className={s.dr2} data-fill={m.shelf ? undefined : ""} role="group" aria-label="Drum rows">
-        <span className={s.lbl} data-head="">Six AM heard these</span>
+        {/* U8-4: one "heard" label, the legend's; the head cell stays for the grid. */}
+        <span className={s.lbl} data-head="" aria-hidden />
         <Ruler steps={steps} page={page} from={fromBar} onJump={jumpTo} disabled={!loop || off}>
           {live && loop && <StepHead heardMs={heardMs} loop={loop} steps={steps} bpm={m.bpm} page={page} />}
         </Ruler>
@@ -757,8 +783,10 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
         {heardRowsList.flatMap(rowView)}
         <div className={s.divide} data-done={o.length ? undefined : ""} role="status">
           {/* CR2-3, U7-18: the count until every row is filled or left empty, then "Nothing left to fill". */}
-          <span className={s.count} data-done={o.length ? undefined : ""}>{o.length ? `${plural(o.length, "row", "rows")} to fill by ear` : "Nothing left to fill"}</span>
-          <span className={s.lbl} title={why}>{why}</span>
+          {/* U8-4: the reason is behind hover (or focus) on the count. */}
+          <Tip text={why} place="below" underline={o.length > 0}>
+            <span className={s.count} data-done={o.length ? undefined : ""}>{o.length ? `${plural(o.length, "row", "rows")} to fill by ear` : "Nothing left to fill"}</span>
+          </Tip>
         </div>
         {m.earRows.flatMap(rowView)}
       </div>
@@ -778,6 +806,7 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
             : <button className={s.ghost} onClick={() => m.suggestNow(row)} disabled={m.suggesting !== null}
               title="Places gold ticks where the knobs come closest to the original, and names a starting sound that gets clearly closer; it never turns a knob">{m.suggesting === row ? "Suggesting…" : `Suggest for ${rowTitle(row)}`}</button>}
           {/* CR2-2: with A/B in the one bottom bar, the original bass under both sits here. */}
+          <button className={s.ghost} aria-pressed={m.wholeKit} onClick={() => m.setWholeKit(!m.wholeKit)} title="A plays all the original drums and B all your rows, instead of just this row on each side">{m.wholeKit ? "Whole kit: on" : "Whole kit: off"}</button>
           <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original bass under both A and B, so you judge the drums in the groove">{m.bed ? "Bass playing: on" : "Bass playing: off"}</button>
         </div>
       )}
@@ -851,6 +880,26 @@ function Shelf({ m, row, playing, off, rowOff, copy }: { m: DrumsModel; row: Row
  * (P8, U1; a row filled by ear has none and says so), the name, and Save ("Save kick"; "Saved" once
  * saved, until the sound or its hits change).
  */
+/** Phase 8 (H4): A names the row's own part ("A · Original kick"), or says it's the whole drums for now (or Whole kit is on, L318). */
+function OriginalButton({ m, row }: { m: DrumsModel; row: Row }) {
+  const a = m.wholeKit ? { part: "drums", word: null, tip: "All the original drums: Whole kit is on.", plays: "drums" as const } : originalLabel(row, m.split);
+  // U8-9: a brief colour fade when "for now" becomes the row's part (CSS; none under reduced motion).
+  const ready = m.split?.state === "ready";
+  const [flash, setFlash] = useState<{ was: boolean; on: boolean }>({ was: ready, on: false });
+  if (flash.was !== ready) setFlash({ was: ready, on: ready && !m.wholeKit });
+  useEffect(() => {
+    if (!flash.on) return;
+    const t = setTimeout(() => setFlash((f) => ({ ...f, on: false })), 1300);
+    return () => clearTimeout(t);
+  }, [flash.on]);
+  return (
+    <button data-original="" className={flash.on ? s.justSplit : undefined} aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>
+      A · Original {a.part}{a.word && <>{" "}<Tip text={a.tip} place="above" underline inButton>{a.word}</Tip></>}
+      {!a.word && <span className={s.srOnly}>. {a.tip}</span>}
+    </button>
+  );
+}
+
 export function DrumsSaveBar({ m }: { m: DrumsModel }) {
   const row = m.open;
   const allMuted = m.allOff && MAKE_ROWS.some((r) => m.on[r]);
@@ -860,17 +909,10 @@ export function DrumsSaveBar({ m }: { m: DrumsModel }) {
   return (
     <div className={`${s.saveBar} ${s.drBar}`}>
       <div className={s.ab} role="group" aria-label="Compare at the same loudness">
-        {(() => {
-          // Phase 8 (H4): A names the row's own part ("A · Original kick"), or says it's the whole drums for now.
-          const a = originalLabel(row, m.split);
-          return (
-            <button data-original="" aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>
-              A · Original {a.part}{a.word && <>{" "}<Tip text={a.tip} place="above" underline inButton>{a.word}</Tip></>}
-              {!a.word && <span className={s.srOnly}>. {a.tip}</span>}
-            </button>
-          );
-        })()}
-        <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={allMuted ? "Every row is muted: unmute a row to hear Mine" : m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>B · Mine</button>
+        <OriginalButton m={m} row={row} />
+        <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff}
+          title={m.rowMode && m.allOff ? "This row has nothing to play yet: tap its hits in, or turn on Whole kit" : allMuted ? "Every row is muted: unmute a row to hear Mine" : m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.rowMode ? "This row of Mine, at the loudness of the original part" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>
+          B · Mine{m.rowMode ? <span className={s.srOnly}>, {rowName(row).toLowerCase()} only</span> : null}</button>
       </div>
       <span className={s.drScore} title="How close this row's hit measures to the original's (its sound across its own bands, the kick's note, the hats' width): it rises as you follow this row's gold ticks. Numbers only.">
         {/* N3: an off row isn't in Mine; a row filled by ear has nothing to compare with (CR2-3). */}

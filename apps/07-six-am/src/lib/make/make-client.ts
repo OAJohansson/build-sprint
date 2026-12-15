@@ -67,7 +67,8 @@ export class MakeClient {
   }
   /** Phase 5 drums: read a copy of the looped drum part (transferred, then zeroed in the worker). */
   drumsRead(r: Omit<Extract<MakeRequest, { type: "drums-read" }>, "id" | "type">) {
-    return this.main.send({ type: "drums-read", ...r }, [r.left.buffer, r.right.buffer]) as Promise<Res<"drums-read">>;
+    const parts = r.parts ? Object.values(r.parts).flat().map((a) => a.buffer) : [];
+    return this.main.send({ type: "drums-read", ...r }, [r.left.buffer, r.right.buffer, ...parts]) as Promise<Res<"drums-read">>;
   }
   /** Mine's three rows; `stale` once a newer drums render was asked for. */
   drumsRender(r: Omit<Extract<MakeRequest, { type: "drums-render" }>, "id" | "type">, kitIds: string[] = []) {

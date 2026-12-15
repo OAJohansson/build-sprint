@@ -3,7 +3,7 @@
 // The real Lab on a local test loop (Phase 8 slice 1 graders): a made-up 16-bar map, and Play loads
 // the loop's mix (and optionally the spike's drums part) into memory instead of opening the Deck.
 import { useEffect, useMemo } from "react";
-import { LabView, type LocalLoop } from "@/components/lab/lab-view";
+import { LabView, type LabStart, type LocalLoop } from "@/components/lab/lab-view";
 import { readWav } from "@/lib/lab/drumsep-dsp";
 import { MAP_VERSION, type TrackMap } from "@/lib/map/types";
 
@@ -28,7 +28,7 @@ async function wav(url: string) {
   return w.ch;
 }
 
-export function DrumsApartDev({ loop, song, bpm, lenS, spikeDrums, rough, quiet, pad = 0 }: { loop: string; song: string; bpm: number; lenS: number; spikeDrums: boolean; rough: boolean; quiet: boolean; pad?: number }) {
+export function DrumsApartDev({ loop, song, bpm, lenS, spikeDrums, rough, quiet, pad = 0, start }: { loop: string; song: string; bpm: number; lenS: number; spikeDrums: boolean; rough: boolean; quiet: boolean; pad?: number; start?: LabStart }) {
   const map = useMemo((): TrackMap => {
     const bars = 16 + pad, ones = Array.from({ length: bars }, () => 1), endSec = (lenS * bars) / 16;
     return {
@@ -50,5 +50,5 @@ export function DrumsApartDev({ loop, song, bpm, lenS, spikeDrums, rough, quiet,
     window.__drumsApart = { e4: async () => (spikeDrums && window.__sixamLab?.refCheck ? window.__sixamLab.refCheck(await refs(loop)) : null) };
     return () => { delete window.__drumsApart; };
   }, [loop, spikeDrums]);
-  return <LabView map={map} analysis={null} code="" quiet={quiet} local={local} roughSplit={rough} />;
+  return <LabView map={map} analysis={null} code="" quiet={quiet} local={local} roughSplit={rough} start={start} />;
 }

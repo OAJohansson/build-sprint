@@ -8,7 +8,7 @@
 // by the Lab every frame, so the lanes don't re-render as it moves.
 import { Fragment, memo, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { PartName } from "@/lib/lab/live";
-import { DRUM_SUBS, SUB_NAMES, unsureText, type DrumSub } from "@/lib/lab/drum-split";
+import { DRUM_SUBS, SUB_NAMES, roughReason, unsureText, type DrumSub } from "@/lib/lab/drum-split";
 import type { DrumSplitState } from "@/lib/lab/transport";
 import { chordCells, type LabPart, type LabSection } from "@/lib/lab/view";
 import { BARS_PER_CHORD } from "@/lib/lab/chords";
@@ -42,6 +42,10 @@ export const heardDrumParts = (h: Hear) => {
 
 const Phones = () => (
   <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M2.5 10V8a5.5 5.5 0 0 1 11 0v2" fill="none" stroke="currentColor" strokeWidth="1.4" /><rect x="1.8" y="9.3" width="3" height="4.6" rx="1" fill="currentColor" /><rect x="11.2" y="9.3" width="3" height="4.6" rx="1" fill="currentColor" /></svg>
+);
+
+const MuteIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden><path d="M2 6h2.6L8 3.2v9.6L4.6 10H2z" fill="currentColor" /><path d="M10.5 6l4 4m0-4l-4 4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
 );
 
 /** The chip by Play while you're not hearing everything: "Only Bass ×" / "Bass muted ×". */
@@ -86,12 +90,20 @@ export function Tip({ text, children, place = "lane", underline = false, inButto
   );
 }
 
-/** Mute and "Only this" (round 6): a faint headphone until the row is hovered or focused; lit ones stay. */
-function HearControls({ name, only, muted, disabled, onOnly, onMute }: { name: string; only: boolean; muted: boolean; disabled?: boolean; onOnly: () => void; onMute: () => void }) {
+/**
+ * Mute and "Only this" (round 6; U8-5, U8-8): icons only, in a fixed width, so a name is never cut
+ * when they show; the words are in each one's tip. At rest a faint headphone (≥ 3:1) and Mute hidden
+ * but in the Tab order; on hover or focus of the row both show; a lit one stays.
+ */
+function HearControls({ name, only, muted, disabled, onOnly, onMute }: { name: string; only: boolean; muted: boolean; disabled?: boolean; onOnly: (add: boolean) => void; onMute: () => void }) {
   return (
     <span className={s.ctl} data-lit={only || muted ? "" : undefined}>
-      <button type="button" className={s.muteBtn} data-lit={muted ? "" : undefined} aria-pressed={muted} disabled={disabled} onClick={onMute} aria-label={`Mute ${name}`}>{muted ? "Muted" : "Mute"}</button>
-      <button type="button" className={s.onlyBtn} data-lit={only ? "" : undefined} aria-pressed={only} disabled={disabled} onClick={onOnly} aria-label={`Hear only ${name}`}><Phones /><span>Only this</span></button>
+      <button type="button" className={s.muteBtn} data-lit={muted ? "" : undefined} aria-pressed={muted} disabled={disabled} onClick={onMute} aria-label={`Mute ${name}`}>
+        <Tip text={muted ? "Muted: click to hear it again" : "Mute"} inButton><MuteIcon /></Tip>
+      </button>
+      <button type="button" className={s.onlyBtn} data-lit={only ? "" : undefined} aria-pressed={only} disabled={disabled} onClick={(e) => onOnly(e.shiftKey)} aria-label={`Hear only ${name}`}>
+        <Tip text={only ? "Only this: click to hear everything again" : "Only this (⇧-click adds it to the parts already alone)"} inButton><Phones /></Tip>
+      </button>
     </span>
   );
 }
@@ -106,7 +118,7 @@ type LanesProps = {
   levels: (number | null)[][] | null;
   hear: Hear;
   focus: PartName;
-  onOnly: (id: PartName) => void;
+  onOnly: (id: PartName, add?: boolean) => void;
   onMute: (id: PartName) => void;
   /** Seek to a 1-based bar; ←/→ on the ruler move 4 bars from `bar`. */
   onSeek: (bar: number) => void;
@@ -121,7 +133,7 @@ type LanesProps = {
   /** Phase 8: the loop's drum split (null without a loop in memory), and whether the loop is filling. */
   drums: DrumSplitState | null;
   loopFilling: boolean;
-  onOnlySub: (id: DrumSub) => void;
+  onOnlySub: (id: DrumSub, add?: boolean) => void;
   onMuteSub: (id: DrumSub) => void;
 };
 
@@ -200,7 +212,7 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
 });
 
 function Lane({ x, levels, on, focus, hear, onOnly, onMute, loop, pct, w, seekAt, head, overlay, status }: {
-  x: LabPart; levels: (number | null)[] | null; on: boolean; focus: boolean; hear: Hear; onOnly: (id: PartName) => void; onMute: (id: PartName) => void;
+  x: LabPart; levels: (number | null)[] | null; on: boolean; focus: boolean; hear: Hear; onOnly: (id: PartName, add?: boolean) => void; onMute: (id: PartName) => void;
   loop: { from: number; to: number } | null; pct: (b: number) => string; w: (a: number, b: number) => string;
   seekAt: (e: React.MouseEvent<HTMLElement>) => void; head: React.ReactNode; overlay: ReactNode; status: ReactNode;
 }) {
@@ -216,7 +228,7 @@ function Lane({ x, levels, on, focus, hear, onOnly, onMute, loop, pct, w, seekAt
       <div className={s.lh} data-lh="" data-st={state} data-focus={f} style={{ "--c": x.color } as CSSProperties}>
         <div className={s.lhTop}>
           <Tip text={LANE_TIPS[x.id]}><span className={s.lhName}>{x.name}</span></Tip>
-          <HearControls name={x.name} only={only} muted={muted} onOnly={() => onOnly(x.id)} onMute={() => onMute(x.id)} />
+          <HearControls name={x.name} only={only} muted={muted} onOnly={(add) => onOnly(x.id, add)} onMute={() => onMute(x.id)} />
         </div>
         {status}
       </div>
@@ -251,7 +263,7 @@ function Lane({ x, levels, on, focus, hear, onOnly, onMute, loop, pct, w, seekAt
 function DrumsStatus({ d, filling }: { d: DrumSplitState | null; filling: boolean }) {
   if (!d) return filling ? <span className={s.lhStatus}>splits once looped</span> : null;
   if (d.method === "bands") {
-    return <Tip text={`This browser can’t run the drum split, so these are rough pitch bands.${d.why ? ` (${d.why})` : ""}`} underline><span className={s.lhStatus}>rough split</span></Tip>;
+    return <Tip text={roughReason(d.why)} underline><span className={s.lhStatus} data-why={d.why ?? undefined}>rough split</span></Tip>;
   }
   if (d.state === "model") {
     const dl = d.download && d.download.total ? Math.floor((d.download.loaded / d.download.total) * 100) : null;
@@ -272,7 +284,7 @@ function DrumsStatus({ d, filling }: { d: DrumSplitState | null; filling: boolea
 function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOnly, onMute }: {
   id: DrumSub; drums: LabPart; d: DrumSplitState | null; filling: boolean; hear: Hear; loop: { from: number; to: number } | null;
   pct: (b: number) => string; w: (a: number, b: number) => string; seekAt: (e: React.MouseEvent<HTMLElement>) => void; head: ReactNode;
-  onOnly: (id: DrumSub) => void; onMute: (id: DrumSub) => void;
+  onOnly: (id: DrumSub, add?: boolean) => void; onMute: (id: DrumSub) => void;
 }) {
   const rough = d?.method === "bands";
   const name = SUB_NAMES[rough ? "bands" : "model"][id];
@@ -296,7 +308,7 @@ function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOn
       <div className={s.lh} data-lh="" data-sub="" data-st={on ? "on" : "dim"} style={{ "--c": drums.color } as CSSProperties}>
         <div className={s.lhTop}>
           <Tip text={rough ? BAND_TIPS[id] : LANE_TIPS[id]}><span className={s.lhName}>{name}</span></Tip>
-          <HearControls name={name} only={only} muted={muted} disabled={!ready} onOnly={() => onOnly(id)} onMute={() => onMute(id)} />
+          <HearControls name={name} only={only} muted={muted} disabled={!ready} onOnly={(add) => onOnly(id, add)} onMute={() => onMute(id)} />
         </div>
         {unsure && <Tip text={unsureText(id, unsure)} underline><span className={s.lhStatus}>unsure</span></Tip>}
       </div>

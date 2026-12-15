@@ -75,10 +75,14 @@ declare global {
   interface Window { __sixamMake?: SixamMakeHook; __sixamLab?: { state: () => TransportState | null; heardMs: () => number; bar: () => number; hear: () => Hear; levels: () => number[]; barLevels: () => (number | null)[][]; mineLevel: () => number; make: () => ReturnType<MakeModel["debug"]> | null; setLoop: (startMs: number, endMs: number) => void; weight: () => ReturnType<LabTransport["weight"]>; capture: (onsets: number[]) => ReturnType<LabTransport["capture"]>;
     /** Phase 5 graders: the Make family, the drums' state and actions, A/B levels and the drums closeness (numbers only). */
     family: () => Family; setFamily: (f: Exclude<Family, "vocals">) => void; drums: () => ReturnType<DrumsModel["debug"]> | null;
-    drumsDo: { open: (row: MakeRow | DrumRow) => void; preset: (row: MakeRow | DrumRow, id: DrumSoundId) => void; knob: (row: MakeRow | DrumRow, id: DrumKnobId, v: number) => void; suggest: (row: MakeRow | DrumRow) => void; ab: (x: "a" | "b") => void; bed: (on: boolean) => void; playAnyway: (row: MakeRow | DrumRow) => void; save: (row: MakeRow | DrumRow, name?: string) => Promise<void> };
+    drumsDo: { open: (row: MakeRow | DrumRow) => void; preset: (row: MakeRow | DrumRow, id: DrumSoundId) => void; knob: (row: MakeRow | DrumRow, id: DrumKnobId, v: number) => void; suggest: (row: MakeRow | DrumRow) => void; ab: (x: "a" | "b") => void; bed: (on: boolean) => void; playAnyway: (row: MakeRow | DrumRow) => void; save: (row: MakeRow | DrumRow, name?: string) => Promise<void>;
+      /** L318: Whole kit on (A all the drums, B all your rows) or off (each side the open row). */
+      wholeKit: (on: boolean) => void };
     compareLevels: (part: number) => ReturnType<LabTransport["compareLevels"]>; captureDrums: () => ReturnType<LabTransport["captureDrums"]>;
     /** Phase 8 slice 1 graders: the drum split, each drum part's level out (kick, claps, hats, rest), what is heard correlated with each looped part, the lane headers and Make's A as read on screen. */
     drumSplit: () => TransportState["drums"]; drumLevels: () => number[]; probe: (seconds?: number) => Promise<Record<string, number> | null>; labels: () => string[];
+    /** The same labels as seen without hovering: no tooltip text and no screen-reader-only text. */
+    labelsVisible: () => string[];
     drumSum: () => ReturnType<LabTransport["drumSumDb"]>; refCheck?: (refs: Partial<Record<DrumSub, Float32Array[]>>) => Record<string, number | null>;
     /** Slice 2 graders: the melody's state and actions (numbers only); unset while MELODY_ON is off (L247). */
     melody?: () => ReturnType<MelodyModel["debug"]> | null;
@@ -136,7 +140,10 @@ function problemText(e: unknown): string {
  */
 export type LocalLoop = { load: () => Promise<{ mix: Float32Array[]; drums?: Float32Array[] }> };
 
-export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean; local?: LocalLoop; roughSplit?: boolean }) {
+/** U8-11: the mode and Make family the page opens on, from the URL on the server (?mode=make&make=drums|melody|fx). */
+export type LabStart = { mode?: string; make?: string };
+
+export function LabView({ map, analysis, code, quiet, local, roughSplit, start }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean; local?: LocalLoop; roughSplit?: boolean; start?: LabStart }) {
   const parts = useMemo(() => labParts(map), [map]);
   const sections = useMemo(() => labSections(map), [map]);
   const bars = map.bars;
@@ -149,14 +156,14 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
   const [hear, setHear] = useState<Hear>({ kind: "all" });
   const [focus, setFocus] = useState<PartName>(() => {
     // Phase 5: ?make=drums opens Make on the drums (graders, links).
-    const f = typeof location !== "undefined" ? new URLSearchParams(location.search).get("make") : null;
+    const f = start?.make ?? null;
     return f === "drums" ? "drums" : f === "melody" ? "other" : "bass";
   }); // T87: the last part heard "only"
-  const [fxPicked, setFxPicked] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).get("make") === "fx");
+  const [fxPicked, setFxPicked] = useState(() => start?.make === "fx");
   const family: Family = fxPicked ? "fx" : familyOf(focus);
   const familyRef = useRef(family);
   useEffect(() => { familyRef.current = family; }, [family]);
-  const [mode, setMode] = useState<Mode>(() => (typeof location !== "undefined" && new URLSearchParams(location.search).get("mode") === "make" ? "make" : "listen"));
+  const [mode, setMode] = useState<Mode>(() => (start?.mode === "make" ? "make" : "listen"));
   const [problem, setProblem] = useState<string | null>(null);
   const [pos, setPos] = useState({ sec: 0, bar: 1 });
   // S2: the Mentor's notes on this track (every part), the open dot and a new question's bar.
@@ -243,7 +250,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
       family: () => familyRef.current, setFamily: (f) => onFamilyRef.current(f), drums: () => drumsRef.current?.debug() ?? null,
       drumsDo: {
         open: (row) => drumsRef.current?.setOpen(asMakeRow(row)), preset: (row, id) => drumsRef.current?.setPreset(asMakeRow(row), id), knob: (row, id, v) => drumsRef.current?.setKnob(asMakeRow(row), id, v),
-        suggest: (row) => drumsRef.current?.suggestNow(asMakeRow(row)), ab: (x) => drumsRef.current?.setAb(x), bed: (on) => drumsRef.current?.setBed(on),
+        suggest: (row) => drumsRef.current?.suggestNow(asMakeRow(row)), ab: (x) => drumsRef.current?.setAb(x), bed: (on) => drumsRef.current?.setBed(on), wholeKit: (on) => drumsRef.current?.setWholeKit(on),
         playAnyway: (row) => drumsRef.current?.playAnyway(asMakeRow(row)), save: async (row, name) => { await drumsRef.current?.save(asMakeRow(row), name); },
       },
       compareLevels: (part: number) => t.compareLevels(part), captureDrums: () => t.captureDrums(),
@@ -259,6 +266,12 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
         return [k, est && ref ? Math.round(siSdr(ref, [est.left, est.right]) * 10) / 10 : null];
       })) } : {}),
       labels: () => [...document.querySelectorAll<HTMLElement>("[data-lab-grid] [data-lh], [data-original]")].map((e) => e.innerText.replace(/\s+/g, " ").trim()).filter(Boolean),
+      labelsVisible: () => [...document.querySelectorAll<HTMLElement>("[data-lab-grid] [data-lh], [data-original]")].map((e) => {
+        const c = e.cloneNode(true) as HTMLElement;
+        c.querySelectorAll(`[role="tooltip"], .${s.srOnly}`).forEach((x) => x.remove());
+        c.querySelectorAll("*").forEach((x) => x.append(" ")); // a space between the name and its status (no layout on a clone)
+        return (c.textContent ?? "").replace(/\s+/g, " ").trim();
+      }).filter(Boolean),
       // L247: Melody is off this phase, so its grader hooks are not set.
       ...(MELODY_ON ? {
         melody: () => melodyRef.current?.debug() ?? null,
@@ -391,9 +404,9 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
     const t = tr.current;
     if (!t) return;
     // Phase 8 (re-grade): while A plays a kick or claps row's own part, the bass under it is ducked
-    // ~10 dB so a quiet kick or snare stays on top; B (Mine) is unchanged.
+    // ~10 dB so a quiet kick or snare stays on top. L318: B plays that row of Mine, so it gets the same bed.
     if (mode === "make" && family === "drums") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "drums") || (drums.bed && id === "bass")),
-      !mineOn && drums.split?.state === "ready" && (drums.open === "kick" || drums.open === "clap") ? PART_NAMES.map((id) => (id === "bass" ? BASS_DUCK : 1)) : 1);
+      !drums.wholeKit && drums.split?.state === "ready" && (drums.open === "kick" || drums.open === "clap") ? PART_NAMES.map((id) => (id === "bass" ? BASS_DUCK : 1)) : 1);
     // Slice 2 (P7): A the original "other" part, B Mine's rows, the original drums under both.
     else if (MELODY_ON && mode === "make" && family === "melody") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "other") || (melody.bed && id === "drums")));
     // Slice 3 (P7): A the drop as is (its parts, the drums when the bed is on); B the same with Mine's FX
@@ -403,9 +416,10 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
     else t.setParts(heardParts(hear, [...PART_NAMES]));
     // Phase 8 (H2, H4): inside the drums part, Listen plays the drum parts heard; Make's Original on a
     // drum row plays that row's own part (the whole drums until they are split, which it says).
-    t.setDrumParts(mode === "listen" ? heardDrumParts(hear) : mode === "make" && family === "drums" ? ORIGINAL_OF[drums.open].map((x) => x) : [true, true, true]);
+    // L318: "Whole kit" puts A back on all the drums (and B on all your rows).
+    t.setDrumParts(mode === "listen" ? heardDrumParts(hear) : mode === "make" && family === "drums" && !drums.wholeKit ? ORIGINAL_OF[drums.open].map((x) => x) : [true, true, true]);
     t.setMineOn(mineOn);
-  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open, drums.split?.state]);
+  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open, drums.split?.state, drums.wholeKit]);
 
   const onPlay = useCallback(() => {
     const t = tr.current;
@@ -429,9 +443,10 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
     return () => window.removeEventListener("keydown", onKey);
   }, [onPlay]);
 
-  const onOnly = useCallback((id: LaneId) => {
+  /** U8-1: "Only this" switches to that part alone; with `add` (⇧-click) it joins the parts already alone. Again on a lit one turns it off. */
+  const onOnly = useCallback((id: LaneId, add = false) => {
     const cur = hear.kind === "only" ? hear.parts : [];
-    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : add ? [...cur, id] : [id];
     setHear(next.length ? { kind: "only", parts: next } : { kind: "all" });
     const part: PartName = isDrumSub(id) ? "drums" : id; // a drum part's notes are the drums'
     if (!cur.includes(id)) { setFocus(part); setFxPicked(false); } // the focus part is the last part heard "only" (T87)

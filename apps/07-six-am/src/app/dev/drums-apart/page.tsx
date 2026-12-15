@@ -36,6 +36,6 @@ export default async function Page(props: PageProps<"/dev/drums-apart">) {
   }
   return (
     <DrumsApartDev loop={loop} song={info.song} bpm={info.bpm} lenS={info.len_s}
-      spikeDrums={one(q.drums) === "spike"} pad={Math.max(0, Math.min(32, Number(one(q.pad)) || 0))} rough={one(q.split) === "rough"} quiet={one(q.quiet) === "1"} />
+      spikeDrums={one(q.drums) === "spike"} pad={Math.max(0, Math.min(32, Number(one(q.pad)) || 0))} rough={one(q.split) === "rough"} quiet={one(q.quiet) === "1"} start={{ mode: one(q.mode), make: one(q.make) }} />
   );
 }

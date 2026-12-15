@@ -15,11 +15,12 @@ export const SUB_NAMES: Record<SplitMethod, Record<DrumSub, string>> = {
 };
 
 /**
- * MDX23C's six outputs (kick, snare, toms, hh, ride, crash) as Six AM's three parts, the spike's
- * mapping (L304): kick → Kick, snare → Claps & snares, toms + hh + ride + crash → Hats & shakers.
- * Indexes into the model's part order (drumsep-dsp.ts DRUM_PARTS).
+ * MDX23C's six outputs (kick, snare, toms, hh, ride, crash) as Six AM's three parts (L304):
+ * kick → Kick, snare → Claps & snares, hh + ride + crash → Hats & shakers. Toms go to the hidden
+ * rest (slice 1 grade, 15 Dec: on Tgheer the toms output was mostly the clap, and adding it made
+ * Hats & shakers half claps, leak −6.4 → +5.4 dB). Indexes into drumsep-dsp.ts DRUM_PARTS.
  */
-export const MODEL_GROUPS: Record<DrumSub, number[]> = { kick: [0], claps: [1], hats: [2, 3, 4, 5] };
+export const MODEL_GROUPS: Record<DrumSub, number[]> = { kick: [0], claps: [1], hats: [3, 4, 5] };
 
 /**
  * The rest: drums − kick − claps − hats, per channel, so kick + claps + hats + rest is the drums
@@ -62,12 +63,19 @@ export function envelope(left: Float32Array, right: Float32Array, frame = ENV_FR
   return out;
 }
 
-/** Why a part is unsure: too quiet against the whole drums part, and/or another part leaks in. */
-export type Unsure = { quiet: boolean; leakFrom: DrumSub | null };
+/** Why a part is unsure: too quiet against the whole drums part, another part leaks in (by
+ *  envelope), and/or too much of it sits lower than the part should (by spectrum: "muddy"). */
+export type Unsure = { quiet: boolean; leakFrom: DrumSub | null; muddy?: boolean };
 
 /**
- * The rule (H5, a first guess for data-evals to tune; documented in the slice's decision log):
- * - **quiet**: the part holds less than QUIET_DB (−20 dB) of the drums part's energy;
+ * The rule (H5, L310; first guesses, retuned after the slice 1 grade):
+ * - **quiet**: the part holds less than QUIET_DB (−18 dB) of the drums part's energy;
+ * - **muddy** (spectral): too much of the part's energy sits below where it should be (LOW_CHECK):
+ *   Claps & snares with more than 25 % below 1 kHz, Hats & shakers with more than 10 % below 2 kHz.
+ *   On the five graded loops (spike MDX23C outputs, 15 Dec): claps 13–14 % on Tgheer (pass) vs
+ *   34–39 % on Riesling (fail: congas and timpani under a quiet snare) and 70 % on Chardonnay (its
+ *   snare sits in the kick stem); hats 2–3 % on Tgheer and Chardonnay vs 15 % on riesling2 (fail).
+ *   It can't see bright percussion in the hats (riesling1, 5 %), so the word stays "unsure";
  * - **leak**: the part's energy envelope is close to a scaled copy of a louder part's (cosine
  *   similarity of the two envelopes ≥ LEAK_COS, 0.85). A clap that lands on every other kick
  *   scores about 0.7 (it shares half the kick's hits, which house claps do on 2 and 4); a part
@@ -75,12 +83,17 @@ export type Unsure = { quiet: boolean; leakFrom: DrumSub | null };
  *   one, because bleed is always smaller than its source; the louder one stays sure.
  * A part with neither is null (sure). Silent drums: every part is quiet.
  */
-// shortcut: both thresholds are first guesses checked only on made-up envelopes and two real loops
-// (none flagged); tune them with data-evals' leak numbers per loop (E2, E15) before trusting "unsure".
-export const QUIET_DB = -20;
+// shortcut: every threshold here is a first guess from five loops of three songs (slice 1 grade,
+// 15 Dec); the hats one has little margin (10 % between 5 % and 15 %). Retune on more loops (E15).
+export const QUIET_DB = -18;
 export const LEAK_COS = 0.85;
+/** Per part: the frequency below which energy is checked, and the largest share that is still sure. */
+export const LOW_CHECK: Partial<Record<DrumSub, { hz: number; max: number }>> = { claps: { hz: 1000, max: 0.25 }, hats: { hz: 2000, max: 0.1 } };
 
-export function unsureParts(env: Record<DrumSub, Float32Array>, drums: Float32Array): Record<DrumSub, Unsure | null> {
+/**
+ * @param lowShare per part, the share (0–1) of its energy below LOW_CHECK[part].hz (lowShare()).
+ */
+export function unsureParts(env: Record<DrumSub, Float32Array>, drums: Float32Array, lowShare: Partial<Record<DrumSub, number>> = {}): Record<DrumSub, Unsure | null> {
   const total = sum(drums);
   const energy = Object.fromEntries(DRUM_SUBS.map((p) => [p, sum(env[p])])) as Record<DrumSub, number>;
   const out = {} as Record<DrumSub, Unsure | null>;
@@ -92,7 +105,9 @@ export function unsureParts(env: Record<DrumSub, Float32Array>, drums: Float32Ar
       const c = cosine(env[p], env[q]);
       if (c >= best) { best = c; leakFrom = q; }
     }
-    out[p] = quiet || leakFrom ? { quiet, leakFrom } : null;
+    const check = LOW_CHECK[p], share = lowShare[p];
+    const muddy = !!check && share !== undefined && share > check.max;
+    out[p] = quiet || leakFrom || muddy ? { quiet, leakFrom, muddy } : null;
   }
   return out;
 }
@@ -101,6 +116,10 @@ const WORDS: Record<DrumSub, string> = { kick: "kick", claps: "claps", hats: "ha
 
 /** The sentence behind "unsure" (hover and screen readers): "The claps are quiet here and the hats leak in." */
 export function unsureText(p: DrumSub, u: Unsure): string {
+  if (!u.quiet && !u.leakFrom && u.muddy) {
+    return p === "hats" ? "Much of this sits lower than hats and shakers do: other sounds may be mixed in."
+      : "Much of this sits lower than a clap or snare: other drums or percussion may be mixed in.";
+  }
   const quiet = `The ${WORDS[p]} ${p === "kick" ? "is" : "are"} quiet here`;
   const leak = u.leakFrom ? `the ${WORDS[u.leakFrom]} ${u.leakFrom === "kick" ? "leaks" : "leak"} in` : "";
   if (u.quiet && leak) return `${quiet} and ${leak}.`;
@@ -115,6 +134,16 @@ function cosine(a: Float32Array, b: Float32Array): number {
   let ab = 0, aa = 0, bb = 0;
   for (let i = 0; i < n; i++) { ab += a[i] * b[i]; aa += a[i] * a[i]; bb += b[i] * b[i]; }
   return aa > 0 && bb > 0 ? ab / Math.sqrt(aa * bb) : 0;
+}
+
+/** Share (0–1) of a stereo part's energy below `hz` (zero-phase 2nd-order low-pass, run twice). */
+export function lowShare(left: Float32Array, right: Float32Array, rate: number, hz: number): number {
+  let lo = 0, all = 0;
+  for (const x of [left, right]) {
+    const l = filtfilt(x, biquad("lp", hz, rate));
+    for (let i = 0; i < x.length; i++) { lo += l[i] * l[i]; all += x[i] * x[i]; }
+  }
+  return all > 0 ? Math.min(1, lo / all) : 0;
 }
 
 // ── Rough split: pitch bands (H8, no WebGPU) ─────────────────────────────────────────────────────

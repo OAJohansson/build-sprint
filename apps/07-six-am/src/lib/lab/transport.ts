@@ -72,6 +72,8 @@ export type DrumSplitState = {
   splitMs: number | null;
   restDb: number | null;
   levelsDb: Record<DrumSub, number> | null;
+  /** H5's spectral check per part (share of energy below its check frequency). */
+  lowShares: Partial<Record<DrumSub, number>> | null;
   error: string | null;
 };
 
@@ -115,7 +117,7 @@ type DrumLoop = {
   job: number | null; state: DrumSplitState["state"]; done: number; total: number;
   inMemoryAt: number; splitAt: number | null; readyMs: number | null; splitMs: number | null;
   audio: AudioBuffer[] | null; // memory: kick, claps, hats, rest (stereo each)
-  method: SplitMethod | null; unsure: Record<DrumSub, Unsure | null> | null; restDb: number | null; levelsDb: Record<DrumSub, number> | null; error: string | null;
+  method: SplitMethod | null; unsure: Record<DrumSub, Unsure | null> | null; restDb: number | null; levelsDb: Record<DrumSub, number> | null; lowShares: Partial<Record<DrumSub, number>> | null; error: string | null;
 };
 
 export type TransportOptions = {
@@ -187,6 +189,8 @@ export class LabTransport {
   private drumGains: { gains: GainNode[]; meters: StereoMeter[] } | null = null;
   private drumOn: boolean[] = [true, true, true];
   private localPrep: number | null = null;
+  /** Graders' test loop only: the clip's separated parts (8 channels), so its loop can move. */
+  private localParts: Float32Array[] | null = null;
 
   constructor(private o: TransportOptions) {
     this.chordCells = new ChordCells(o.bars, o.bpm, o.originSec, o.knownChords);
@@ -326,13 +330,12 @@ export class LabTransport {
     const live = LiveParts.local(this.o.quiet);
     this.live = live;
     const sep = this.prepare();
-    this.prepareDrums();
     this.phase = "starting";
     this.localPrep = 0;
     this.emit(true);
     try {
-      // shortcut: the test loop is the whole clip with no wrap crossfade (a click at the wrap is
-      // possible) and seeking outside it hangs (no Deck); fine for graders, not a product path.
+      // shortcut: the test loop has no wrap crossfade (a click at the wrap is possible), and the map
+      // past the clip (&pad) has no audio; fine for graders, not a product path.
       const [{ mix, drums }] = await Promise.all([load(), sep.loaded]);
       const n = mix[0].length, rate = live.rate;
       const guard = rate, fade = Math.round(0.03 * rate), region = WINDOW - 2 * guard;
@@ -356,23 +359,14 @@ export class LabTransport {
       if (drums) { out[0].set(drums[0].subarray(0, n)); out[1].set(drums[1].subarray(0, n)); }
       mix.forEach((a) => a.fill(0));
       drums?.forEach((a) => a.fill(0));
-      const audio = [0, 1, 2, 3].map((p) => {
-        const b = live.ctx.createBuffer(2, n, rate);
-        b.copyToChannel(out[p * 2], 0);
-        b.copyToChannel(out[p * 2 + 1], 1);
-        return b;
-      });
-      out.forEach((a) => a.fill(0));
-      this.dropLoop();
-      this.loopS = { startMs: 0, endMs: (n / rate) * 1000, state: "memory", buf: null, audio, sources: [], t0: 0, laps: 0, drum: null };
+      // Sandbox audio (a scratch multitrack, not a stream): kept while the page is open so the loop
+      // can be moved within the clip (T270: a loop moved mid-split restarts the split).
+      this.localParts = out;
       this.analysers = live.gains.map((g) => new StereoMeter(live.ctx, g));
       this.localPrep = null;
       this.phase = "ready";
-      this.pausedMs = 0;
-      this.startLoopSources(0);
       this.playingS = true;
-      this.startDrumSplit(this.loopS);
-      this.emit(true);
+      this.enterLocalLoop(0, (n / rate) * 1000);
     } catch (e) {
       this.error = `The test loop couldn't start: ${e instanceof Error ? e.message : String(e)}`;
       this.phase = "idle";
@@ -381,6 +375,26 @@ export class LabTransport {
       this.live = null;
       this.emit(true);
     }
+  }
+
+  /** The test loop: [startMs, endMs) of the clip as the loop in memory, playing, its drums split anew. */
+  private enterLocalLoop(startMs: number, endMs: number) {
+    const live = this.live, parts = this.localParts;
+    if (!live || !parts) return;
+    const rate = live.rate, n = parts[0].length;
+    const a = Math.max(0, Math.min(n - 1, msToSamples(startMs, rate))), b = Math.max(a + 1, Math.min(n, msToSamples(endMs, rate)));
+    const audio = [0, 1, 2, 3].map((p) => {
+      const buf = live.ctx.createBuffer(2, b - a, rate);
+      buf.copyToChannel(parts[p * 2].slice(a, b), 0);
+      buf.copyToChannel(parts[p * 2 + 1].slice(a, b), 1);
+      return buf;
+    });
+    this.dropLoop();
+    this.loopS = { startMs: (a / rate) * 1000, endMs: (b / rate) * 1000, state: "memory", buf: null, audio, sources: [], t0: 0, laps: 0, drum: null };
+    this.pausedMs = this.loopS.startMs;
+    if (this.playingS) this.startLoopSources(this.loopS.startMs);
+    this.startDrumSplit(this.loopS);
+    this.emit(true);
   }
 
   // ── Transport ──────────────────────────────────────────────────────────────────────────────────
@@ -414,6 +428,8 @@ export class LabTransport {
   /** Seek to a track position. Inside a memory loop it jumps at once; elsewhere it catches up. */
   seek(ms: number) {
     ms = Math.max(0, Math.min(this.o.durationMs, ms));
+    // The test loop: outside the current loop goes back to the whole clip, then jumps in memory.
+    if (this.localParts && this.loopS && (ms < this.loopS.startMs || ms >= this.loopS.endMs)) this.setLoop(null);
     const l = this.loopS;
     if (l && (ms < l.startMs || ms >= l.endMs)) this.setLoop(null, false);
     else if (l?.state === "memory") {
@@ -434,6 +450,12 @@ export class LabTransport {
    * first pass plays live and fills the buffer; from then on it replays from memory.
    */
   setLoop(range: { startMs: number; endMs: number } | null, resume = true) {
+    // The test loop (no Deck): any loop inside the clip comes from memory at once; none = the whole clip.
+    if (this.localParts && this.live) {
+      const n = this.localParts[0].length, endMs = (n / this.live.rate) * 1000;
+      this.enterLocalLoop(range ? Math.max(0, range.startMs) : 0, range ? Math.min(endMs, range.endMs) : endMs);
+      return;
+    }
     const wasMemory = this.loopS?.state === "memory";
     const at = this.heardMs();
     this.dropLoop();
@@ -442,7 +464,6 @@ export class LabTransport {
       this.emit(true);
       return;
     }
-    this.prepareDrums(); // the drum model loads while the loop fills (H1)
     const rate = this.live?.rate ?? 44100;
     const len = msToSamples(range.endMs - range.startMs, rate);
     this.loopS = { ...range, state: "filling", buf: new LoopBuffer(len, Math.round(TAIL_S * rate)), audio: null, sources: [], t0: 0, laps: 0 };
@@ -766,7 +787,7 @@ export class LabTransport {
     return {
       state: d.state, method: d.method ?? m.method, why: (d.method ?? m.method) === "bands" ? m.why : null,
       download: d.state === "model" ? m.download : null, progress, etaS, unsure: d.unsure,
-      readyMs: d.readyMs, splitMs: d.splitMs, restDb: d.restDb, levelsDb: d.levelsDb, error: d.error,
+      readyMs: d.readyMs, splitMs: d.splitMs, restDb: d.restDb, levelsDb: d.levelsDb, lowShares: d.lowShares, error: d.error,
     };
   }
 
@@ -798,6 +819,8 @@ export class LabTransport {
     this.sep = null;
     this.splitter?.stop();
     this.splitter = null;
+    this.localParts?.forEach((a) => a.fill(0));
+    this.localParts = null;
     this.deck.close();
   }
 
@@ -940,8 +963,10 @@ export class LabTransport {
    */
   private startDrumSplit(l: Loop) {
     if (!l.audio) return;
+    // The drum model is fetched and its WebGPU session made only now, once htdemucs has done this
+    // loop: the two never load together (slice 1 grade: one 29 ms underrun when they did).
     const sp = this.prepareDrums();
-    const d: DrumLoop = { job: null, state: "model", done: 0, total: 0, inMemoryAt: performance.now(), splitAt: null, readyMs: null, splitMs: null, audio: null, method: null, unsure: null, restDb: null, levelsDb: null, error: null };
+    const d: DrumLoop = { job: null, state: "model", done: 0, total: 0, inMemoryAt: performance.now(), splitAt: null, readyMs: null, splitMs: null, audio: null, method: null, unsure: null, restDb: null, levelsDb: null, lowShares: null, error: null };
     l.drum = d;
     const alive = () => this.loopS === l && l.drum === d && !!l.audio;
     sp.loaded.then(() => {
@@ -965,7 +990,7 @@ export class LabTransport {
           return b;
         });
         res.parts.forEach((a) => a.fill(0));
-        Object.assign(d, { state: "ready", job: null, method: res.method, unsure: res.unsure, restDb: res.restDb, levelsDb: res.levelsDb, splitMs: res.ms, readyMs: Math.round(performance.now() - d.inMemoryAt) });
+        Object.assign(d, { state: "ready", job: null, method: res.method, unsure: res.unsure, restDb: res.restDb, levelsDb: res.levelsDb, lowShares: res.lowShares, splitMs: res.ms, readyMs: Math.round(performance.now() - d.inMemoryAt) });
         if (this.playingS && l.state === "memory") this.swapInDrumParts(l, d);
         this.emit(true);
       });

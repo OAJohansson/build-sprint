@@ -116,6 +116,9 @@ export function originalLabel(row: MakeRow, split: DrumSplitState | null | undef
   return { part: SUB_NAMES.model[p].toLowerCase(), word: unsure ? "unsure" : null, tip, plays: p };
 }
 
+/** Whether "Bass playing" starts on for a row (Phase 8, slice 1 grade). */
+const BED_DEFAULT: Record<MakeRow, boolean> = { kick: true, clap: true, hat: false, ohat: false, perc: false, ride: false };
+
 /** Everything Make's drums keep while you switch family, or to Listen and back. */
 export function useDrums(o: DrumsOpts) {
   const { tr } = o;
@@ -132,7 +135,12 @@ export function useDrums(o: DrumsOpts) {
   const [state, setState] = useState<{ loopKey: string; state: ReadState; error?: string } | null>(null);
   const [anywayS, setAnyway] = useState<{ loopKey: string | null; rows: Row[] }>({ loopKey: null, rows: [] });
   const [ab, setAb] = useState<"a" | "b">("a");
-  const [bed, setBed] = useState(true); // P7: the original bass under both A and B
+  // P7: the original bass under both A and B. Phase 8 (slice 1 grade): on by default on Kick and
+  // Claps & snares only; under the hats, shaker and ride rows the bass drowned what A plays. Your
+  // choice is kept per row.
+  const [bedChoice, setBedChoice] = useState<Partial<Record<Row, boolean>>>({});
+  const bed = bedChoice[open] ?? BED_DEFAULT[open];
+  const setBed = useCallback((on: boolean) => setBedChoice((c) => ({ ...c, [open]: on })), [open]);
   const [mineS, setMine] = useState<{ key: string; closeness: DrumsCloseness; rowCloseness: Record<Row, { score: number; distance: number } | null>; gainDb: number; rowGainsDb: Record<Row, number | null>; ms: number } | null>(null);
   const [names, setNames] = useState<Record<Row, string | null>>(() => perRow(() => null));
   // D7-11: each save remembers the loop it was made on; on another loop the row has no last save.

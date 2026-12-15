@@ -7,7 +7,7 @@
 // its split parts (transferred); nothing is stored, recorded or sent. The only request is the model.
 import * as ort from "onnxruntime-web/webgpu";
 import { DIM_F, DIM_T, DRUM_PARTS, chunkPlan, istftChunkAdd, stftChunk } from "./drumsep-dsp";
-import { DRUM_SUBS, MODEL_GROUPS, bandSplit, envelope, relDb, restOf, unsureParts, type SplitMethod, type Unsure, type DrumSub } from "./drum-split";
+import { DRUM_SUBS, LOW_CHECK, MODEL_GROUPS, bandSplit, envelope, lowShare, relDb, restOf, unsureParts, type SplitMethod, type Unsure, type DrumSub } from "./drum-split";
 
 /** audio-separator's default and the gate's setting: 4 chunks over every sample. */
 const OVERLAP = 4;
@@ -29,6 +29,8 @@ export type SplitRes =
     restDb: number;
     /** Each part's level against the drums part (dB). */
     levelsDb: Record<DrumSub, number>;
+    /** H5's spectral check: per part, the share of its energy below LOW_CHECK's frequency (0–1). */
+    lowShares: Partial<Record<DrumSub, number>>;
     ms: number;
   }
   | { type: "error"; id?: number; message: string };
@@ -96,10 +98,13 @@ async function modelSplit(id: number, left: Float32Array, right: Float32Array): 
   L.set(left, plan.front); R.set(right, plan.front);
   // One padded stereo pair per group; the model's parts in a group add into the same arrays.
   const groups = DRUM_SUBS.map(() => [new Float32Array(plan.padded), new Float32Array(plan.padded)]);
+  // A model part in no group (toms) goes to scratch arrays and so ends up in the rest (drums − three).
+  let scratch: Float32Array[] | null = null;
   const dst: Float32Array[] = [];
   for (let p = 0; p < DRUM_PARTS.length; p++) {
     const g = DRUM_SUBS.findIndex((x) => MODEL_GROUPS[x].includes(p));
-    dst.push(groups[g][0], groups[g][1]);
+    const pair = g >= 0 ? groups[g] : (scratch ??= [new Float32Array(plan.padded), new Float32Array(plan.padded)]);
+    dst.push(pair[0], pair[1]);
   }
   const spec = new Float32Array(4 * DIM_F * DIM_T);
   try {
@@ -118,6 +123,7 @@ async function modelSplit(id: number, left: Float32Array, right: Float32Array): 
   } finally {
     L.fill(0); R.fill(0);
     groups.forEach((g) => g.forEach((a) => a.fill(0)));
+    scratch?.forEach((a) => a.fill(0));
   }
 }
 
@@ -135,11 +141,13 @@ async function split(m: Extract<SplitReq, { type: "split" }>) {
   const env = Object.fromEntries(DRUM_SUBS.map((p, i) => [p, envelope(groups![i][0], groups![i][1])])) as Record<DrumSub, Float32Array>;
   const levelsDb = Object.fromEntries(DRUM_SUBS.map((p, i) => [p, Math.round(relDb(groups![i], drums) * 10) / 10])) as Record<DrumSub, number>;
   // H5: bands are labelled "rough" as a whole; the unsure rule is for the model's parts.
-  const unsure = how === "model" ? unsureParts(env, drumsEnv) : { kick: null, claps: null, hats: null };
+  const shares = Object.fromEntries(DRUM_SUBS.flatMap((p, i) => { const c = LOW_CHECK[p]; return c ? [[p, lowShare(groups![i][0], groups![i][1], rate, c.hz)]] : []; })) as Partial<Record<DrumSub, number>>;
+  const unsure = how === "model" ? unsureParts(env, drumsEnv, shares) : { kick: null, claps: null, hats: null };
   const restDb = Math.round(relDb(rest, drums) * 10) / 10;
   left.fill(0); right.fill(0); // C2: the copy of the drums part is gone once it's split
   const parts = [...groups.flat(), ...rest];
-  post({ type: "parts", id, method: how, parts, unsure, restDb, levelsDb, ms: Math.round(performance.now() - t0) }, parts.map((p) => p.buffer));
+  const lowShares = Object.fromEntries(Object.entries(shares).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
+  post({ type: "parts", id, method: how, parts, unsure, restDb, levelsDb, lowShares, ms: Math.round(performance.now() - t0) }, parts.map((p) => p.buffer));
 }
 
 self.onmessage = (e: MessageEvent<SplitReq>) => {

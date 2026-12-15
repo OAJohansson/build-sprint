@@ -31,7 +31,7 @@ The same critic scored every round, fixed five-point scorecard, screenshots only
 | Build r5 | 9 |
 | Build r6 | **10** |
 
-After r6 the critic checked the Partly, Not yet and "one more tomorrow" rows (Y29). The score held at 10, and a Not yet row lands under Fading. Two copy tweaks followed (Y30).
+After r6 the critic checked the Partly, Not yet and "one more tomorrow" rows (Y29). The score held at 10, and a Not yet row lands under Fading. Two copy tweaks followed (Y30, T203–T204, fixed in 7fe3410).
 
 ## User test (simulated, persona from user-testing/persona.md)
 
@@ -72,7 +72,6 @@ L170–L174 and T150–T202 in decisions.md. Look at these four first:
 ## Skipped or not checked
 
 - 200% zoom inside the panel, a real screen reader, and the reduced-motion knot animation checked by eye.
-- The phone "one more tomorrow" screenshot; the laptop one was taken.
 - On phone, closing the panel puts focus on the page heading, not back on the line.
 - The critic's two optional tidy-ups: the topic beside the name on the row you just recalled, and showing the topic only when a group mixes topics.
 - Advisory content notes for phase 5: infobox-style link reasons, and French house ← Tech house as the thinnest root.

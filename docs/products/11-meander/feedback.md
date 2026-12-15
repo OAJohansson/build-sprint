@@ -87,4 +87,4 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 | Y27 | Bank grade 3 (fix B) | "Trap (with drill)" and "Psychedelic rock (with prog)" who questions use the short name, but the answers include drill and prog artists | fixed (a0a1698, 47b7660), re-grade passed |
 | Y28 | Bank grade 3 (content) | Classical period "Bursting the frame" recall line misses the point; Deep house "Deep and jacking both" has no subject when asked alone | fixed (a0a1698, 47b7660), re-grade passed |
 | Y29 | Critic r6 gap 1 | "partly", "not yet" and "one more tomorrow" rows not in any screenshot | captured 15 Dec; critic: 10/10 holds, two copy tweaks (Y30) |
-| Y30 | Critic r6 captures | "not yet · one more tomorrow" vs "asks again tomorrow" one row apart; the closing line names one school when two are due tomorrow | in progress |
+| Y30 | Critic r6 captures | "not yet · one more tomorrow" vs "asks again tomorrow" one row apart; the closing line names one school when two are due tomorrow | fixed (7fe3410) |

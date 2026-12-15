@@ -105,7 +105,8 @@ function inSentence(f: Field, id: string): string {
  * aside; "Hi-NRG" keeps its capitals. */
 function whoName(f: Field, id: string): string {
   const s = f.getSchool(id);
-  if (!s || f.id !== "music") return inSentence(f, id);
+  if (!s) return id;
+  if (f.id !== "music") return inline(splitName(s.name).short, f.id);
   const { short, aside } = splitName(s.name);
   if (!/^with /.test(aside)) return inSentence(f, id);
   const first = short.split(" ")[0];

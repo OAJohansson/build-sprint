@@ -149,13 +149,14 @@ export function upcoming(states: QuestionState[], now: Date, horizon = 60): Map<
 
 /** The next ask after today's, by the same rule as `dueToday` (T184): the first school the thread will really ask, so
  * "The thread asks about Stoicism tomorrow" comes true. Today's events count as handled. */
-export function nextAsk(states: QuestionState[], events: RecallEvent[], now: Date): { state: QuestionState; day: string } | null {
+export function nextAsk(states: QuestionState[], events: RecallEvent[], now: Date): { state: QuestionState; day: string; schools: number } | null {
   const today = localDay(now);
   for (let i = 1; i <= 60; i++) {
     const day = addDays(today, i);
     const [y, m, d] = day.split("-").map(Number);
-    const [first] = dueToday(states, events, new Date(y, m - 1, d, 12));
-    if (first) return { state: first, day };
+    const due = dueToday(states, events, new Date(y, m - 1, d, 12));
+    // `schools`: how many that day's pick asks about (each of the day's questions is from a different school)
+    if (due.length) return { state: due[0], day, schools: new Set(due.map(schoolOf)).size };
   }
   return null;
 }
@@ -216,6 +217,14 @@ export function recalledWhen(at: string, now: Date): string {
   const [y, m, d] = dayParts(day);
   if (n < 7) return `recalled ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}`;
   return `recalled ${d} ${MONTHS[m - 1]}${y !== now.getFullYear() ? ` ${y}` : ""}`;
+}
+
+/** The thread's closing line: "The thread asks about Techno tomorrow." When tomorrow's pick asks about more than one
+ * school, naming only the first would tell half of it, so it says "The thread asks again tomorrow." */
+export function closingLine(next: { name: string; day: string; schools?: number } | undefined, now: Date): string {
+  if (!next) return "";
+  if ((next.schools ?? 1) > 1 && daysBetween(localDay(now), next.day) === 1) return "The thread asks again tomorrow.";
+  return `The thread ${asksAbout(next.name, next.day, now)}.`;
 }
 
 /** "asks about Techno today", "… tomorrow", "… in 3 days". */

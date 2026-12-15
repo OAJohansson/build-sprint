@@ -39,7 +39,7 @@ for (const w of [1440, 390]) {
         await p.click(`${W(w)} .yt-go`); await p.waitForTimeout(250);
         await p.locator(`${W(w)} .yt-mark`).nth(i).click(); await p.waitForTimeout(500);
         if ((await rowsText(p, w)).includes("one more tomorrow")) {
-          await p.getByText("one more tomorrow").first().scrollIntoViewIfNeeded();
+          await p.locator(W(w)).getByText("one more tomorrow").first().scrollIntoViewIfNeeded();
           await shot(p, `${tag}-one-more-tomorrow`); found = true; break;
         }
       }

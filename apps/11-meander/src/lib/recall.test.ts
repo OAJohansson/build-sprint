@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, asksAgain, inDays, upcoming, afterMark,
+  addDays, asksAbout, backIn, closingLine, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, asksAgain, inDays, upcoming, afterMark,
   standingOf, todayMark, todaysQuestions,
   type QuestionRef, type RecallEvent,
 } from "./recall";
@@ -120,6 +120,9 @@ describe("recall spacing", () => {
     const tomorrow = dueToday(after, later, new Date(2026, 11, 11, 9));
     expect(tomorrow[0].q.id).toBe(promised.state.q.id);
     expect(promised.state.q.school).toBe("stoicism");
+    // tomorrow asks about two schools, so the closing line names neither
+    expect(promised.schools).toBe(2);
+    expect(closingLine({ name: "Stoicism", ...promised }, now)).toBe("The thread asks again tomorrow.");
     // and the forecast agrees for the school after it
     const up = upcoming(after, now);
     expect(up.get("philosophy:stoicism")).toBe("2026-12-11");
@@ -161,6 +164,10 @@ describe("recall spacing", () => {
     expect(recalledWhen(at(2025, 12, 30), now)).toBe("recalled 30 Dec 2025");
     expect(asksAbout("Techno", "2026-12-11", now)).toBe("asks about Techno tomorrow");
     expect(asksAbout("Techno", "2026-12-13", now)).toBe("asks about Techno in 3 days");
+    expect(closingLine({ name: "Techno", day: "2026-12-11", schools: 1 }, now)).toBe("The thread asks about Techno tomorrow.");
+    expect(closingLine({ name: "Techno", day: "2026-12-11", schools: 2 }, now)).toBe("The thread asks again tomorrow.");
+    expect(closingLine({ name: "Techno", day: "2026-12-13", schools: 2 }, now)).toBe("The thread asks about Techno in 3 days.");
+    expect(closingLine(undefined, now)).toBe("");
   });
 });
 

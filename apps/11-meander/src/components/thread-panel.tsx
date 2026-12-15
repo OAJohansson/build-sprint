@@ -13,7 +13,7 @@ import { reasonFor, splitName, type Source } from "@/lib/content";
 import { nextFromHere } from "@/lib/next";
 import { threadProgress } from "@/lib/progress";
 import { threadInputs } from "./card-parts";
-import { addDays, asksAbout, asksAgain, openedWhen, type Mark, type Standing } from "@/lib/recall";
+import { addDays, asksAgain, closingLine, openedWhen, type Mark, type Standing } from "@/lib/recall";
 import { localDay } from "@/lib/visits";
 import type { RecallQuestion } from "@/lib/recall-questions";
 import type { ThreadEntry, TodayQ } from "@/lib/thread";
@@ -108,7 +108,8 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
     const t = e.today;
     if (t?.done && t.done !== "skip") {
       // T196: the question's own gap, unless the thread already promises this school for tomorrow
-      const when = e.nextDay === tomorrow ? "one more tomorrow" : asksAgain(t.state.dueDay, now);
+      // after Not yet, "one more" reads as a reward; it says the plain "asks again tomorrow" instead
+      const when = e.nextDay === tomorrow ? (t.done === "notyet" ? "asks again tomorrow" : "one more tomorrow") : asksAgain(t.state.dueDay, now);
       return [e.topic, t.done === "got" ? "recalled today" : t.done === "partly" ? "partly" : "not yet", when];
     }
     if (e.standing === "fading") {
@@ -120,7 +121,7 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
   };
   // the header's one quiet line: after the day's last mark (Y10), or when nothing is due today
   const tally = thread.today.length === 2 ? "two" : "one";
-  const nextLine = thread.next ? `The thread ${asksAbout(thread.next.name, thread.next.day, now)}.` : "";
+  const nextLine = closingLine(thread.next, now);
 
   /** Today's question, large and leading: on top with its label ("First time", "One more about Disco"), or as the
    * first entry under Fading with no label of its own (T194). */

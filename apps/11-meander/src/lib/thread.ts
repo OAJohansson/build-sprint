@@ -47,7 +47,7 @@ export type Thread = {
   /** Today's questions in order, the ones still to ask and the ones done. */
   today: TodayQ[];
   /** The next school the thread will ask about, and when (for "The thread asks about Techno tomorrow."). */
-  next?: { name: string; day: string };
+  next?: { name: string; day: string; schools: number };
   anyKept: boolean;
   /** Every one of today's questions is marked or put off (and there was at least one). */
   doneToday: boolean;
@@ -100,6 +100,6 @@ export function buildThread({ opened, ideas, events, now }: ThreadInput): Thread
   const n = nextAsk(states, events, now);
   const nf = n ? getField(n.state.q.field as FieldId) : undefined;
   const ns = n && nf ? nf.getSchool(n.state.q.school) : undefined;
-  const next: Thread["next"] = n && nf && ns ? { name: nf.nameOf(ns), day: n.day } : undefined;
+  const next: Thread["next"] = n && nf && ns ? { name: nf.nameOf(ns), day: n.day, schools: n.schools } : undefined;
   return { entries, groups, today, next, anyKept: entries.some((e) => !!e.lastGot), doneToday: today.length > 0 && today.every((t) => !!t.done) };
 }

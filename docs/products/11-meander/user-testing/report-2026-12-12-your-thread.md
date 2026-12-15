@@ -75,3 +75,18 @@ All ten first-round findings fixed (F10's closing line works but its promise bre
 | N5 | polish | "Show fewer" only at the bottom of a 3,000 px list | Also by the group heading |
 
 Evals: T1 3/3 (answer hidden in 6/6), T2 3/3, T3 pass, T5 partial (wording updated 12 Dec). Guardrails: contrast ≥ 7.1:1, phone targets ≥ 44 px, no overflow, 0 non-local calls.
+
+---
+
+# Re-test 3 (15 Dec, build `73046ef`)
+
+**Verdict:** "It keeps its word now. Every time it said 'asks about Stoicism tomorrow', the next day opened with Stoicism."
+
+Multi-day check: 10 of 10 promises kept over days 0–10 in a row, 4 of 4 with gaps (0, 1, 2, 5, 7); the Fading school is no longer starved; the map line never grew past 2 and went away after both questions on 11 of 11 days. N1–N5 all fixed. Jobs 4, 4 (was 3), 4. T1 3/3, T2 3/3 ("my two for the day"), T3 pass.
+
+| ID | Severity | Finding | Suggestion |
+|---|---|---|---|
+| M1 | minor | Closing line "asks about Stoicism tomorrow" above a Stoicism row saying "this one again in 5 days" | Promised rows say tomorrow |
+| M2 | minor | Partly gives the same gap as Got it | A shorter gap for Partly |
+| M3 | polish | "Stoicism moved to Fading." when it was already there | "stays under Fading" |
+| M4 | polish | Phone: "The Enlightenment and Kant ·" leaves the topic alone on the next line | Keep the dot with the topic |

@@ -72,9 +72,14 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 | Y12 | Critic r3 gap 2 | Scrolled text collides with the fixed title (no top edge) | fixed (89264c1), re-check pending |
 | Y13 | Critic r3 gap 5 | Empty-state thread runs into the card's bottom edge | fixed (89264c1), re-check pending |
 | Y14 | User test value | A "This week you recalled …" line as progress over time | backlog |
-| Y15 | Re-test N1 | Tomorrow's promise breaks; the Fading school is never asked | fixed (73046ef), re-check pending |
-| Y16 | Re-test N2 | After Got it the row reads like Partly ("back tomorrow") | fixed (73046ef), re-check pending |
-| Y17 | Re-test N3, critic r4 gaps 1–3 | Group order jumps; "Not asked yet" label above a live question; faint knot on a first ask | fixed (73046ef), re-check pending |
-| Y18 | Re-test N4 | Map line touches an open card on laptop | fixed (73046ef), re-check pending |
-| Y19 | Re-test N5 | "Show fewer" only at the bottom | fixed (73046ef), re-check pending |
-| Y20 | Critic r4 gaps 4, 6 | Field sublines back on every kept row; a second brass dot in the menu | fixed (73046ef), re-check pending |
+| Y15 | Re-test N1 | Tomorrow's promise breaks; the Fading school is never asked | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y16 | Re-test N2 | After Got it the row reads like Partly ("back tomorrow") | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y17 | Re-test N3, critic r4 gaps 1–3 | Group order jumps; "Not asked yet" label above a live question; faint knot on a first ask | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y18 | Re-test N4 | Map line touches an open card on laptop | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y19 | Re-test N5 | "Show fewer" only at the bottom | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y20 | Critic r4 gaps 4, 6 | Field sublines back on every kept row; a second brass dot in the menu | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y21 | Re-test 3 M1, critic r5 gap 2 | Promised-tomorrow row says "in 5 days"; "this one again" wording | fixing |
+| Y22 | Re-test 3 M2 | Partly gives the same gap as Got it | fixing |
+| Y23 | Re-test 3 M3 | "moved to Fading" when already there | fixing |
+| Y24 | Re-test 3 M4, critic r5 gap 3 | Topic word wraps alone after its dot on phone | fixing |
+| Y25 | Critic r5 gap 1 | "Fading" label on the question right above the Fading heading | fixing (T194) |

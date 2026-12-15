@@ -357,7 +357,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   // and dot, off the group's threads where it can, and within reach of a member (70 px laptop, 40 px phone).
   let region: { id: string; name: string; x: number; y: number; w: number; h: number } | null = null;
   // A school under the pointer is the story while it lasts, so the name steps aside (L68: none on a school hover).
-  if (pickedGroup && !hoverId) {
+  // Slice 2 critic r3 gap 5: on the laptop the list beside the globe already names the picked group (and lights its
+  // schools), so the name over the globe goes; the phone, whose list sits under the globe, keeps it.
+  if (pickedGroup && !hoverId && compact) {
     const g = pickedGroup, ids = familyLit!;
     const on = front.filter((m) => ids.has(m.id) && P[m.id].z > 0.2 && !crowd.has(m.id) && !under.has(m.id));
     const names = Object.values(placed).map((p) => p.rect);

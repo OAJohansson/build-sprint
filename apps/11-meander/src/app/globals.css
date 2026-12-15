@@ -523,10 +523,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .tl-svg .lk { fill: none; stroke: var(--bone); stroke-opacity: 0.55; stroke-width: 1.1; stroke-linecap: round; }
 .tl-svg .lk.against { stroke-dasharray: 1.5 6; }
 .tl-svg .lk.mixed { stroke-dasharray: 9 4 1.5 4; }
-/* the way on to a linked row scrolled out of view (slice 2 critic r2 gap 2) */
-.tl-svg .lk-more { fill: none; stroke: var(--bone); stroke-opacity: 0.7; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .tl-eras li { position: absolute; font-size: 12px; line-height: 1.3; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass); opacity: 0.75; }
-.tl-eras li.narrow { letter-spacing: 0.06em; white-space: nowrap; transform: translateX(-100%); }
+.tl-eras li.narrow { letter-spacing: 0.05em; white-space: nowrap; }
 /* the axis break at the end of a compressed band: the axis stops for a moment under two short slashes */
 .tl-svg .brk rect { fill: var(--ground); }
 .tl-svg .brk line { stroke: rgba(233, 226, 212, 0.45); stroke-width: 1; }

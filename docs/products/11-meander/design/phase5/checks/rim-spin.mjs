@@ -5,7 +5,8 @@
 //   dot      a label over another school's dot
 //   ui       a label over the title, the card, the header or the groups list
 //   region   L68: a group name shows only while its group is picked in the list. In a view with nothing picked, any
-//            group name on the globe is a problem. In a view with a group picked, its name must be there, and (T87:
+//            group name on the globe is a problem, and on the laptop always (T131). On the phone, with a group picked, its
+//            name must be there, and (T87:
 //            the other schools are dimmed, so the lighting shows which belong and the name only has to sit by a lit
 //            cluster of its own; distances from the name's box):
 //              - its nearest visible member is within 70 px on the laptop, 40 px on the phone;
@@ -44,7 +45,8 @@ const check = (p, root = ".desk", W0 = 1440, pick = null) => p.evaluate(([root, 
   const schools = [...g.querySelectorAll("main > button.n")].filter((e) => getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > 0.05)
     .map((e) => ({ e, b: box(e.querySelector(".dot")), lit: e.classList.contains("lit") }));
   const names = [...g.querySelectorAll(".region")].filter(seen);
-  if (!pick) for (const r of names) region.push(`${name(r)} shows with nothing picked`);
+  // slice 2 critic r3 gap 5: the laptop shows no group name over the globe (the list beside it names the group)
+  if (!pick || root === ".desk") for (const r of names) region.push(`${name(r)} shows ${pick ? "on the laptop" : "with nothing picked"}`);
   else {
     if (!names.some((r) => r.dataset.group === pick)) region.push(`${pick} picked but its name is missing`);
     for (const r of names) {

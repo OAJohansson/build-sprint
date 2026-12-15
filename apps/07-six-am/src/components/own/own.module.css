@@ -44,3 +44,5 @@
 .jobName { color: #f1e6d3; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .tbtn { font: 500 12.5px var(--f-mono); color: #f1e6d3; background: none; border: 0; padding: 0 6px; min-height: 28px; cursor: pointer; border-radius: 4px; text-underline-offset: 3px; }
 .tbtn:hover { text-decoration: underline; }
+/* Fidelity round (T285): the last column only holds Remove / Cancel, so the spare width goes to Style and Also. */
+.own { --cols: 28px minmax(220px, 380px) minmax(160px, 1.5fr) minmax(140px, 1.2fr) 70px 104px 48px 54px 58px 116px 72px; }

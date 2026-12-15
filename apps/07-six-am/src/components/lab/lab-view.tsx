@@ -8,7 +8,9 @@
 // original is stored or sent (L143). Graders: window.__sixamLab; ?quiet=1 silences the output.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/studio/logo";
-import { SettingsLink, ViewsNav } from "@/components/views-nav";
+import { ViewsNav } from "@/components/views-nav";
+import { LabSettings } from "./lab-settings";
+import { AbSlot } from "./ab-slot";
 import { RebuildLink } from "@/components/studio/rebuild-link";
 import Link from "next/link";
 import { JobChip } from "@/components/own/job-chip";
@@ -656,6 +658,8 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
   const loopPart = !loopSpans && loop && loopSec && loop.to - loop.from < loopSec.to - loopSec.from
     ? (loop.from === loopSec.from ? `, first ${loop.to - loop.from} bars` : `, bars ${loop.from}–${loop.to - 1}`) : "";
   const deckText = ready ? "Deck on" : starting ? "Deck opening…" : ts?.deckOpen ? "Deck open" : "Deck off";
+  // Fidelity round (T285): A / B's place in the head (Make), filled by the open tab through a portal.
+  const [abSlot, setAbSlot] = useState<HTMLDivElement | null>(null);
   const closedLine = ts?.phase === "stopped" && ts.deckClosed ? "Deck closed. Press Play to open it again." : null;
 
   return (
@@ -665,7 +669,19 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
         <ViewsNav current="analyse" />
         {/* R8b (L273d): the map's one way into the Studio, replacing "Start a track from this". In the
             app bar, not beside Listen / Make: there it took ~150 px from the title at 1280. */}
-        <div className={s.appRight}><JobChip /><RebuildLink mapId={map.id} className={`${s.ghost} ${s.rebuildBtn}`} /><SettingsLink /></div>
+        {/* Fidelity round (T285): Rebuild is a quiet text link; the Deck's state shows here only when it
+            isn't simply on (opening, open elsewhere, off), so the track head never shifts for it. */}
+        <div className={s.appRight}>
+          <JobChip />
+          {owned || local || ready ? null : (
+            <span className={s.deck} title="SoundCloud plays in the small Six AM Deck window; you hear the parts here">
+              <i className={s.dotOff} aria-hidden />
+              <span className={s.muted}>{deckText}</span>
+            </span>
+          )}
+          <RebuildLink mapId={map.id} className={s.rebuildLink} />
+          <LabSettings />
+        </div>
       </header>
       <div className={s.head}>
         {/* Client-side, so a song you own that is splitting carries on (H6, 1.7). */}
@@ -678,14 +694,17 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
           </p>
         </div>
         <div className={s.actions}>
-          <div className={s.transport}>
+          <div className={s.transport} data-mode={mode}>
             <button className={s.play} onClick={onPlay} disabled={starting} aria-label={ts?.playing ? "Pause" : "Play"}>{ts?.playing ? "❚❚" : "▶"}</button>
-            {mode === "listen" && <HearChip hear={hear} parts={parts} rough={ts?.drums?.method === "bands"} onClear={() => setHear({ kind: "all" })} />}
-            <span className={s.clock}>{clockMs(pos.sec * 1000)}{ts?.loop ? " ·" : here ? ` · in ${here.label}` : ""} <small>bar {pos.bar}</small></span>
+            {/* Round 6: the clock and the bar only (the ruler and the loop chip name the section). */}
+            <span className={s.clock}>{clockMs(pos.sec * 1000)} <small>bar {pos.bar}</small></span>
+            {/* Fidelity round: a fixed slot for "Only … ×", so nothing beside it moves when it shows. */}
+            {mode === "listen" && <span className={s.hearSlot}><HearChip hear={hear} parts={parts} rough={ts?.drums?.method === "bands"} onClear={() => setHear({ kind: "all" })} /></span>}
+            {mode === "make" && <div className={s.abSlot} ref={setAbSlot} />}
             <span className={s.status} aria-live="polite">{status}</span>
             {loop && ts?.loop && (
               <span className={s.loopChip} title={`Looping ${loopName}${loopPart} · ${clockMs(ts.loop.startMs)}–${clockMs(ts.loop.endMs)}`}>
-                <span className={s.loopChipText}>Looping {loopName}{loopPart} · {clockMs(ts.loop.startMs)}–{clockMs(ts.loop.endMs)}</span>
+                <span className={s.loopChipText}>Loop: {loopName}{loopPart ? loopPart : loopSpans ? "" : `, ${loop.from}–${loop.to - 1}`}</span>
                 <button className={s.x} onClick={() => tr.current?.setLoop(null)} aria-label={`Stop looping ${loopSec?.label ?? "the section"}`}>×</button>
               </span>
             )}
@@ -694,12 +713,6 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
             <button aria-pressed={mode === "listen"} onClick={() => go("listen")}>Listen</button>
             <button aria-pressed={mode === "make"} onClick={() => go("make")}>Make</button>
           </div>
-          {owned ? null : (
-          <span className={s.deck} title="SoundCloud plays in the small Six AM Deck window; you hear the parts here">
-            <i className={ready ? s.dot : s.dotOff} aria-hidden />
-            <span className={s.muted}>{deckText}</span>
-          </span>
-          )}
         </div>
       </div>
       {loading && <div className={s.progress}><i style={{ width: `${model!.downloading ? pctLoaded : 100}%` }} /></div>}
@@ -721,10 +734,12 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
             )} />
         </div>
       ) : (
+        <AbSlot.Provider value={abSlot}>
         <MakeRoom view={{ value: aView, set: pickView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
           chords={chords} levels={levels} heardMs={heardMsFn} status={status} ready={ready} playing={!!ts?.playing}
           bar={pos.bar} turns={focusTurns} onAsk={onAsk} onRetry={onRetry} onSeek={onSeek} onJump={onJump} onLoopHere={loopHere} onBass={() => setFocus("bass")}
           busy={focusTurns.some((x) => !x.answer && !x.error)} note={usageNote} />
+        </AbSlot.Provider>
       )}
     </div>
   );

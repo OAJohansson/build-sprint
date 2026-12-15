@@ -23,7 +23,7 @@ export const AID_NAMES: Record<Aid, string> = { held: "By sustain", stereo: "By 
 export const AID_PART_NAMES: Record<AidPart, string> = { held: "Held", struck: "Struck", centre: "Centre", wide: "Wide", low: "Low", mid: "Mid", high: "High" };
 /** U9-2: plain words on screen, Hz only in the tips. L322: Struck and Wide say what they really hold. */
 export const AID_PART_LINES: Record<AidPart, string> = {
-  held: "pads, chords, risers", struck: "the attack of each hit", centre: "often the lead", wide: "what differs left and right",
+  held: "pads, chords, risers", struck: "the attack of each hit", centre: "often the lead", wide: "left vs right",
   low: "deep body", mid: "where chords sit", high: "air and shimmer",
 };
 /** Make's A label: "A · Original held sounds" (L306: honest, a listening aid, not "the pad"; U9-5: "… sounds" throughout). */

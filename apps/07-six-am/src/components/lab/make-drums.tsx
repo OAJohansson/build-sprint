@@ -30,7 +30,8 @@ import { drumNoun, isDrumSound, saveAction, soundId, suggestDrumName, suggestDru
 import { secondsPer16th } from "@/lib/make/render";
 import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { Knob } from "@/components/ui/knob";
-import { SoundCredits } from "./sound-credits";
+import { Copy } from "lucide-react";
+import { InHead } from "./ab-slot";
 import { ShelfGroups } from "./shelf-groups";
 import s from "./lab.module.css";
 
@@ -158,7 +159,8 @@ export function useDrums(o: DrumsOpts) {
   // Phase 7: bumped when recordings finish loading, so Mine renders again with them; and the last tap (W12, for the dev hook).
   const [samplesV, setSamplesV] = useState(0);
   const [tap, setTap] = useState<{ id: string; at: number; heardMs: number | null } | null>(null);
-  const [shelf, setShelf] = useState(true);
+  // Fidelity round (round 6, T285): the 20 sounds start folded under "Show 20 sounds".
+  const [shelf, setShelf] = useState(false);
   // Slice 2 (R4): the owner's edits per row, the rows left empty on purpose (L277), both per loop; mute and solo per row.
   const [editsS, setEdits] = useState<{ loopKey: string | null; rows: Record<Row, RowEdits> }>({ loopKey: null, rows: perRow(() => NO_EDITS) });
   // L294: per row, the reading the owner's taps sit on when it differs from this one (a restored row).
@@ -669,11 +671,12 @@ function Ruler({ steps, page, from, onJump, disabled, children }: { steps: numbe
 }
 
 /** L289 (polish round): which 4 bars are shown, as pages: "‹ 76–79 ›". The arrows hold a page; the range, pressed while held, follows the playhead again. */
-function PageSwitch({ pages, page, pinned, from, onPage }: { pages: number; page: number; pinned: boolean; from: number; onPage: (p: number | null) => void }) {
-  if (pages <= 1) return <span />;
+function PageSwitch({ pages, page, pinned, from, onPage, copy }: { pages: number; page: number; pinned: boolean; from: number; onPage: (p: number | null) => void; copy?: React.ReactNode }) {
+  if (pages <= 1) return <span className={s.pages}>{copy}</span>;
   const a = from + page * PAGE_BARS, b = a + PAGE_BARS - 1;
   return (
     <span className={s.pages} role="group" aria-label="Bars shown">
+      {copy}
       <button type="button" className={s.pgArrow} disabled={page === 0} onClick={() => onPage(page - 1)} aria-label={`Show bars ${a - PAGE_BARS}–${a - 1}`}>‹</button>
       <button type="button" className={s.pgRange} data-held={pinned ? "" : undefined} onClick={() => onPage(pinned ? null : page)}
         title={pinned ? "Held on these bars: press to follow the playhead again" : "Following the playhead: press to hold these bars"}>{a}–{b}</button>
@@ -681,6 +684,9 @@ function PageSwitch({ pages, page, pinned, from, onPage }: { pages: number; page
     </span>
   );
 }
+
+/** The hits' colours, said in words (fidelity round: the legend left the tab row; it's in the "to fill by ear" tip). */
+export const LEGEND_WORDS = "Gold steps: Six AM heard them. Cream: you added them. Outlined: you took them out.";
 
 export function DrumsLegend() {
   return (
@@ -707,6 +713,7 @@ function whyEmpty(open: Row[], left: Row[], earRows: Row[]): string {
 
 export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: DrumsModel; loop: LoopState | null; from: number | null; playing: boolean; heardMs: () => number; onJump: (ms: number) => void }) {
   const steps = m.read?.d.steps ?? (loop ? Math.max(16, Math.round((loop.endMs - loop.startMs) / (60000 / m.bpm / 4))) : 64);
+  const [hov, setHov] = useState<Row | null>(null);
   const wait = waitLine(m, loop, playing);
   const off = !!wait;
   const row = m.open, snd = m.sounds[row], ticks = m.ticks[row]?.macros;
@@ -739,30 +746,43 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
   }
   const heardRowsList = MAKE_ROWS.filter((r) => !m.earRows.includes(r));
   const anySolo = MAKE_ROWS.some((r) => m.solo[r]);
+  // Fidelity round (round 6): Mute / Only this show on the open row, the row under the pointer or
+  // keyboard focus, and while lit; elsewhere they are there for Tab but unseen.
+  const hover = (r: Row) => ({ onMouseEnter: () => setHov(r), onMouseLeave: () => setHov((h) => (h === r ? null : h)) });
   const rowView = (r: Row) => {
     const rr = m.read?.d.rows[r], lit = r === row, doubtful = !!rr?.doubtful && !m.anyway.includes(r), st = m.earState[r];
     const quiet = m.mute[r] || (anySolo && !m.solo[r]);
-    const head = off ? null
-      // T266: the hatched row says "Tap in the ride" itself; under it only the way out.
-      : st === "open" ? <><span className={s.srOnly}>Your turn: listen for {EAR_WORDS[r].listen} and tap it in.</span><button type="button" className={s.textBtn} onClick={() => m.leaveEmpty(r, true)}>Leave empty</button></>
-      : st === "left" ? <><span>Left empty, so the loop has no {EAR_WORDS[r].noun}</span> · <button type="button" className={s.textBtn} onClick={() => m.leaveEmpty(r, false)}>Undo</button></>
+    // Fidelity round (round 6): "Leave empty" and "Left empty · Undo" sit inside the hatched lane, so
+    // the row gets no extra line of height.
+    const inLane = off ? null
+      : st === "open" && !(m.played?.[r]?.length) ? (
+        <span className={s.laneSay}>
+          <span aria-hidden>Tap in the {EAR_WORDS[r].noun}</span>
+          <span className={s.srOnly}>Your turn: listen for {EAR_WORDS[r].listen} and tap it in.</span>
+          <button type="button" className={s.laneBtn} onClick={() => m.leaveEmpty(r, true)}>Leave empty</button>
+        </span>
+      ) : st === "left" ? (
+        <span className={s.laneSay}><span>Left empty, so the loop has no {EAR_WORDS[r].noun}</span><button type="button" className={s.laneBtn} onClick={() => m.leaveEmpty(r, false)}>Undo</button></span>
+      ) : null;
+    const head = off || st === "open" || st === "left" ? null
       : rr?.doubtful ? (doubtful
         ? <><span>{rr.note ?? "Probably bleed"}: off in Mine</span> · <button type="button" className={s.textBtn} title={rr.why ?? undefined} onClick={() => m.playAnyway(r)}>Play anyway</button></>
         : <><span>Playing a row Six AM doubted</span> · <button type="button" className={s.textBtn} title="Leave this row out of Mine again, as the reading suggests" onClick={() => m.backToOff(r)}>Back to off</button></>)
       : null;
-    const under = head ? <div className={s.under} data-yours={st === "open" ? "" : undefined}>{head}</div> : null;
+    const under = head ? <div className={s.under}>{head}</div> : null;
+    const show = lit || hov === r || m.mute[r] || m.solo[r];
     return [
-      <button key={`${r}-n`} type="button" className={s.rname} aria-pressed={lit} onClick={() => m.setOpen(r)} title={`${rowName(r)}: ${drumSoundName(m.sounds[r].preset)}`}>
+      <button key={`${r}-n`} type="button" className={s.rname} aria-pressed={lit} onClick={() => m.setOpen(r)} title={`${rowName(r)}: ${drumSoundName(m.sounds[r].preset)}`} {...hover(r)} onFocus={() => setHov(r)}>
         <span>{rowName(r)}{doubtful && <span className={s.drOff}> off</span>}</span>
         <small>{drumSoundName(m.sounds[r].preset)}{m.savedRows[r] && " · saved"}</small>
       </button>,
-      <div key={`${r}-s`} className={s.stCell} data-open={st === "open" && !off ? "" : undefined}>
-        {st === "open" && !off && !(m.played?.[r]?.length) && <span className={s.tapHint} aria-hidden>Tap in the {EAR_WORDS[r].noun}</span>}
+      <div key={`${r}-s`} className={s.stCell} data-open={st === "open" && !off ? "" : undefined} {...hover(r)}>
+        {inLane}
         <Steps row={r} steps={steps} page={page} from={fromBar} kinds={off ? null : m.kinds?.[r] ?? null} muted={quiet || doubtful} disabled={off || !m.read} onTap={(i) => m.tapStep(r, i)}>
           {live && loop && <StepHead heardMs={heardMs} loop={loop} steps={steps} bpm={m.bpm} page={page} />}
         </Steps>
       </div>,
-      <span key={`${r}-m`} className={s.ms}>
+      <span key={`${r}-m`} className={s.ms} data-show={show ? "" : undefined} {...hover(r)}>
         <button type="button" className={s.mbtn} aria-pressed={m.mute[r]} onClick={() => m.toggleMute(r)} aria-label={`Mute ${rowName(r)}`} title="Mute this row (the hits stay; Save keeps them)">Mute</button>
         <button type="button" className={s.mbtn} aria-pressed={m.solo[r]} onClick={(e) => m.toggleSolo(r, e.shiftKey)} aria-label={`Hear only ${rowName(r)}`} title="Hear only this row of Mine (⇧-click adds it to the rows already alone)">Only this</button>
       </span>,
@@ -779,23 +799,28 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
         <Ruler steps={steps} page={page} from={fromBar} onJump={jumpTo} disabled={!loop || off}>
           {live && loop && <StepHead heardMs={heardMs} loop={loop} steps={steps} bpm={m.bpm} page={page} />}
         </Ruler>
-        <PageSwitch pages={pages} page={page} pinned={m.pinnedPage !== null} from={fromBar} onPage={m.setPage} />
+        <PageSwitch pages={pages} page={page} pinned={m.pinnedPage !== null} from={fromBar} onPage={m.setPage} copy={(() => {
+          // Fidelity round (round 6): "Copy bar N to every bar" sits by the bar pager, as an icon with its words in the tip.
+          const cb = m.tapBar[row] ?? page * PAGE_BARS;
+          if (off || !m.played || steps <= 16 || !m.played[row].some((h) => Math.floor(h.step / 16) === cb)) return null;
+          const words = `Copy bar ${fromBar + cb} of ${rowName(row)} to every bar`;
+          return (
+            <button type="button" className={s.pgCopy} onClick={() => m.copyBarTo(row, cb)} aria-label={words}>
+              <Tip text={`${words}. A second tap on a step still undoes.`} place="below" inButton><Copy size={13} strokeWidth={1.6} aria-hidden /></Tip>
+            </button>
+          );
+        })()} />
         {heardRowsList.flatMap(rowView)}
         <div className={s.divide} data-done={o.length ? undefined : ""} role="status">
           {/* CR2-3, U7-18: the count until every row is filled or left empty, then "Nothing left to fill". */}
           {/* U8-4: the reason is behind hover (or focus) on the count. */}
-          <Tip text={why} place="below" underline={o.length > 0}>
+          <Tip text={o.length ? `${why} ${LEGEND_WORDS}` : LEGEND_WORDS} place="below" underline>
             <span className={s.count} data-done={o.length ? undefined : ""}>{o.length ? `${plural(o.length, "row", "rows")} to fill by ear` : "Nothing left to fill"}</span>
           </Tip>
         </div>
         {m.earRows.flatMap(rowView)}
       </div>
-      <Shelf m={m} row={row} playing={playing} off={off} rowOff={rowOff} copy={(() => {
-        // U7-14 (polish round): "Copy bar N to every bar" sits in the sound strip, so the rows never shift.
-        const cb = m.tapBar[row] ?? page * PAGE_BARS;
-        return !off && !!m.played && steps > 16 && m.played[row].some((h) => Math.floor(h.step / 16) === cb)
-          ? <button type="button" className={s.textBtn} onClick={() => m.copyBarTo(row, cb)} title="Every bar of this row plays what this bar plays now (a second tap on a step still undoes)">Copy bar {fromBar + cb} to every bar</button> : null;
-      })()} />
+      <Shelf m={m} row={row} playing={playing} off={off} rowOff={rowOff} />
       {wait ? <p className={s.drWait} role="status">{wait}</p> : (
         <div className={s.drSuggest}>
           <p className={s.suggest} aria-live="polite">{line}</p>
@@ -822,30 +847,37 @@ const famLabel = (f: string) => (f === "909 ride" ? "909 ride (stand-ins)" : f.c
  * when stopped). "Hide sounds" folds the shelf to its head. The row's saved sounds from this track
  * sit at the end.
  */
-function Shelf({ m, row, playing, off, rowOff, copy }: { m: DrumsModel; row: Row; playing: boolean; off: boolean; rowOff: boolean; copy: React.ReactNode }) {
+function Shelf({ m, row, playing, off, rowOff }: { m: DrumsModel; row: Row; playing: boolean; off: boolean; rowOff: boolean }) {
   const short = useShort();
   const snd = m.sounds[row], ticks = m.ticks[row]?.macros, kit = p7SoundById(snd.preset);
   const closerTip = m.ticks[row]?.closer ?? null;
   const score = (d: number) => Math.round(100 * Math.exp(-d / ROW_SCORE_SCALE));
   const mine = m.mySounds.filter((x) => makeRowOf(x.preset) === row);
   const knobSize = short === 2 ? 34 : short === 1 ? 46 : 52, tight = short === 2;
+  const box = useRef<HTMLElement>(null);
+  // Opened, the list is brought into view above the bottom bar (it scrolls with the room, never under the bar).
+  useEffect(() => {
+    if (!m.shelf) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [m.shelf]);
+  // Fidelity round (round 6): one descriptor by the name (its feel); the family and the plain line are on hover / focus of the name.
+  const about = kit ? `${famLabel(kit.family)} · ${kit.feel}. ${drumSoundAbout(snd.preset)}` : `Six AM's drum synth (from an earlier saved sound). ${drumSoundAbout(snd.preset)}`;
   return (
-    <section className={s.shelf} aria-label={`${rowName(row)} sounds`}>
+    <section className={s.shelf} aria-label={`${rowName(row)} sounds`} ref={box}>
       <div className={s.shelfHead}>
-        {/* On a short window (≤ 760 px) the row is already lit above: its count goes, credits move right, and the plain line sits under the name. */}
+        {/* On a short window (≤ 760 px) the row is already lit above, so its name goes. Sound credits are in the settings menu (⚙). */}
         {!tight && (
           <div className={s.shelfWhere}>
-            <span className={s.lbl}>{rowName(row)} · 20 sounds</span>
-            <SoundCredits />
+            <span className={s.lbl}>{rowName(row)}</span>
           </div>
         )}
         <div className={s.shelfNow}>
-          <span className={s.shelfName}>{drumSoundName(snd.preset)}</span>{" "}
-          <span className={s.lbl}>{kit ? `${famLabel(kit.family)} · ${kit.feel}` : "Six AM's drum synth (from an earlier saved sound)"}</span>
+          <Tip text={about} place="above" underline><span className={s.shelfName}>{drumSoundName(snd.preset)}</span></Tip>{" "}
+          {kit && !drumSoundName(snd.preset).toLowerCase().includes(kit.feel.toLowerCase()) ? <span className={s.lbl}>{kit.feel}</span> : null}
           {closerTip && (
             <span className={s.shelfCloser} data-gap="" title={`About ${score(closerTip.distance)} against ${score(closerTip.own)} for this sound at its best`}>{drumSoundName(closerTip.preset)} is closer · <button className={s.textBtn} onClick={() => m.pick(row, closerTip.preset, playing)}>Try {drumSoundName(closerTip.preset)}</button></span>
           )}
-          {copy && <span className={s.shelfCloser}>{copy}</span>}
         </div>
         <div className={s.drKnobs} data-off={off ? "" : undefined}>
           {knobsOf(snd.preset).map((id) => (
@@ -855,11 +887,8 @@ function Shelf({ m, row, playing, off, rowOff, copy }: { m: DrumsModel; row: Row
         </div>
         <div className={s.shelfWhere} data-end="">
           <button className={m.shelf ? s.textBtn : s.ghost} aria-expanded={m.shelf} onClick={() => m.setShelf(!m.shelf)}>{m.shelf ? "Hide sounds" : "Show 20 sounds"}</button>
-          {tight && <SoundCredits />}
         </div>
       </div>
-      {/* U7-2: the plain line has the shelf's full width, so it is never cut. */}
-      <p className={s.shelfAbout}>{drumSoundAbout(snd.preset)}</p>
       {m.shelf && (
         // Critic (slice 1 round): names only on the shelf at every size; the feel word is in each tooltip and in the head for the picked sound.
         <ShelfGroups compact label={`${rowName(row)} sounds`} families={[
@@ -894,7 +923,7 @@ function OriginalButton({ m, row }: { m: DrumsModel; row: Row }) {
   }, [flash.on]);
   return (
     <button data-original="" data-highlights={flash.n} data-highlight={flash.on ? "" : undefined} className={flash.on ? s.justSplit : undefined} aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>
-      A · Original {a.part}{a.word && <>{" "}<Tip text={a.tip} place="above" underline inButton>{a.word}</Tip></>}
+      A · Original {a.part}{a.word && <>{" "}<Tip text={a.tip} place="below" underline inButton>{a.word}</Tip></>}
       {!a.word && <span className={s.srOnly}>. {a.tip}</span>}
     </button>
   );
@@ -908,6 +937,7 @@ export function DrumsSaveBar({ m }: { m: DrumsModel }) {
   const done = !!m.saved.savedAs && m.saved.action === "none";
   return (
     <div className={`${s.saveBar} ${s.drBar}`}>
+      <InHead>
       <div className={s.ab} role="group" aria-label="Compare at the same loudness">
         <OriginalButton m={m} row={row} />
         <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff}
@@ -915,6 +945,7 @@ export function DrumsSaveBar({ m }: { m: DrumsModel }) {
           {/* U8-13: B names what it plays, like A. */}
           {m.rowMode ? `B · My ${rowName(row).toLowerCase()}` : "B · Mine"}</button>
       </div>
+      </InHead>
       {/* U8-12: Whole kit sits by A / B, always in sight. */}
       <button className={s.ghost} aria-pressed={m.wholeKit} onClick={() => m.setWholeKit(!m.wholeKit)} title="A plays all the original drums and B all your rows, instead of just this row on each side">{m.wholeKit ? "Whole kit: on" : "Whole kit: off"}</button>
       <span className={s.drScore} title="How close this row's hit measures to the original's (its sound across its own bands, the kick's note, the hats' width): it rises as you follow this row's gold ticks. Numbers only.">

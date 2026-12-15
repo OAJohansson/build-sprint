@@ -1,6 +1,5 @@
 "use client";
 
-import { JobChip } from "@/components/own/job-chip";
 import { OwnSongs } from "@/components/own/own-songs";
 import { Logo } from "@/components/studio/logo";
 import { SettingsLink, ViewsNav } from "@/components/views-nav";
@@ -28,7 +27,7 @@ export function OwnSandbox({ files }: { files: string[] }) {
       <header className={a.appBar} style={{ height: 52 }}>
         <div className={a.logo}><Logo className={a.mark} />Six AM</div>
         <ViewsNav current="analyse" />
-        <div className={a.appRight}><JobChip /><SettingsLink /></div>
+        <div className={a.appRight}><SettingsLink /></div>
       </header>
       <p style={{ padding: "16px 20px 0", font: "400 12.5px var(--f-mono)", color: "#aa9c88" }}>
         Sandbox: a separate store from your real songs. Test files:{" "}

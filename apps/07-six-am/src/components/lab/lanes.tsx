@@ -64,8 +64,9 @@ export function HearChip({ hear, parts, rough, onClear }: { hear: Hear; parts: L
   const names = hear.parts.map((id) => (isDrumSub(id) ? SUB_NAMES[rough ? "bands" : "model"][id] : isAidPart(id) ? AID_PART_NAMES[id] : parts.find((p) => p.id === id)?.name ?? id)).join(", ");
   const text = hear.kind === "only" ? `Only ${names}` : `${names} muted`;
   return (
-    <span className={s.hearChip}>
-      {text}
+    <span className={s.hearChip} title={text}>
+      {/* Fidelity round: the chip sits in a fixed slot; a long list ellipsises (its full text in the title and the ×'s label). */}
+      <span className={s.hearText}>{text}</span>
       <button className={s.x} onClick={onClear} aria-label={`${text}: hear everything again`}>×</button>
     </span>
   );
@@ -117,7 +118,13 @@ function HearControls({ name, only, muted, disabled, onOnly, onMute }: { name: s
     </span>
   );
 }
-const CODES: Record<string, string> = { breakdown: "Brk", build: "Bld", outro: "Out", intro: "Intro", drop: "Drop", groove: "Grv", break: "Brk", section: "Sec" };
+const CODES: Record<string, string> = { breakdown: "Brk", build: "Bld", outro: "Out", intro: "Intro", drop: "Drop", groove: "Grv", break: "Brk", section: "Sec", part: "Pt", verse: "Vs", chorus: "Ch" };
+/** Fidelity round (U10-4): a section's short forms, longest first: "Part A" → "Pt A" → "Pt" → "P". */
+function shortNames(label: string): string[] {
+  const [w0, ...rest] = label.split(" ");
+  const code = CODES[w0.toLowerCase()] ?? w0.slice(0, 3);
+  return [[code, ...rest].join(" "), code, w0.charAt(0)];
+}
 
 type LanesProps = {
   bars: number;
@@ -178,7 +185,8 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
   // T110: bar numbers at the section starts they label, left-aligned under the name (one where it fits).
   const ticks = p.sections.filter((x) => ((x.to - x.from) / bars) * px >= 28).map((x) => x.from);
   // A section name that doesn't fit becomes a short code, never an ellipsis (full name in its label).
-  const label = (x: LabSection) => (x.label.length * 7.2 + 16 <= ((x.to - x.from) / bars) * px ? x.label : CODES[x.name.toLowerCase()] ?? x.name.slice(0, 3));
+  const fits = (t: string, x: LabSection) => t.length * 7.2 + 16 <= ((x.to - x.from) / bars) * px;
+  const label = (x: LabSection) => [x.label, ...shortNames(x.label)].find((t) => fits(t, x)) ?? "";
   // U10-4: a section whose name is cut (a short code, or the owned song's "Loop" over it) shows its
   // full name under the pointer or focus, on the ruler's lower line.
   const cut = (x: LabSection) => label(x) !== x.label || (!!p.owned && x.label.length * 7.2 + 16 + 46 > ((x.to - x.from) / bars) * px);
@@ -188,7 +196,14 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
     onFocus: () => setPeek(cut(x) ? x : null), onBlur: () => setPeek(null),
   });
   // Every 8-bar cell (LS1-5): not heard yet (faint dash), heard without a clear chord (–), or a name.
-  const allCells = p.chords.map((name, i) => ({ from: 1 + i * BARS_PER_CHORD, to: Math.min(1 + (i + 1) * BARS_PER_CHORD, bars + 1), name })).filter((c) => c.from <= bars);
+  // Fidelity round (T285): neighbouring cells with the same chord are one cell ("Em" over 16 bars, not two).
+  const allCells = p.chords.map((name, i) => ({ from: 1 + i * BARS_PER_CHORD, to: Math.min(1 + (i + 1) * BARS_PER_CHORD, bars + 1), name })).filter((c) => c.from <= bars)
+    .reduce<{ from: number; to: number; name: string | null }[]>((out, c) => {
+      const last = out.at(-1);
+      if (last && c.name !== null && c.name !== "" && last.name === c.name && last.to === c.from) last.to = c.to;
+      else out.push({ ...c });
+      return out;
+    }, []);
   const anyHeard = p.chords.some((c) => c !== null);
   const loopedSection = p.loop ? p.sections.find((x) => p.loop!.from >= x.from && p.loop!.from < x.to) : null;
   const on = heardParts(p.hear, p.parts.map((x) => x.id));
@@ -361,6 +376,18 @@ function AidSwitch({ aid, onAid, head }: { aid: Aid; onAid: (a: Aid) => void; he
  * One part of the chosen listening aid (H3): inside the loop its block fills as the aids are made,
  * then plays alone or mutes; outside the loop a faint dotted outline (not sorted there).
  */
+/**
+ * Fidelity round (U11-2): where a part plays outside the loop it isn't split or sorted there: one
+ * faint outline before the loop and one after it (from the part's first to its last bar), not a box
+ * per block.
+ */
+function outsideLoop(blocks: { from: number; to: number }[], loop: { from: number; to: number } | null): { from: number; to: number }[] {
+  if (!blocks.length) return [];
+  const a = Math.min(...blocks.map((b) => b.from)), z = Math.max(...blocks.map((b) => b.to));
+  if (!loop) return [{ from: a, to: z }];
+  return [...(a < loop.from ? [{ from: a, to: Math.min(z, loop.from) }] : []), ...(z > loop.to ? [{ from: Math.max(a, loop.to), to: z }] : [])];
+}
+
 function AidLane({ id, other, a, filling, hear, loop, pct, w, seekAt, head, onOnly, onMute }: {
   id: AidPart; other: LabPart; a: AidsState | null; filling: boolean; hear: Hear; loop: { from: number; to: number } | null;
   pct: (b: number) => string; w: (a: number, b: number) => string; seekAt: (e: React.MouseEvent<HTMLElement>) => void; head: ReactNode;
@@ -372,13 +399,7 @@ function AidLane({ id, other, a, filling, hear, loop, pct, w, seekAt, head, onOn
   const only = hear.kind === "only" && hear.parts.includes(id);
   const muted = hear.kind === "mute" && hear.parts.includes(id);
   const silent = ready && (a.levelsDb?.[id] ?? 0) < -45;
-  const outside = other.blocks.flatMap((b) => {
-    if (!loop) return [b];
-    const parts: { from: number; to: number }[] = [];
-    if (b.from < loop.from) parts.push({ from: b.from, to: Math.min(b.to, loop.from) });
-    if (b.to > loop.to) parts.push({ from: Math.max(b.from, loop.to), to: b.to });
-    return parts;
-  });
+  const outside = outsideLoop(other.blocks, loop);
   const progress = ready ? 1 : a?.state === "splitting" ? a.progress : 0;
   return (
     <>
@@ -429,13 +450,7 @@ function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOn
   const unsure = ready && !rough ? d.unsure?.[id] ?? null : null;
   const silent = ready && (d.levelsDb?.[id] ?? 0) < -45;
   // Where the drums play outside the loop (by the map's estimate): not split there.
-  const outside = drums.blocks.flatMap((b) => {
-    if (!loop) return [b];
-    const parts: { from: number; to: number }[] = [];
-    if (b.from < loop.from) parts.push({ from: b.from, to: Math.min(b.to, loop.from) });
-    if (b.to > loop.to) parts.push({ from: Math.max(b.from, loop.to), to: b.to });
-    return parts;
-  });
+  const outside = outsideLoop(drums.blocks, loop);
   const progress = ready ? 1 : d?.state === "splitting" ? d.progress : 0;
   return (
     <>

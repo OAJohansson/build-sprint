@@ -11,7 +11,6 @@ import { MentorPanel } from "@/components/mentor/mentor-panel";
 import { useMentorData } from "@/components/mentor/use-mentor-data";
 import { Unlock } from "@/components/studio/unlock";
 import { Logo } from "@/components/studio/logo";
-import { JobChip } from "@/components/own/job-chip";
 import { OwnSongs } from "@/components/own/own-songs";
 import { SettingsLink, ViewsNav } from "@/components/views-nav";
 import { bpmChoice } from "@/lib/ears/bpm-choice";
@@ -213,7 +212,7 @@ function Screen({ m, sync }: { m: AnalyseModel; sync?: SyncState }) {
         <div className={s.logo}><Logo className={s.mark} />Six AM</div>
         <ViewsNav current="analyse" />
         <div className={s.appRight}>
-          {m.demo ? null : <JobChip />}
+          {/* Fidelity round (T285): on All tracks the split shows once, on its row; the app-bar chip is for the other pages. */}
           {sync === "offline" ? <span className={s.side} title="Results are kept in this browser and saved to the server when it's reachable again">Offline · saved here</span> : null}
           <button className={s.btn} aria-pressed={open} aria-controls="mentor-panel" onClick={() => setOpen(!open)} title={open ? "Close the Mentor" : "Open the Mentor"}>Mentor</button>
           <ListMenu results={m.results} count={main.length + rest.length} onClear={() => { m.clearList(); setQuery(""); }} />

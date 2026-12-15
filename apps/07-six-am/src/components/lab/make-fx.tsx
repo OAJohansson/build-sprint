@@ -16,6 +16,7 @@ import { isFxSound, saveAction, soundId, suggestFxName, suggestFxTags, type FxSo
 import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { Knob } from "@/components/ui/knob";
 import { JumpBars, Playhead, cap, useShort } from "./make-drums";
+import { InHead } from "./ab-slot";
 import s from "./lab.module.css";
 
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
@@ -337,14 +338,13 @@ function FxPreset({ m, row }: { m: FxModel; row: FxRow }) {
 export function FxCheck({ m, view }: { m: FxModel; view: AViewProps }) {
   return (
     <div className={`${s.checkRow} ${s.drCheck}`}>
-      <div className={s.abWrap}>
+      <InHead>
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
           {/* Slice 2 (H4): A plays the drop as is, or one listening aid of its melody & FX alone. */}
           <AidMenu view={view.value} onView={view.set} ready={view.ready} whole="drop as is" aWhole="A · The drop as is" active={m.ab === "a"} onA={() => m.setAb("a")} />
-          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? undefined : "Mine plays once the loop is in memory"}>B · Mine</button>
+          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? "Mine, at the same loudness as the drop as is" : "Mine plays once the loop is in memory"}>B · Mine</button>
         </div>
-        <span className={s.faint}>same loudness</span>
-      </div>
+      </InHead>
       <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B">{m.bed ? "Drums under both: on" : "Drums under both: off"}</button>
       <span className={s.drScore}>no closeness score for FX</span>
     </div>

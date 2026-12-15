@@ -25,6 +25,7 @@ import { JumpBars, Playhead, useShort } from "./make-drums";
 import { ChordPanel, ChordTiles } from "./make-chords";
 import { LeadBars, LeadPanel } from "./make-lead";
 import ch from "./chords.module.css";
+import { InHead } from "./ab-slot";
 import s from "./lab.module.css";
 
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
@@ -756,15 +757,15 @@ export function MelodyCheck({ m, view }: { m: MelodyModel; view: AViewProps }) {
   const off = !!m.read?.d.rows[m.open].doubtful && !m.anyway.includes(m.open);
   return (
     <div className={`${s.checkRow} ${s.drCheck}`} data-sticky-ab="">
-      <div className={s.abWrap}>
+      <InHead>
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
           {/* Slice 2 (H4): A plays the chosen view of the original, from the menu by it. */}
           <AidMenu view={view.value} onView={view.set} ready={view.ready} whole="melody & FX" aWhole="A · Original melody" active={m.ab === "a"} onA={() => m.setAb("a")} />
-          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? undefined : "Mine plays once the loop is read"}>B · Mine</button>
+          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>B · Mine</button>
         </div>
-        {/* M-F3: with every row off there is nothing to hear on B; say why next to it. */}
-        <span className={s.faint}>{m.allOff ? "every row is off" : "same loudness"}</span>
-      </div>
+      </InHead>
+      {/* M-F3: with every row off there is nothing to hear on B; say why (fidelity round: "same loudness" is in B's tip). */}
+      {m.allOff && <span className={s.faint}>every row is off</span>}
       <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B, so you judge the chords in the groove">{m.bed ? "Drums under both: on" : "Drums under both: off"}</button>
       <span className={s.drScore} title={m.open === "chords"
         ? "Half how close the sound is to the original's (spectrum, envelope, room and width: follow the gold ticks), half how well Mine's chords match the notes the track plays in each bar (it moves as you pick chords). Numbers only."

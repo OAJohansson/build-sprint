@@ -843,3 +843,72 @@
 .lane[data-pad] { background: none; }
 /* U10-4: a cut section's full name, on the ruler's lower line while it is pointed at or focused. */
 .secPeek { position: absolute; bottom: 2px; z-index: 3; padding: 0 6px; font: 400 11px/16px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; white-space: nowrap; pointer-events: none; }
+
+/* ── Fidelity round (design round 6, T285) ─────────────────────────────────────────────────── */
+/* Head: the clock is "0:12 bar 7"; a fixed slot for "Only … ×" (Listen) and for A / B (Make). */
+.clock { min-width: 92px; }
+.hearSlot { display: inline-flex; width: 184px; flex: none; min-width: 0; }
+.hearSlot > * { min-width: 0; max-width: 100%; }
+.abSlot { display: inline-flex; flex: none; min-width: 0; }
+.abSlot:empty { display: none; }
+.transport[data-mode="make"] { width: min(680px, 52vw); }
+.abSlot .ab button { padding: 6px 14px; }
+/* In the head, the A menu opens downward from A. */
+.abSlot .aidMenu { top: calc(100% + 10px); bottom: auto; left: -2px; width: min(600px, calc(100vw - 480px)); }
+/* App bar: Rebuild as a quiet link; the Deck's state only when it isn't on. */
+.rebuildLink { font: 400 12.5px var(--f-mono); color: var(--muted) !important; text-decoration: none; padding: 4px 2px; border-radius: 4px; }
+.rebuildLink:hover { color: var(--ink) !important; }
+.rebuildLink:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.appRight .deck { min-width: 0; }
+/* The ⚙ menu (Settings, Sound credits). */
+.setBox { position: relative; display: flex; }
+.setBtn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted) !important; cursor: pointer; }
+.setBtn:hover, .setBtn[aria-expanded="true"] { color: var(--ink) !important; background: rgba(241, 230, 211, .06); }
+.setBtn:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.setMenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; min-width: 180px; padding: 6px; display: flex; flex-direction: column; background: #221d1a; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.setItem { display: block; padding: 8px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font: 400 12.5px var(--f-mono); color: var(--ink) !important; text-decoration: none; cursor: pointer; }
+.setItem:hover, .setItem:focus-visible { background: #2b2622; outline: none; }
+.setCredits { width: 420px; padding: 14px; font-size: 12px; line-height: 1.6; }
+.setCredits p { margin: 0 0 10px; }
+.setCredits a { color: var(--ink); }
+
+/* Make, Drums: Mute / Only this on the open row, the row under the pointer or focus, and lit ones. */
+.ms { opacity: 0; transition: opacity 120ms ease-out; }
+.ms[data-show], .ms:focus-within { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ms { transition: none; } }
+/* Amber only for Save and what's live: the by-ear divider, its count and the hatching are neutral. */
+.divide { border-top-color: var(--edge); }
+.count { color: var(--ink); }
+.count::before { background: var(--faint); }
+.stCell[data-open] { background-image: repeating-linear-gradient(135deg, rgba(241, 230, 211, .045) 0 6px, transparent 6px 12px); }
+/* "Tap in the ride" and "Leave empty", inside the hatched lane (no extra line of height). */
+.laneSay { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; font-size: 12px; color: var(--faint); pointer-events: none; white-space: nowrap; }
+.laneSay > span:first-child { margin-right: auto; margin-left: auto; }
+.laneBtn { pointer-events: auto; min-height: 24px; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: var(--bg); font: 12px var(--f-mono); color: var(--muted) !important; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #5a4f45; }
+.laneBtn:hover { color: var(--ink) !important; border-color: var(--edge); }
+.laneBtn:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+/* Copy bar N to every bar, by the bar pager. */
+.pgCopy { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 4px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--muted) !important; cursor: pointer; }
+.pgCopy:hover { color: var(--ink) !important; border-color: var(--edge); }
+.pgCopy:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+.shelfNow .tipWrap { display: inline-flex; }
+.fam .askMentor { margin-left: auto; }
+.laneBtn { background: none; }
+.abSlot .aidMenu { width: min(660px, calc(100vw - 420px)); }
+/* Listen: the Mentor's chip and dots float over the focused lane; the lane's blocks keep their size (no layout space for them). */
+.lane[data-focus] .subs { inset: 10px 0; }
+.lh[data-focus] .lhSubs { top: 10px; bottom: 10px; }
+.askBtn { bottom: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+/* U10-8 / item 9: the empty third aid row keeps its height but shows no band at all. */
+.lh[data-pad], .lane[data-pad] { background: transparent; border-color: transparent; }
+.lane[data-pad] { border-bottom-color: transparent; }
+.transport[data-mode="listen"] { width: min(600px, 47vw); }
+.hearChip { max-width: 100%; min-width: 0; }
+.hearText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* break-ui: the longest A / B ("A · Original claps & snares" / "B · My claps & snares") at 1280 kept on
+   one line: the head never wraps in Make; the loop chip gives way first (its full words in its title). */
+.transport[data-mode="make"] { width: min(720px, 56vw); flex-wrap: nowrap; }
+.transport[data-mode="make"] .loopChip { flex: 0 1 auto; min-width: 72px; }
+.transport[data-mode="make"] .status:empty { display: none; }
+.laneSay > span:first-child { margin: 0; }
+.laneSay { gap: 10px; }

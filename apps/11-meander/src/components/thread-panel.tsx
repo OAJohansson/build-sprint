@@ -13,7 +13,7 @@ import { reasonFor, splitName, type Source } from "@/lib/content";
 import { nextFromHere } from "@/lib/next";
 import { threadProgress } from "@/lib/progress";
 import { threadInputs } from "./card-parts";
-import { asksAbout, asksAgain, inDays, openedWhen, type Mark, type Standing } from "@/lib/recall";
+import { addDays, asksAbout, asksAgain, openedWhen, type Mark, type Standing } from "@/lib/recall";
 import { localDay } from "@/lib/visits";
 import type { RecallQuestion } from "@/lib/recall-questions";
 import type { ThreadEntry, TodayQ } from "@/lib/thread";
@@ -22,7 +22,7 @@ import { useThread } from "@/lib/use-thread";
 const LABEL: Record<Standing, string> = { fading: "Fading", kept: "Still with you", "not-asked": "Not asked yet" };
 const KNOT: Record<Standing, string> = { fading: "loose", kept: "tied", "not-asked": "plain" };
 /** What today's question says above itself (L174): why it is being asked. */
-const kicker = (e: ThreadEntry) => (e.standing === "kept" ? `One more about ${e.name}` : e.standing === "fading" ? "Fading" : "First time");
+const kicker = (e: ThreadEntry) => (e.standing === "kept" ? `One more about ${e.name}` : "First time");
 /** Long stretches fold (L76): Still with you after 5, Not asked yet after 3; Fading never does. */
 const FOLD: Record<Standing, number> = { fading: Infinity, kept: 5, "not-asked": 3 };
 /** A stretch of the strand: the three groups, and today's question above them. */
@@ -58,7 +58,7 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
     if (!t) return;
     mark(t.q.id, m);
     if (m === "got") { setJust(e.key); setSaid(e.standing === "kept" ? `${e.name} stays with you.` : `${e.name} moved to Still with you.`); }
-    else if (m !== "skip") setSaid(`${e.name} moved to Fading.`);
+    else if (m !== "skip") setSaid(e.standing === "fading" ? `${e.name} stays under Fading.` : `${e.name} moved to Fading.`);
     const next = thread.today.find((x) => x !== t && !x.done);
     focusTo.current = next ? keyOf(next) : e.key;
     setOpen(next ? keyOf(next) : null);
@@ -102,20 +102,38 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
   const top = thread.entries.find((e) => !!askable(e) && e.key === open);
   // Second lines only where they carry a time (T186): what you just marked and when this question comes back (T185);
   // when a waiting Fading row is asked again (Y5); when a not-asked school was opened. Everything else is one line.
-  const sub = (e: ThreadEntry): string | null => {
+  // Each part is kept whole on wrapping (T196), so a dot never ends a line without its word.
+  const tomorrow = addDays(localDay(now), 1);
+  const sub = (e: ThreadEntry): string[] | null => {
     const t = e.today;
-    if (t?.done === "got") return `${e.topic} · recalled today · this one again ${inDays(t.state.dueDay, now)}`;
-    if (t?.done === "partly" || t?.done === "notyet") return `${e.topic} · ${t.done === "partly" ? "partly" : "not yet"} · this one again ${inDays(t.state.dueDay, now)}`;
+    if (t?.done && t.done !== "skip") {
+      // T196: the question's own gap, unless the thread already promises this school for tomorrow
+      const when = e.nextDay === tomorrow ? "one more tomorrow" : asksAgain(t.state.dueDay, now);
+      return [e.topic, t.done === "got" ? "recalled today" : t.done === "partly" ? "partly" : "not yet", when];
+    }
     if (e.standing === "fading") {
       const day = t && !t.done ? localDay(now) : e.nextDay;
-      return day ? `${e.topic} · ${asksAgain(day, now)}` : null;
+      return day ? [e.topic, asksAgain(day, now)] : null;
     }
     if (e.standing === "kept") return null;
-    return `${e.topic} · opened ${openedWhen(e.openedAt, now)}`;
+    return [e.topic, `opened ${openedWhen(e.openedAt, now)}`];
   };
   // the header's one quiet line: after the day's last mark (Y10), or when nothing is due today
   const tally = thread.today.length === 2 ? "two" : "one";
   const nextLine = thread.next ? `The thread ${asksAbout(thread.next.name, thread.next.day, now)}.` : "";
+
+  /** Today's question, large and leading: on top with its label ("First time", "One more about Disco"), or as the
+   * first entry under Fading with no label of its own (T194). */
+  const question = (e: ThreadEntry, labelled: boolean) => e.today && (
+    <div className="yt-q">
+      <div className="yt-row open" tabIndex={-1} ref={(b) => { if (b) rows.current.set(e.key, b); else rows.current.delete(e.key); }}>
+        <span className="yt-knot loose" data-st={labelled ? "today" : "fading"} aria-hidden="true" />
+        {/* the question names its school, so it stands alone and leads */}
+        <span className="nm ask">{labelled && <small className="yt-kick">{kicker(e)}</small>}{e.today.q.ask}</span>
+      </div>
+      <Reveal key={e.today.q.id} t={e.today} onReveal={() => setRevealed(e.today!.q.id)} onMark={(m) => act(e, m)} />
+    </div>
+  );
 
   const head = (
     <div className="yt-head">
@@ -151,19 +169,12 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
         <p className="sr-only" aria-live="polite">{said}</p>
         <div className="yt-sl" ref={box}>
           <svg aria-hidden="true">{paths.map((p, i) => <path key={i} className={p.st} d={p.d} />)}</svg>
-          {top && top.today && (
-            <section className="yt-today" aria-label="Today's question">
-              <div className="yt-row open" tabIndex={-1} ref={(b) => { if (b) rows.current.set(top.key, b); else rows.current.delete(top.key); }}>
-                <span className="yt-knot loose" data-st="today" aria-hidden="true" />
-                {/* the question names its school, so it stands alone and leads; the label says why it's asked */}
-                <span className="nm ask"><small className="yt-kick">{kicker(top)}</small>{top.today.q.ask}</span>
-              </div>
-              <Reveal key={top.today.q.id} t={top.today} onReveal={() => setRevealed(top.today!.q.id)} onMark={(m) => act(top, m)} />
-            </section>
-          )}
+          {top && top.standing !== "fading" && <section className="yt-today" aria-label="Today's question">{question(top, true)}</section>}
           {thread.groups.map((g) => {
             const es = g.es.filter((e) => e !== top);
-            if (!es.length) return null;
+            // T194: a fading question is the first knot of the Fading stretch, under its one heading
+            const lead = top && top.standing === "fading" && g.st === "fading" ? top : undefined;
+            if (!es.length && !lead) return null;
             const canFold = foldable(g.st, es.length);
             const folded = canFold && !unfolded[g.st];
             const shown = folded ? es.slice(0, FOLD[g.st]) : es;
@@ -175,6 +186,7 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
                   {/* T188: an unfolded stretch folds again from its heading too, not only from its end */}
                   {canFold && !folded && <button type="button" className="yt-fewer" aria-label={`Show fewer ${LABEL[g.st].toLowerCase()}`} onClick={fewer}>Show fewer</button>}
                 </div>
+                {lead && question(lead, false)}
                 <ol>
                   {shown.map((e) => {
                     const t = askable(e);
@@ -186,7 +198,7 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
                           ref={(b) => { if (b) rows.current.set(e.key, b); else rows.current.delete(e.key); }}
                           onClick={() => { if (t) { focusTo.current = e.key; setOpen(e.key); } else nav.openIn(e.field, e.id); }}>
                           <span className={`yt-knot ${KNOT[g.st]}${just === e.key && g.st === "kept" ? " just" : ""}`} data-st={g.st} aria-hidden="true" />
-                          <span className="nm">{e.name}{line ? <small>{line}</small> : <span className="yt-topic"> · {e.topic}</span>}</span>
+                          <span className="nm">{e.name}{line ? <small>{line.map((p, i) => <span key={i} className="nw">{i ? ` · ${p}` : p}</span>)}</small> : <span className="yt-topic nw"> · {e.topic}</span>}</span>
                         </button>
                       </li>
                     );

@@ -1,4 +1,4 @@
-// Your thread, fix round 2 (L174 question on top, T184 fair pick, T185-T188): laptop 1440×900, phone 390×844 and 320 wide, with the dev-only test data.
+// Your thread, last copy round (T194-T196, after fix round 2): laptop 1440×900, phone 390×844 and 320 wide, with the dev-only test data.
 // node shots-build.mjs http://localhost:3111 <outdir>
 import { chromium } from "/Users/ante/Workplace/build-sprint/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/index.mjs";
 const [BASE, OUT] = process.argv.slice(2);

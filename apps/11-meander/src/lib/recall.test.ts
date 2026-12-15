@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, asksAgain, inDays, upcoming,
+  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, asksAgain, inDays, upcoming, afterMark,
   standingOf, todayMark, todaysQuestions,
   type QuestionRef, type RecallEvent,
 } from "./recall";
@@ -36,11 +36,13 @@ describe("recall spacing", () => {
       .toEqual(["2026-12-03", "2026-12-06", "2026-12-09"]);
   });
 
-  it("partly repeats the step; not yet comes back in 2 days; not yet then got it starts the climb again", () => {
+  it("partly keeps the step but comes back in half its gap, at least 2 days (T195); not yet comes back in 2 days; not yet then got it starts the climb again", () => {
     const link = q("philosophy", "stoicism", 0);
     const opened = at(2026, 11, 20);
-    const climbed = [ev(link.id, at(2026, 11, 22), "got"), ev(link.id, at(2026, 11, 27), "got")]; // step 2
-    expect(scheduleOf(link, opened, [...climbed, ev(link.id, at(2026, 12, 11), "partly")])).toMatchObject({ step: 2, dueDay: "2026-12-25" });
+    const climbed = [ev(link.id, at(2026, 11, 22), "got"), ev(link.id, at(2026, 11, 27), "got")]; // step 2 (14 days)
+    expect(scheduleOf(link, opened, [...climbed, ev(link.id, at(2026, 12, 11), "partly")])).toMatchObject({ step: 2, dueDay: "2026-12-18" });
+    // always sooner than got it would be: step 0 → 2 days (got: 5), step 1 → 3 days (got: 14), step 3 → 15 (got: 30)
+    expect([0, 1, 3].map((st) => [afterMark(st, "partly").days, afterMark(st, "got").days])).toEqual([[2, 5], [3, 14], [15, 30]]);
     const notYet = [...climbed, ev(link.id, at(2026, 12, 11), "notyet")];
     expect(scheduleOf(link, opened, notYet)).toMatchObject({ step: 0, dueDay: "2026-12-13" });
     expect(scheduleOf(link, opened, [...notYet, ev(link.id, at(2026, 12, 13), "got")])).toMatchObject({ step: 1, dueDay: "2026-12-18" });

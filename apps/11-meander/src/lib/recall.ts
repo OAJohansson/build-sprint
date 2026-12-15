@@ -50,10 +50,12 @@ export function daysBetween(a: string, b: string): number {
 const isMark = (e: RecallEvent): e is RecallEvent & { mark: Mark } => e.mark === "got" || e.mark === "partly" || e.mark === "notyet";
 const byTime = (a: RecallEvent, b: RecallEvent) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
 
-/** The gap a mark sets: got it climbs a step, partly asks again at the same step, not yet starts over in 2 days. */
+/** The gap a mark sets: got it climbs a step; partly stays on its step but comes back sooner, half that step's gap
+ * and at least 2 days (T195), so an honest "partly" changes something; not yet starts over in 2 days. */
 export function afterMark(step: number, mark: Mark): { step: number; days: number } {
   if (mark === "notyet") return { step: 0, days: LADDER[0] };
-  const next = mark === "got" ? Math.min(step + 1, LADDER.length - 1) : step;
+  if (mark === "partly") return { step, days: Math.max(LADDER[0], Math.round(LADDER[step] / 2)) };
+  const next = Math.min(step + 1, LADDER.length - 1);
   return { step: next, days: LADDER[next] };
 }
 

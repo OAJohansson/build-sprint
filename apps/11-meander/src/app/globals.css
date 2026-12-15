@@ -792,3 +792,5 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .recall-row { height: 44px; display: flex; align-items: center; justify-content: flex-end; }
 .phone .recall-line { position: static; margin: 0 -4px 0 0; }
 .smdue { display: inline-flex; align-items: center; gap: 7px; margin-left: 12px; vertical-align: 3px; font: 400 13px/1 var(--sans); color: var(--quiet); }
+/* T196: a subline's parts and the inline topic wrap whole, so "·" never ends a line without its word */
+.yt-row .nw { white-space: nowrap; }

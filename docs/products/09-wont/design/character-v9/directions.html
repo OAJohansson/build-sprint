@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty v9: his bowl</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 32px 56px; color: var(--ink); background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  header, section { max-width: 1400px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p, section > p { margin: 0; color: var(--muted); max-width: 96ch; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 30px 0 4px; }
+  .grid { display: grid; gap: 16px; margin-top: 12px; grid-template-columns: repeat(4, 1fr); }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  .card { background: var(--paper) var(--grain); border-radius: 14px; padding: 14px 18px 14px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18); }
+  .top { display: flex; align-items: baseline; gap: 8px; }
+  .num { color: var(--muted); font-weight: 600; }
+  .name { font-size: 16px; font-weight: 650; }
+  .line { margin: 2px 0 4px; color: #4a3f37; font-size: 13px; min-height: 4.35em; }
+  .big { width: 100%; display: block; }
+  .icons { display: flex; gap: 40px; align-items: flex-end; margin-top: 12px; padding: 20px 24px; }
+  .icons figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
+  .icons figcaption, .cap { font-size: 12px; color: var(--muted); }
+  .tile { width: 52px; height: 52px; display: block; border-radius: 15.6px; box-shadow: 0 0 0 1px rgba(42,36,32,.08), 0 3px 8px -3px rgba(42,36,32,.3); }
+  .tile.x3 { width: 156px; height: 156px; border-radius: 46.8px; }
+  .sep { width: 1px; align-self: stretch; background: var(--rule); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; justify-items: center; margin-top: 16px; }
+  .col { display: grid; justify-items: center; gap: 12px; }
+  .label { font-weight: 650; font-size: 15px; }
+
+  /* phone (from v7) */
+  .phone { width: 390px; height: 844px; border-radius: 46px; padding: 10px; background: #1b1b1d; box-shadow: 0 20px 50px -24px rgba(0,0,0,.5); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 37px; overflow: hidden; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px 0 28px; font-size: 14px; font-weight: 500; z-index: 2; }
+  .status .r { display: flex; gap: 6px; align-items: center; }
+  .navbar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 108px; height: 4px; border-radius: 2px; z-index: 2; }
+  .light-ui .status { color: #fff; } .light-ui .navbar { background: rgba(255,255,255,.85); }
+  .dark-ui .status { color: var(--ink); } .dark-ui .navbar { background: rgba(42,36,32,.8); }
+  .punch { position: absolute; top: 13px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #0c0c0d; z-index: 3; }
+  .wall-home { background:
+      radial-gradient(120% 70% at 20% 15%, #f3c9a0 0%, transparent 55%),
+      radial-gradient(90% 60% at 85% 35%, #9fb6c9 0%, transparent 60%),
+      radial-gradient(120% 80% at 40% 100%, #4d6b7d 0%, transparent 70%),
+      linear-gradient(170deg, #e7b48e, #7f97a8 55%, #3e5566); }
+  .glance { position: absolute; top: 62px; left: 26px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.18); }
+  .glance b { display: block; font-size: 20px; font-weight: 500; }
+  .glance span { font-size: 13px; opacity: .9; }
+  .apps { position: absolute; left: 14px; right: 14px; top: 300px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 20px; }
+  .app { display: grid; justify-items: center; gap: 6px; color: #fff; font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .app svg { width: 52px; height: 52px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.18)); }
+  .search { position: absolute; left: 22px; right: 22px; bottom: 34px; height: 50px; border-radius: 25px; background: rgba(255,255,255,.88); display: flex; align-items: center; padding: 0 18px; gap: 10px; color: #555; font-size: 14px; }
+  .paper { background: var(--paper); }
+  .cb { position: absolute; inset: 40px 0 0 0; display: flex; flex-direction: column; padding: 28px 28px 44px; }
+  .cb .art { display: flex; justify-content: center; margin-top: 18px; }
+  .cb .art svg { width: 250px; height: 250px; }
+  .cb h3 { font-size: 26px; line-height: 1.2; font-weight: 650; margin: 26px 0 10px; letter-spacing: -0.015em; text-wrap: balance; }
+  .cb p { margin: 0; font-size: 16px; color: #5d5148; }
+  .cb .spacer { flex: 1; }
+  .btn { height: 54px; border-radius: 16px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+  body.solo header { display: none; }
+  body.solo { padding: 20px 32px; }
+  body.solo h2 { margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty v9: his bowl</h1>
+  <p>Wonty is Doing His Best exactly as drawn before: same body, face, stitch and line. Only the bowl changes. Not ranked. All UI copy is draft.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+    <clipPath id="iconShape" clipPathUnits="userSpaceOnUse"><rect width="100" height="100" rx="30"/></clipPath>
+  </defs>
+</svg>
+
+<div id="root"></div>
+
+<script>
+const INK = "#2a2420", DOUGH = "#f6e8cc", PAPER = "#fcf9f3", WASH = "#ecd2a0", EDGE = "#c99a5e", SHADE = "#c08a52";
+const PORC = "#fffdf9", BLUE = "#7f9fb3", BLUEWASH = "#9db7c4", RUST = "#b8623a", BROTH = "#e6c283", MOSS = "#8c9a5c";
+let uid = 0, ICON = false;
+const K = () => ICON ? 1.9 : 1;
+const line = (d, sw = 2.6, extra = "", col = INK) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw * K()}" stroke-linecap="round" stroke-linejoin="round" filter="url(#wob)" ${extra}/>`;
+const fillP = (d, col, f = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""}/>`;
+const wash = (d, col, edge) => `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const clipTo = (clipD, inner) => { const id = "c" + ++uid; return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const tr = (t, inner) => `<g transform="${t}">${inner}</g>`;
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+const svg = (inner, vb, cls = "", label = "") => `<svg class="${cls}" viewBox="${vb}" role="img" aria-label="${label}">${inner}</svg>`;
+
+/* ---------------- Wonty: Doing His Best, unchanged ---------------- */
+const BODY = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+const BELLY = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+const eye = (x, y) => { const s = ICON ? 1.25 : 1; return line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, 2.4) + fillP(`M${x - 4.4 * s},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s},${y}Z`, INK, "wob"); };
+const head = () => fillP(BODY, DOUGH) + wash(BODY, WASH, EDGE) + clipTo(BODY, `<g opacity=".4"><g filter="url(#wash)"><path d="${BELLY}" fill="${SHADE}"/></g></g>`) +
+  line(BODY, 2.6) + line(zig(76, 90, 12, 4, 6), ICON ? 1.5 : 1.8) + eye(84, 120) + eye(116, 120) + line("M96,134 L104,134", 2);
+const LEGS = "M86,158 L83,182 L76,183 M114,158 L117,182 L124,183", ARMS = "M52,132 Q42,138 38,148 M148,132 Q158,138 162,148";
+const standing = () => line(LEGS, 2.2) + line(ARMS, 2.2) + head();
+
+/* ---------------- bowls ---------------- */
+const steam = (x, y, n = 2) => ICON ? "" : line([`M${x},${y} c-5,-7 5,-12 0,-21`, `M${x + 13},${y + 5} c-4,-6 4,-10 0,-17`].slice(0, n).join(" "), 1.4, 'opacity=".42"');
+const porcelain = (d, deco = "") => fillP(d, PORC) + clipTo(d, deco + `<g opacity=".16">${wash("M30,172 Q110,196 172,150 L172,210 L30,210Z", "#9a8468")}</g>`) + line(d, 2.6);
+const grip = (x, y) => `M${x},${y} c-1,-6 9,-6 8,0`;
+const above = (y) => `M0,0 H200 V${y} H0Z`;
+
+const V = [
+  { name: "Rice bowl, blue band", idea: "The one from last round: a classic footed rice bowl, one soft blue band. He shows down to the mouth, hands on the rim. No soup visible.",
+    dy: -4, clip: above(139), rim: () => 138, box: [36, 74, 128, 122],
+    bowl() { const B = "M40,138 C41,166 64,184 100,184 C136,184 159,166 160,138Z";
+      return line("M84,184 L82,191 L118,191 L116,184", 2.2) + porcelain(B, `<g filter="url(#wash)"><path d="M30,147 Q100,153 170,147 L170,160 Q100,167 30,160Z" fill="${BLUEWASH}"/></g>`); },
+    hands: () => line(grip(56, 138) + grip(136, 138), 2), steam: () => steam(128, 74) },
+  { name: "Noodle bowl, double line", idea: "Deeper and taller with a flared lip and two thin rust lines. He's sunk in to the eyes: no mouth, no hands. One wisp of steam.",
+    dy: -2, clip: above(127), rim: () => 126, box: [32, 76, 136, 122],
+    bowl() { const B = "M34,126 C40,128 42,136 46,150 C52,172 62,188 84,190 L116,190 C138,188 148,172 154,150 C158,136 160,128 166,126Z";
+      return line("M82,190 L82,194 L118,194 L118,190", 2.2) + porcelain(B, line("M30,137 Q100,142 170,137", ICON ? 1.1 : 1.3, "", RUST) + line("M30,143 Q100,148 170,143", ICON ? 1.1 : 1.3, "", RUST)); },
+    hands: () => "", steam: () => steam(132, 72, 1) },
+  { name: "Shallow bowl, soup and spoon", idea: "A wide shallow bowl seen from slightly above, so the broth shows. He's in to the waist, most of him visible, with a spoon resting on the rim and one thin blue line.",
+    dy: 2, clip: "M0,0 H200 V149 Q100,163 0,149Z", rim: (x) => 160 - 14 * (1 - Math.sqrt(Math.max(0, 1 - ((x - 100) / 66) ** 2))), box: [30, 80, 150, 104],
+    back() { const RIM = "M34,146 A66,14 0 1 1 166,146 A66,14 0 1 1 34,146Z";
+      return fillP(RIM, PORC) + clipTo(RIM, `<g opacity=".8">${wash("M40,147 A60,11.5 0 1 1 160,147 A60,11.5 0 1 1 40,147Z", BROTH, "")}</g>`) + line(RIM, 2.2); },
+    mid() { return line("M54,152 Q100,166 146,152", 1.2, 'opacity=".45"') +
+      (ICON ? "" : [[46, 148], [142, 156], [72, 158]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="none" stroke="${MOSS}" stroke-width="1.2" filter="url(#wob)"/>`).join("")) +
+      (() => { const S = "M150,150 L171,121 C174,116 182,121 179,126 L160,157Z"; return fillP(S, PORC) + line(S, 2); })(); },
+    bowl() { const B = "M34,146 A66,14 0 0 0 166,146 C162,166 140,182 100,182 C60,182 38,166 34,146Z";
+      return porcelain(B, line("M30,158 Q100,182 170,158", ICON ? 1.2 : 1.5, "", BLUE)); },
+    hands: () => "", steam: () => steam(60, 76) },
+  { name: "Footed bowl, little waves", idea: "A rounder bowl on a taller foot with a hand-drawn row of small blue waves and dots. He shows down to the mouth, no hands.",
+    dy: -3, clip: above(141), rim: () => 140, box: [38, 75, 124, 122],
+    bowl() { const B = "M42,140 C42,164 62,181 100,181 C138,181 158,164 158,140Z";
+      const xs = ICON ? [58, 79, 100, 121, 142] : [54, 65.5, 77, 88.5, 100, 111.5, 123, 134.5, 146];
+      const y = (x) => 151 + 3 * (1 - ((x - 100) / 50) ** 2);
+      const w = ICON ? 6 : 3.4;
+      const motif = line(xs.map(x => `M${x - w},${y(x) + 1} q${w},${-w * 1.7} ${2 * w},0`).join(" "), 1.5, "", BLUE) +
+        (ICON ? "" : xs.slice(0, -1).map(x => `<circle cx="${x + 5.75}" cy="${y(x + 5.75) + 5}" r="1.1" fill="${BLUE}"/>`).join(""));
+      return line("M83,181 L80,193 L120,193 L117,181", 2.2) + porcelain(B, motif); },
+    hands: () => "", steam: () => steam(126, 73) },
+];
+const inBowl = (v) => v.steam() + (v.back ? v.back() : "") + clipTo(v.clip, tr(`translate(0,${v.dy})`, head())) + (v.mid ? v.mid() : "") + v.bowl() + v.hands();
+const emptyBowl = (v) => (v.back ? v.back() : "") + (v.mid ? v.mid() : "") + v.bowl();
+const iconArt = (v) => { ICON = true; const [x, y, w, h] = v.box, s = 72 / Math.max(w, h);
+  const a = `<g clip-path="url(#iconShape)"><rect width="100" height="100" fill="${PAPER}"/>${tr(`translate(50,51) scale(${s.toFixed(3)}) translate(${-(x + w / 2)},${-(y + h / 2)})`, inBowl(v))}</g>`;
+  ICON = false; return a; };
+
+/* ---------------- out of the bowl ---------------- */
+const beside = (v) => tr("translate(-22,0)", standing()) + tr("translate(128,62) scale(.66)", steam(104, 122) + emptyBowl(v));
+const climbing = (v) => { const R = v.rim(100), rx = v.rim(128), up = -24 + (R - 138), g = (x) => grip(x, v.rim(x + 4));
+  return (v.back ? v.back() : "") + tr(`rotate(-5 100 ${R})`, clipTo(v.clip, tr(`translate(0,${up})`, head()))) + (v.mid ? v.mid() : "") + v.bowl() +
+    line(`M112,${R - 5} C114,${rx - 15} 127,${rx - 15} 128,${rx - 4} L130,${rx + 20} L137,${rx + 21}`, 2.2) +
+    line(`M49,${R - 34} Q40,${R - 18} 47,${v.rim(47) - 1} ` + g(43) + ` M148,${R - 38} Q158,${R - 20} 153,${v.rim(153) - 1} ` + g(149), 2.2); };
+
+/* ---------------- home screen (from v7) ---------------- */
+const G = {
+  mail: `<rect x="26" y="32" width="48" height="36" rx="5" fill="none" stroke="#fff" stroke-width="5"/><path d="M28,36 L50,53 L72,36" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>`,
+  photo: `<circle cx="50" cy="50" r="10" fill="#fff"/><circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="5"/>`,
+  note: `<path d="M32,34 H68 M32,48 H68 M32,62 H56" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`,
+  clock: `<circle cx="50" cy="50" r="22" fill="none" stroke="#fff" stroke-width="5"/><path d="M50,38 V51 L58,57" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
+  music: `<path d="M44,64 V34 L66,30 V58" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><circle cx="39" cy="65" r="7" fill="#fff"/><circle cx="61" cy="59" r="7" fill="#fff"/>`,
+  weather: `<circle cx="42" cy="44" r="12" fill="#fff"/><path d="M38,66 H66 a10,10 0 0 0 -4,-19 a13,13 0 0 0 -24,4 a8,8 0 0 0 0,15Z" fill="#fff" opacity=".9"/>`,
+  files: `<path d="M28,36 H44 L50,42 H72 V66 H28Z" fill="#fff"/>`,
+  camera: `<rect x="26" y="36" width="48" height="32" rx="6" fill="#fff"/><circle cx="50" cy="52" r="9" fill="currentColor"/><rect x="40" y="30" width="20" height="8" rx="2" fill="#fff"/>`,
+  cal: `<rect x="28" y="30" width="44" height="40" rx="6" fill="none" stroke="#fff" stroke-width="5"/><path d="M28,42 H72" stroke="#fff" stroke-width="5"/><circle cx="40" cy="54" r="3.5" fill="#fff"/><circle cx="50" cy="54" r="3.5" fill="#fff"/><circle cx="60" cy="54" r="3.5" fill="#fff"/>`,
+  chat: `<path d="M28,36 a8,8 0 0 1 8,-8 H64 a8,8 0 0 1 8,8 V54 a8,8 0 0 1 -8,8 H44 L32,72 V62 a8,8 0 0 1 -4,-6Z" fill="#fff"/>`,
+  news: `<rect x="28" y="30" width="44" height="40" rx="4" fill="#fff"/><path d="M34,40 H66 M34,50 H66 M34,60 H54" stroke="currentColor" stroke-width="4"/>`,
+  wallet: `<rect x="26" y="34" width="48" height="34" rx="6" fill="#fff"/><circle cx="62" cy="51" r="4" fill="currentColor"/>`,
+  heart: `<path d="M50,70 C30,56 26,46 30,38 C34,30 46,30 50,40 C54,30 66,30 70,38 C74,46 70,56 50,70Z" fill="#fff"/>`,
+  pin: `<path d="M50,72 C40,58 34,50 34,42 a16,16 0 0 1 32,0 C66,50 60,58 50,72Z" fill="#fff"/><circle cx="50" cy="42" r="6" fill="currentColor"/>`,
+  gear: `<circle cx="50" cy="50" r="13" fill="none" stroke="#fff" stroke-width="7"/><path d="M50,26 V34 M50,66 V74 M26,50 H34 M66,50 H74 M33,33 L39,39 M61,61 L67,67 M33,67 L39,61 M61,39 L67,33" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`,
+};
+const gIcon = (bg, g) => `<g clip-path="url(#iconShape)" style="color:${bg}"><rect width="100" height="100" fill="${bg}"/>${G[g]}</g>`;
+const APPS = [
+  ["Mail", "#3b7be0", "mail"], ["Photos", "#e0574a", "photo"], ["Notes", "#e8b631", "note"], ["Clock", "#2f2f35", "clock"],
+  ["Music", "#c8417f", "music"], ["Weather", "#3aa0d8", "weather"], ["Files", "#2e8f6c", "files"], ["Camera", "#56575c", "camera"],
+  ["Calendar", "#5d6bd8", "cal"], ["WONTY", "", ""], ["Chat", "#2fb35b", "chat"], ["News", "#d9412e", "news"],
+  ["Wallet", "#1f6f8b", "wallet"], ["Health", "#e2566f", "heart"], ["Maps", "#3f9c4f", "pin"], ["Settings", "#6f7480", "gear"],
+];
+const app = (v, a) => a[0] === "WONTY"
+  ? `<div class="app">${svg(iconArt(v), "0 0 100 100", "", "Wonty")}<span>Wonty</span></div>`
+  : `<div class="app">${svg(gIcon(a[1], a[2]), "0 0 100 100", "", a[0])}<span>${a[0]}</span></div>`;
+const statusBar = (time = "9:41") => `<div class="punch"></div><div class="status"><span>${time}</span><span class="r">
+  <svg width="16" height="12" viewBox="0 0 16 12"><path d="M1,11 L15,11 L15,1Z" fill="currentColor"/></svg>
+  <svg width="16" height="12" viewBox="0 0 16 12"><path d="M8,11 L1,4 a10,10 0 0 1 14,0Z" fill="currentColor"/></svg>
+  <svg width="22" height="12" viewBox="0 0 22 12"><rect x=".5" y=".5" width="18" height="11" rx="2.5" fill="none" stroke="currentColor"/><rect x="2" y="2" width="13" height="8" rx="1.5" fill="currentColor"/><rect x="19.5" y="4" width="2" height="4" rx="1" fill="currentColor"/></svg></span></div>`;
+const home = (v) => `<div class="phone"><div class="screen wall-home light-ui">${statusBar()}
+  <div class="glance"><b>Thursday, Dec 12</b><span>8°C · Cloudy</span></div>
+  <div class="apps">${APPS.map(a => app(v, a)).join("")}</div>
+  <div class="search"><svg width="18" height="18" viewBox="0 0 20 20"><circle cx="8" cy="8" r="6" fill="none" stroke="#666" stroke-width="2"/><path d="M13,13 L18,18" stroke="#666" stroke-width="2" stroke-linecap="round"/></svg>Search</div>
+  <div class="navbar"></div></div></div>`;
+const comeback = (v) => `<div class="phone"><div class="screen paper dark-ui">${statusBar()}
+  <div class="cb">
+    <div class="art">${svg(inBowl(v), "0 15 200 190", "", "Wonty in his bowl")}</div>
+    <h3>Missed Tuesday. That's fine.</h3>
+    <p>Pick it back up today: 10 minutes of reading.</p>
+    <div class="spacer"></div>
+    <div class="btn">I'm back</div>
+  </div><div class="navbar"></div></div></div>`;
+
+/* ---------------- page ---------------- */
+const L = "ABCD", STRONG = [0, 2], FAV = 0;
+const S = {
+  s1: () => `<section id="s1"><h2>1. The bowl, four variations</h2><p>Shape, decoration, how much of him shows, the soup line and the spoon all vary. Steam is kept faint.</p>
+    <div class="grid">${V.map((v, i) => `<article class="card"><div class="top"><span class="num">${L[i]}</span><span class="name">${v.name}</span></div>
+      <p class="line">${v.idea}</p>${svg(inBowl(v), "0 20 200 185", "big", v.name)}</article>`).join("")}</div></section>`,
+  s2: () => `<section id="s2"><h2>2. App icon</h2><p>52 px on a paper tile, one bold line, steam and small decoration dropped. Then ${L[STRONG[0]]} and ${L[STRONG[1]]} at 3× and on a home screen.</p>
+    <div class="card icons">${V.map((v, i) => `<figure>${svg(iconArt(v), "0 0 100 100", "tile", v.name + " icon")}<figcaption>${L[i]} · 52 px</figcaption></figure>`).join("")}
+      <div class="sep"></div>${STRONG.map(i => `<figure>${svg(iconArt(V[i]), "0 0 100 100", "tile x3", V[i].name + " icon at 3x")}<figcaption>${L[i]} · 3×</figcaption></figure>`).join("")}</div>
+    <div class="pair">${STRONG.map(i => `<div class="col"><div class="label">${L[i]} ${V[i].name}</div>${home(V[i])}</div>`).join("")}</div></section>`,
+  s3: () => `<section id="s3"><h2>3. Out of the bowl</h2><p>Bowl ${L[FAV]}. The bowl stays in frame so the two still belong together when he's out.</p>
+    <div class="grid two"><article class="card"><div class="top"><span class="name">Standing next to it</span></div>${svg(beside(V[FAV]), "0 50 260 150", "big", "Wonty standing next to his empty bowl")}</article>
+    <article class="card"><div class="top"><span class="name">Half climbing out</span></div>${svg(climbing(V[FAV]), "-30 50 260 150", "big", "Wonty climbing out of his bowl")}</article></div></section>`,
+  s4: () => `<section id="s4"><h2>4. In context: the comeback screen</h2><p>Bowl ${L[FAV]}, same screen and copy as v7.</p>
+    <div class="pair" style="grid-template-columns:1fr">${comeback(V[FAV])}</div></section>`,
+};
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+document.getElementById("root").innerHTML = Object.keys(S).filter(k => !only || only === k).map(k => S[k]()).join("");
+</script>
+</body>
+</html>

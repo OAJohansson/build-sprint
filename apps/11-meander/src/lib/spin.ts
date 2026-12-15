@@ -97,8 +97,10 @@ export function graticule(rot: Rot, C: [number, number], R: number): string {
 
 export type Box = { x: number; y: number; w: number; h: number };
 /** `out`: the outward direction (a pulled-in neighbour's spoke); its label tries that side first. */
-export type SpinLabelIn = { id: string; x: number; y: number; r: number; w: number; h: number; must: boolean; out?: [number, number] };
-export type SpinLabel = { left: number; top: number; text: "left" | "right" | "center"; rect: Box };
+/** `far`: the hovered school, whose name may sit further out to find a gap between its many lines; `alt`: the name's
+ * size wrapped onto two lines, tried when no one-line spot keeps off the lines. */
+export type SpinLabelIn = { id: string; x: number; y: number; r: number; w: number; h: number; must: boolean; out?: [number, number]; far?: boolean; alt?: { w: number; h: number } };
+export type SpinLabel = { left: number; top: number; text: "left" | "right" | "center"; rect: Box; wrap?: number };
 
 /**
  * Calm labels for a turning globe: four places round the dot (outward side first), first one that hits nothing wins,
@@ -121,9 +123,10 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
   // covering another name is worse than crossing a thread or a dot)
   const all = [...nodes, ...dots];
   const onDot = (n: SpinLabelIn, b: Box) => all.filter((m) => m.id !== n.id && m.x > b.x - dp && m.x < b.x + b.w + dp && m.y > b.y - dp && m.y < b.y + b.h + dp).length;
-  const onLine = (b: Box) => lines.filter((p) => p.x > b.x - 3 && p.x < b.x + b.w + 3 && p.y > b.y - 3 && p.y < b.y + b.h + 3).length;
+  // points by a name's own dot don't count: its own lines start there
+  const onLine = (b: Box, n?: SpinLabelIn) => lines.filter((p) => (!n || Math.hypot(p.x - n.x, p.y - n.y) > n.r + 8) && p.x > b.x - 3 && p.x < b.x + b.w + 3 && p.y > b.y - 3 && p.y < b.y + b.h + 3).length;
   const over = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-  const leastBad = (n: SpinLabelIn, ts: SpinLabel[]) => ts.map((t) => ({ t, c: 200 * onDot(n, t.rect) + 40 * onLine(t.rect) +
+  const leastBad = (n: SpinLabelIn, ts: SpinLabel[]) => ts.map((t) => ({ t, c: 200 * onDot(n, t.rect) + 40 * onLine(t.rect, n) +
     2 * fixed.reduce((s, b) => s + over(t.rect, b), 0) + taken.reduce((s, b) => s + (over(t.rect, b) > 0 ? 5000 + over(t.rect, b) : 0), 0) +
     2 * (t.rect.w * t.rect.h - over(t.rect, { x: 4, y: 4, w: W - 8, h: H - 8 })) + (R < Infinity ? 3 * outside(t.rect) : 0) })).sort((p, q) => p.c - q.c)[0].t;
   for (const n of nodes) {
@@ -152,11 +155,24 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
         for (const t of base) tries.push({ left: t.left + dx, top: t.top + dy, text: t.text, rect: { ...t.rect, x: t.rect.x + dx, y: t.rect.y + dy } });
       }
     }
+    // a name that must show (a hovered school and its neighbours, slice 2 critic r5) whose spots next to its dot all sit
+    // on a line also tries every 15° round its dot, a little further out each round, so it finds the gap between lines
+    // instead of cutting one
+    // (a long name then also tries itself wrapped onto two lines, with `wrap` its width)
+    if (n.must && !opts.sidesOnly && lines.length) {
+      for (const z of [{ w: n.w, h: n.h, wrap: undefined as number | undefined }, ...(n.alt ? [{ ...n.alt, wrap: n.alt.w }] : [])])
+        for (const k of [0, 8, 16, 26, 38, 52, ...(n.far ? [66, 80] : [])]) for (let a = 0; a < 24; a++) {
+          const t = (a * Math.PI) / 12, cx = Math.cos(t), cy = Math.sin(t);
+          const reach = g + k + Math.min(Math.abs(cx) > 1e-6 ? z.w / 2 / Math.abs(cx) : Infinity, Math.abs(cy) > 1e-6 ? z.h / 2 / Math.abs(cy) : Infinity);
+          const x = n.x + cx * reach - z.w / 2, y = n.y + cy * reach - z.h / 2;
+          tries.push({ left: x - n.x, top: y - n.y, text: cx > 0.3 ? "left" : cx < -0.3 ? "right" : "center", rect: { x, y, w: z.w, h: z.h }, ...(z.wrap ? { wrap: z.wrap } : {}) });
+        }
+    }
     const ok = tries.find((t) =>
       t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
       !taken.some((b) => hit(t.rect, b, 4)) &&
       !fixed.some((b) => hit(t.rect, b, 6)) &&
-      !onDot(n, t.rect) && !onLine(t.rect),
+      !onDot(n, t.rect) && !onLine(t.rect, n),
     ) ?? (n.must && n.out ? tries.find((t) => // a ring name with no clean spot may cross a thread, never a dot or a name (T107)
       t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
       !taken.some((b) => hit(t.rect, b, 4)) && !fixed.some((b) => hit(t.rect, b, 6)) && !onDot(n, t.rect),

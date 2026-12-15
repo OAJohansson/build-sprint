@@ -136,9 +136,9 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
     return `M${f(x0)} ${f(y0)}Q${f(cx)} ${f(cy)} ${f(x1)} ${f(y1)}`;
   };
 
-  // Music only (critic r4): one line weight, so the key names only what a line can mean beyond its years.
+  // Music only (critic r4): one line weight, so the key names only what a line can mean beyond its years; slice 2 critic
+  // r5: just the roots, since "still played today" was wrong for rows that ended.
   const legend = field.id !== "music" ? [] : [
-    ...(rows.some((r) => r.span.tail != null || r.span.present) ? [{ cls: "tail", text: "still played today" }] : []),
     ...(rows.some((r) => r.span.roots != null) ? [{ cls: "roots", text: "roots" }] : []),
   ];
 

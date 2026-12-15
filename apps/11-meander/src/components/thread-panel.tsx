@@ -1,9 +1,10 @@
 "use client";
 
 // Your thread (L75–L76): the T11 Strand ledger. Every school you've opened, in every topic, sits on one strand in three
-// stretches: Fading (a dotted line, open-ring knots), Still with you (a solid line, tied knots) and Not asked yet (a
-// faint line, plain dots). Today's questions (at most two, T151) sit on their schools' rows: the open one stands alone
-// at the size of a heading, the second waits as its school's name, and "Not now" hands the turn on. A reveal shows the
+// stretches, always in this order: Fading (a dotted line, open-ring knots), Still with you (a solid line, tied knots)
+// and Not asked yet (a faint line, plain dots). Today's question (one of at most two, T151) leads the panel above them
+// (L174) with a brass ring and a true label ("First time", "One more about Disco", "Fading"); the second waits as its
+// school's name in its group, and "Not now" hands the turn on. A reveal shows the
 // sourced answer, a mark moves the schedule (recall.ts), and "Got it" moves the school up to Still with you, where its
 // knot pulls tight once (the panel's only motion). Laptop and phone share it.
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
@@ -12,7 +13,7 @@ import { reasonFor, splitName, type Source } from "@/lib/content";
 import { nextFromHere } from "@/lib/next";
 import { threadProgress } from "@/lib/progress";
 import { threadInputs } from "./card-parts";
-import { asksAbout, asksAgain, backIn, openedWhen, type Mark, type Standing } from "@/lib/recall";
+import { asksAbout, asksAgain, inDays, openedWhen, type Mark, type Standing } from "@/lib/recall";
 import { localDay } from "@/lib/visits";
 import type { RecallQuestion } from "@/lib/recall-questions";
 import type { ThreadEntry, TodayQ } from "@/lib/thread";
@@ -20,8 +21,12 @@ import { useThread } from "@/lib/use-thread";
 
 const LABEL: Record<Standing, string> = { fading: "Fading", kept: "Still with you", "not-asked": "Not asked yet" };
 const KNOT: Record<Standing, string> = { fading: "loose", kept: "tied", "not-asked": "plain" };
+/** What today's question says above itself (L174): why it is being asked. */
+const kicker = (e: ThreadEntry) => (e.standing === "kept" ? `One more about ${e.name}` : e.standing === "fading" ? "Fading" : "First time");
 /** Long stretches fold (L76): Still with you after 5, Not asked yet after 3; Fading never does. */
 const FOLD: Record<Standing, number> = { fading: Infinity, kept: 5, "not-asked": 3 };
+/** A stretch of the strand: the three groups, and today's question above them. */
+type Strand = Standing | "today";
 const EMPTY = "Wander a bit. The thread will ask about what you open.";
 const MARKS: { m: Mark; label: string }[] = [
   { m: "got", label: "Got it" },
@@ -39,10 +44,10 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
   const [just, setJust] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [unfolded, setUnfolded] = useState<Partial<Record<Standing, boolean>>>({});
-  const rows = useRef(new Map<string, HTMLButtonElement>());
+  const rows = useRef(new Map<string, HTMLElement>());
   const box = useRef<HTMLDivElement>(null);
   const focusTo = useRef<string | null>(null);
-  const [paths, setPaths] = useState<{ st: Standing; d: string }[]>([]);
+  const [paths, setPaths] = useState<{ st: Strand; d: string }[]>([]);
   /** The question whose answer is showing (T177: Next from here waits until then, or it would give the answer away). */
   const [revealed, setRevealed] = useState<string | null>(null);
 
@@ -67,11 +72,11 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
     if (!el) return;
     const draw = () => {
       // knot centres in the box's own (unscaled) coordinates
-      const pts: { y: number; st: Standing }[] = [];
+      const pts: { y: number; st: Strand }[] = [];
       el.querySelectorAll<HTMLElement>(".yt-knot").forEach((k) => {
         let y = k.offsetHeight / 2, n: HTMLElement | null = k;
         while (n && n !== el) { y += n.offsetTop; n = n.offsetParent as HTMLElement | null; }
-        pts.push({ y, st: (k.dataset.st as Standing) ?? "not-asked" });
+        pts.push({ y, st: (k.dataset.st as Strand) ?? "not-asked" });
       });
       if (!pts.length) { setPaths([]); return; }
       const X = 9;
@@ -80,7 +85,7 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
         return `M ${X} ${a} C ${sw} ${a + (b - a) * 0.4}, ${sw} ${a + (b - a) * 0.6}, ${X} ${b}`;
       };
       // each piece takes the look of the stretch it runs into, so a label and its stretch start together
-      const out: { st: Standing; d: string }[] = [{ st: pts[0].st, d: seg(0, pts[0].y, 1) }];
+      const out: { st: Strand; d: string }[] = [{ st: pts[0].st, d: seg(0, pts[0].y, 1) }];
       for (let i = 1; i < pts.length; i++) out.push({ st: pts[i].st, d: seg(pts[i - 1].y, pts[i].y, i) });
       const last = pts[pts.length - 1];
       out.push({ st: last.st, d: seg(last.y, last.y + 34, pts.length) });
@@ -93,20 +98,19 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
   }, [layoutKey]);
 
   const pending = thread.today.filter((t) => !t.done);
-  // Sublines: what you just marked; on every waiting Fading row, when the thread asks again (Y5, said one way); the
-  // topic word on kept rows (Y7); when a not-asked school was opened.
+  // today's question, on top of the panel (L174); the rest of today's wait in their groups
+  const top = thread.entries.find((e) => !!askable(e) && e.key === open);
+  // Second lines only where they carry a time (T186): what you just marked and when this question comes back (T185);
+  // when a waiting Fading row is asked again (Y5); when a not-asked school was opened. Everything else is one line.
   const sub = (e: ThreadEntry): string | null => {
     const t = e.today;
-    // "back in" is the school's next turn, whichever of its questions that is, so it agrees with the header's line
-    const back = e.nextDay ?? t?.state.dueDay;
-    if (t?.done === "got") return `${e.topic} · recalled today${back ? `, ${backIn(back, now)}` : ""}`;
-    if (t?.done === "partly" || t?.done === "notyet") return `${e.topic} · ${t.done === "partly" ? "partly" : "not yet"}${back ? `, ${backIn(back, now)}` : ""}`;
-    if (t && !t.done && e.standing === "kept") return `${e.topic} · one more today`;
+    if (t?.done === "got") return `${e.topic} · recalled today · this one again ${inDays(t.state.dueDay, now)}`;
+    if (t?.done === "partly" || t?.done === "notyet") return `${e.topic} · ${t.done === "partly" ? "partly" : "not yet"} · this one again ${inDays(t.state.dueDay, now)}`;
     if (e.standing === "fading") {
       const day = t && !t.done ? localDay(now) : e.nextDay;
-      return day ? `${e.topic} · ${asksAgain(day, now)}` : e.topic;
+      return day ? `${e.topic} · ${asksAgain(day, now)}` : null;
     }
-    if (e.standing === "kept") return e.topic;
+    if (e.standing === "kept") return null;
     return `${e.topic} · opened ${openedWhen(e.openedAt, now)}`;
   };
   // the header's one quiet line: after the day's last mark (Y10), or when nothing is due today
@@ -147,47 +151,54 @@ export function ThreadPanel({ nav, headingRef, phone = false }: P) {
         <p className="sr-only" aria-live="polite">{said}</p>
         <div className="yt-sl" ref={box}>
           <svg aria-hidden="true">{paths.map((p, i) => <path key={i} className={p.st} d={p.d} />)}</svg>
+          {top && top.today && (
+            <section className="yt-today" aria-label="Today's question">
+              <div className="yt-row open" tabIndex={-1} ref={(b) => { if (b) rows.current.set(top.key, b); else rows.current.delete(top.key); }}>
+                <span className="yt-knot loose" data-st="today" aria-hidden="true" />
+                {/* the question names its school, so it stands alone and leads; the label says why it's asked */}
+                <span className="nm ask"><small className="yt-kick">{kicker(top)}</small>{top.today.q.ask}</span>
+              </div>
+              <Reveal key={top.today.q.id} t={top.today} onReveal={() => setRevealed(top.today!.q.id)} onMark={(m) => act(top, m)} />
+            </section>
+          )}
           {thread.groups.map((g) => {
-            const canFold = foldable(g.st, g.es.length);
+            const es = g.es.filter((e) => e !== top);
+            if (!es.length) return null;
+            const canFold = foldable(g.st, es.length);
             const folded = canFold && !unfolded[g.st];
-            const shown = folded ? g.es.slice(0, FOLD[g.st]) : g.es;
+            const shown = folded ? es.slice(0, FOLD[g.st]) : es;
+            const fewer = () => { focusTo.current = es[FOLD[g.st] - 1].key; setUnfolded((u) => ({ ...u, [g.st]: false })); };
             return (
               <section key={g.st} aria-label={LABEL[g.st]}>
-                <h3 className="tkick">{LABEL[g.st]}</h3>
+                <div className="yt-gh">
+                  <h3 className="tkick">{LABEL[g.st]}</h3>
+                  {/* T188: an unfolded stretch folds again from its heading too, not only from its end */}
+                  {canFold && !folded && <button type="button" className="yt-fewer" aria-label={`Show fewer ${LABEL[g.st].toLowerCase()}`} onClick={fewer}>Show fewer</button>}
+                </div>
                 <ol>
                   {shown.map((e) => {
                     const t = askable(e);
-                    const isOpen = !!t && open === e.key;
                     const line = sub(e);
                     return (
                       <li key={e.key}>
-                        <button type="button" className={`yt-row${isOpen ? " open" : ""}`}
+                        {/* today's second question waits as its school's name; choosing it brings it to the top */}
+                        <button type="button" className="yt-row"
                           ref={(b) => { if (b) rows.current.set(e.key, b); else rows.current.delete(e.key); }}
-                          onClick={() => (t ? setOpen(isOpen ? null : e.key) : nav.openIn(e.field, e.id))}
-                          aria-expanded={t ? isOpen : undefined}>
+                          onClick={() => { if (t) { focusTo.current = e.key; setOpen(e.key); } else nav.openIn(e.field, e.id); }}>
                           <span className={`yt-knot ${KNOT[g.st]}${just === e.key && g.st === "kept" ? " just" : ""}`} data-st={g.st} aria-hidden="true" />
-                          {/* the open question already names its school, so it stands alone and leads */}
-                          {isOpen && t ? (
-                            <span className="nm ask">
-                              {/* a kept school's next question says it's one more, so it doesn't read as slipping */}
-                              {e.standing === "kept" && <small className="yt-kick">One more about {e.name}</small>}
-                              {t.q.ask}
-                            </span>
-                          ) : <span className="nm">{e.name}{line && <small>{line}</small>}</span>}
+                          <span className="nm">{e.name}{line ? <small>{line}</small> : <span className="yt-topic"> · {e.topic}</span>}</span>
                         </button>
-                        {isOpen && t && <Reveal key={t.q.id} t={t} onReveal={() => setRevealed(t.q.id)} onMark={(m) => act(e, m)} />}
                       </li>
                     );
                   })}
                 </ol>
                 {canFold && (folded ? (
-                  <button type="button" className="yt-more" aria-label={`Show ${g.es.length - FOLD[g.st]} more ${LABEL[g.st].toLowerCase()}`}
-                    onClick={() => { focusTo.current = g.es[FOLD[g.st]].key; setUnfolded((u) => ({ ...u, [g.st]: true })); }}>
-                    {g.es.length - FOLD[g.st]} more
+                  <button type="button" className="yt-more" aria-label={`Show ${es.length - FOLD[g.st]} more ${LABEL[g.st].toLowerCase()}`}
+                    onClick={() => { focusTo.current = es[FOLD[g.st]].key; setUnfolded((u) => ({ ...u, [g.st]: true })); }}>
+                    {es.length - FOLD[g.st]} more
                   </button>
                 ) : (
-                  <button type="button" className="yt-more" aria-label={`Show fewer ${LABEL[g.st].toLowerCase()}`}
-                    onClick={() => { focusTo.current = g.es[FOLD[g.st] - 1].key; setUnfolded((u) => ({ ...u, [g.st]: false })); }}>
+                  <button type="button" className="yt-more" aria-label={`Show fewer ${LABEL[g.st].toLowerCase()}`} onClick={fewer}>
                     Show fewer
                   </button>
                 ))}

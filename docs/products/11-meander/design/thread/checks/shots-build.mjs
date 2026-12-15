@@ -1,4 +1,4 @@
-// Your thread, slice 3 build (fixes Y1-Y13 and the map line): laptop 1440×900, phone 390×844 and 320 wide, with the dev-only test data.
+// Your thread, fix round 2 (L174 question on top, T184 fair pick, T185-T188): laptop 1440×900, phone 390×844 and 320 wide, with the dev-only test data.
 // node shots-build.mjs http://localhost:3111 <outdir>
 import { chromium } from "/Users/ante/Workplace/build-sprint/node_modules/.pnpm/playwright-core@1.64.1/node_modules/playwright-core/index.mjs";
 const [BASE, OUT] = process.argv.slice(2);
@@ -33,11 +33,16 @@ for (const [data, name] of [["week", "week"], ["one", "one"], ["empty", "empty"]
     await p.click(".desk .yt-mark"); await p.waitForTimeout(500); await shot(p, "laptop-week-got");
     await p.click(".desk .yt-skip"); await p.waitForTimeout(400); await shot(p, "laptop-week-done");
     await p.click(".desk .yt-head .x"); await p.waitForTimeout(500); await shot(p, "laptop-week-done-closed");
-    // the next day, after Got it on Disco: Disco's next question waits under Still with you
-    await p.goto(`${BASE}/?tdata=week&tdays=1`); await p.waitForTimeout(1500);
-    await p.click(".desk .recall-line"); await p.waitForTimeout(700); await shot(p, "laptop-week-nextday");
-    await p.click(".desk .yt-row.open"); await p.waitForTimeout(300);
-    await p.click(".desk .yt-row:has-text('Disco')"); await p.waitForTimeout(300); await shot(p, "laptop-week-nextday-disco");
+    // a two-day sequence: each day Got it on the question on top, Not now on the second, then the next day
+    for (const d of [1, 2]) {
+      await p.goto(`${BASE}/?tdata=week&tdays=${d}`); await p.waitForTimeout(1500);
+      await p.click(".desk .recall-line"); await p.waitForTimeout(700); await shot(p, `laptop-seq-day${d}`);
+      if (d === 1) {
+        await p.click(".desk .yt-go"); await p.waitForTimeout(200); await p.click(".desk .yt-mark"); await p.waitForTimeout(500);
+        await shot(p, "laptop-seq-day1-got");
+        if (await p.locator(".desk .yt-skip").count()) { await p.click(".desk .yt-skip"); await p.waitForTimeout(400); }
+      }
+    }
   }
   if (data === "many") {
     await p.evaluate(() => { const s = document.querySelector(".desk .yt-scroll"); s.scrollTop = 220; }); await p.waitForTimeout(300);
@@ -59,6 +64,8 @@ for (const w of [390, 320]) {
       await p.click(".phone .yt-go"); await p.waitForTimeout(300); await shot(p, `phone${w}-week-reveal`);
       await p.click(".phone .yt-mark"); await p.waitForTimeout(400); await p.click(".phone .yt-skip"); await p.waitForTimeout(400);
       await p.evaluate(() => window.scrollTo(0, 0)); await shot(p, `phone${w}-week-done`);
+      // nothing left to recall: the line's row stays, so the globe sits where it did
+      await p.click(".phone .yt-head .x"); await p.waitForTimeout(600); await shot(p, `phone${w}-closed-noline`);
     }
     if (data === "many") { await p.evaluate(() => window.scrollTo(0, 1400)); await p.waitForTimeout(300); await shot(p, `phone${w}-many-scrolled`); }
     await p.context().close();

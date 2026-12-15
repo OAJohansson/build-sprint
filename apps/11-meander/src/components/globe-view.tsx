@@ -72,6 +72,8 @@ export function GlobeView({ nav }: { nav: Nav }) {
   // with Your thread open the globe takes the place it takes beside a school's card (Y11), so panel and globe sit side
   // by side instead of the panel covering the globe's right side
   const overview = overviewAt(edge?.field === field.id ? edge.x : 274);
+  // critic r4: the overview's size and height there, so its top clears the Globe and Timeline tabs
+  const beside = { C: [C[0], OVERVIEW_Y] as [number, number], R: OVERVIEW_R };
   const turnTo = turn?.field === field.id ? turn : null;
 
   // Re-measure (timeline, knot) when fonts arrive or the window changes (e.g. from phone width to desktop).
@@ -179,7 +181,8 @@ export function GlobeView({ nav }: { nav: Nav }) {
           <TopicButton name={field.words.field} open={menuOpen} onClick={toggleMenu} />
           <MenuBar nav={nav} />
         </header>
-        {!timeline && !inside && <RecallLine nav={nav} />}
+        {/* T188: not beside an open school's card */}
+        {!timeline && !inside && !focus && <RecallLine nav={nav} />}
 
         {showList && (
           <GlobeIndex key={`list-${field.id}`} field={field} states={states} onPick={setPicked} onEdge={(x) => setEdge({ field: field.id, x })} onOpen={openFromGlobe} onTurn={(v) => setTurnTo((t) => ({ v, n: (t?.n ?? 0) + 1, field: field.id }))} />
@@ -188,7 +191,7 @@ export function GlobeView({ nav }: { nav: Nav }) {
         <SpinGlobe
           key={field.id}
           field={field} focus={focus} states={states} onOpen={openFromGlobe} onHover={setHovered}
-          C={C} R={R} overview={threadOpen ? undefined : overview} W={W} H={H} inert={inside || timeline} picked={focus ? null : picked} turnTo={turnTo} idPrefix="desk"
+          C={C} R={R} overview={threadOpen ? beside : overview} W={W} H={H} inert={inside || timeline} picked={focus ? null : picked} turnTo={turnTo} idPrefix="desk"
           fixed={[HEADER, ...(hasCard ? [CARD] : []), ...(showList ? [LIST] : [])]}
         >
           {titleEl}

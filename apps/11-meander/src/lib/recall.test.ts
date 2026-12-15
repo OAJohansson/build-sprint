@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, asksAgain,
+  addDays, asksAbout, backIn, dueToday, firstOpened, nextAsk, nextTurn, openedWhen, recalledWhen, scheduleAll, scheduleOf, asksAgain, inDays, upcoming,
   standingOf, todayMark, todaysQuestions,
   type QuestionRef, type RecallEvent,
 } from "./recall";
@@ -100,6 +100,30 @@ describe("recall spacing", () => {
     expect(dueToday(scheduleAll(QUESTION_BANK, opened, events), events, tomorrow).map((s) => s.q.id)).toContain(first[1].q.id);
   });
 
+  it("fair pick (T184): a Fading question goes before other due ones, even older; the school promised is asked the next day", () => {
+    // Disco and Funk opened in November, so their questions have waited longest; Stoicism's link was "not yet" on 8 Dec
+    const opened = { "philosophy:stoicism": at(2026, 12, 5), "music:disco": at(2026, 11, 20), "music:funk": at(2026, 11, 21) };
+    const stoic = q("philosophy", "stoicism", 0);
+    const events = [ev(stoic.id, at(2026, 12, 8), "notyet")];
+    const now = new Date(2026, 11, 10, 18, 30);
+    const states = scheduleAll(QUESTION_BANK, opened, events);
+    const today = dueToday(states, events, now);
+    expect(today[0].q.school).toBe("stoicism"); // a Fading school first (its longest-waiting question), before newer due ones
+    expect(today).toHaveLength(2);
+    // put both off today: the closing line names a school, and tomorrow's pick really starts with it
+    const later = [...events, ...today.map((s, i) => ev(s.q.id, at(2026, 12, 10, 18, 31 + i), "skip"))];
+    const after = scheduleAll(QUESTION_BANK, opened, later);
+    const promised = nextAsk(after, later, now)!;
+    expect(promised.day).toBe("2026-12-11");
+    const tomorrow = dueToday(after, later, new Date(2026, 11, 11, 9));
+    expect(tomorrow[0].q.id).toBe(promised.state.q.id);
+    expect(promised.state.q.school).toBe("stoicism");
+    // and the forecast agrees for the school after it
+    const up = upcoming(after, now);
+    expect(up.get("philosophy:stoicism")).toBe("2026-12-11");
+    expect(up.get(`${tomorrow[1].q.field}:${tomorrow[1].q.school}`)).toBe("2026-12-11");
+  });
+
   it("standing: kept after got it; partly or not yet is fading; never asked is not asked yet", () => {
     const link = q("music", "disco", 0);
     const idea = q("music", "disco", 1);
@@ -169,6 +193,7 @@ describe("today's thread", () => {
     expect(asksAgain("2026-12-11", new Date(2026, 11, 10, 23, 59))).toBe("asks again tomorrow");
     expect(asksAgain("2026-12-11", new Date(2026, 11, 11, 0, 1))).toBe("asks again today");
     expect(asksAgain("2026-12-15", now)).toBe("asks again in 5 days");
+    expect(inDays("2026-12-15", now)).toBe("in 5 days");
   });
 
   it("next turn: waiting counts as tomorrow, across a month end", () => {

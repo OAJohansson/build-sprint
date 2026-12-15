@@ -81,41 +81,81 @@ export function scheduleAll(questions: QuestionRef[], opened: Record<string, str
 
 const earliest = (a: QuestionState, b: QuestionState) =>
   a.dueDay < b.dueDay ? -1 : a.dueDay > b.dueDay ? 1 : a.q.order - b.q.order;
+const schoolOf = (s: QuestionState) => `${s.q.field}:${s.q.school}`;
 
-/** Today's questions (T151): at most PER_DAY a day, counting what was already marked or put off today, never two about
- * the same school on one day, mixing topics when it can (L71). The longest-waiting go first; after weeks away it is
- * still only two, and the rest just wait. Stable through the day: marking or skipping one never brings in a new one. */
-export function dueToday(states: QuestionState[], events: RecallEvent[], now: Date, max = PER_DAY): QuestionState[] {
-  const today = localDay(now);
-  const handled = new Set(events.filter((e) => localDay(e.at) === today).map((e) => e.q));
-  const usedSchools = new Set<string>();
-  const usedFields = new Set<string>();
-  for (const s of states) if (handled.has(s.q.id)) { usedSchools.add(`${s.q.field}:${s.q.school}`); usedFields.add(s.q.field); }
-  let slots = max - handled.size;
-  const waiting = states.filter((s) => s.dueDay <= today && !handled.has(s.q.id)).sort(earliest);
+/** Schools whose newest mark is partly or not yet: their questions go first (T184). */
+function fadingSchools(states: QuestionState[]): Set<string> {
+  const last = new Map<string, RecallEvent>();
+  for (const s of states) for (const m of s.marks) {
+    const k = schoolOf(s), l = last.get(k);
+    if (!l || m.at > l.at) last.set(k, m);
+  }
+  return new Set([...last].filter(([, m]) => m.mark !== "got").map(([k]) => k));
+}
+
+/** The pick (T151, T184): questions from Fading schools first, then the longest waiting; never two about one school
+ * on a day; another topic only breaks a tie between equally old questions (L71), so mixing never pushes an older
+ * question out. */
+function pick(waiting: QuestionState[], fading: Set<string>, usedSchools: Set<string>, usedFields: Set<string>, slots: number): QuestionState[] {
+  const rank = (s: QuestionState) => (fading.has(schoolOf(s)) ? 0 : 1);
+  const queue = [...waiting].sort((a, b) => rank(a) - rank(b) || earliest(a, b));
   const picks: QuestionState[] = [];
   while (slots > 0) {
-    const free = waiting.filter((s) => !picks.includes(s) && !usedSchools.has(`${s.q.field}:${s.q.school}`));
-    const next = free.find((s) => !usedFields.has(s.q.field)) ?? free[0];
-    if (!next) break;
+    const free = queue.filter((s) => !picks.includes(s) && !usedSchools.has(schoolOf(s)));
+    const head = free[0];
+    if (!head) break;
+    const tie = free.filter((s) => rank(s) === rank(head) && s.dueDay === head.dueDay);
+    const next = tie.find((s) => !usedFields.has(s.q.field)) ?? head;
     picks.push(next);
-    usedSchools.add(`${next.q.field}:${next.q.school}`);
+    usedSchools.add(schoolOf(next));
     usedFields.add(next.q.field);
     slots--;
   }
   return picks;
 }
 
-/** The next ask after today's: a question already due but waiting counts as tomorrow, everything else on its day. */
+/** Today's questions (T151, T184): at most PER_DAY a day, counting what was already marked or put off today. Fading
+ * schools first, then the longest waiting; after weeks away it is still only two, and the rest just wait. Stable
+ * through the day: marking or skipping one never brings in a new one. */
+export function dueToday(states: QuestionState[], events: RecallEvent[], now: Date, max = PER_DAY): QuestionState[] {
+  const today = localDay(now);
+  const handled = new Set(events.filter((e) => localDay(e.at) === today).map((e) => e.q));
+  const usedSchools = new Set<string>();
+  const usedFields = new Set<string>();
+  for (const s of states) if (handled.has(s.q.id)) { usedSchools.add(schoolOf(s)); usedFields.add(s.q.field); }
+  const waiting = states.filter((s) => s.dueDay <= today && !handled.has(s.q.id));
+  return pick(waiting, fadingSchools(states), usedSchools, usedFields, max - handled.size);
+}
+
+/** When the rule will next ask each school after today, if the reader answers each day's two (a forecast: tomorrow's
+ * is exact, later days assume the days before were answered). "field:school" → "YYYY-MM-DD", up to `horizon` days. */
+export function upcoming(states: QuestionState[], now: Date, horizon = 60): Map<string, string> {
+  const out = new Map<string, string>();
+  const fading = fadingSchools(states);
+  const done = new Set<string>();
+  const today = localDay(now);
+  for (let i = 1; i <= horizon; i++) {
+    const day = addDays(today, i);
+    const waiting = states.filter((s) => s.dueDay <= day && !done.has(s.q.id));
+    for (const s of pick(waiting, fading, new Set(), new Set(), PER_DAY)) {
+      done.add(s.q.id);
+      if (!out.has(schoolOf(s))) out.set(schoolOf(s), day);
+    }
+  }
+  return out;
+}
+
+/** The next ask after today's, by the same rule as `dueToday` (T184): the first school the thread will really ask, so
+ * "The thread asks about Stoicism tomorrow" comes true. Today's events count as handled. */
 export function nextAsk(states: QuestionState[], events: RecallEvent[], now: Date): { state: QuestionState; day: string } | null {
   const today = localDay(now);
-  const picked = new Set(dueToday(states, events, now).map((s) => s.q.id));
-  const tomorrow = addDays(today, 1);
-  const rest = states
-    .filter((s) => !picked.has(s.q.id))
-    .map((state) => ({ state, day: state.dueDay <= today ? tomorrow : state.dueDay }))
-    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : earliest(a.state, b.state)));
-  return rest[0] ?? null;
+  for (let i = 1; i <= 60; i++) {
+    const day = addDays(today, i);
+    const [y, m, d] = day.split("-").map(Number);
+    const [first] = dueToday(states, events, new Date(y, m - 1, d, 12));
+    if (first) return { state: first, day };
+  }
+  return null;
 }
 
 /** The newest mark across a school's questions. */
@@ -224,6 +264,11 @@ export function openedWhen(at: string, now: Date): string {
 /** "asks again today", "asks again tomorrow", "asks again in 5 days": whose turn it is, said one way on every waiting
  * row (Y5). */
 export function asksAgain(day: string, now: Date): string {
+  return `asks again ${inDays(day, now)}`;
+}
+
+/** "today", "tomorrow", "in 5 days" (for "this one again in 5 days", T185). */
+export function inDays(day: string, now: Date): string {
   const n = daysBetween(localDay(now), day);
-  return `asks again ${n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
+  return n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
 }

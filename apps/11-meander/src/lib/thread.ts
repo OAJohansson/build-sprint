@@ -4,7 +4,7 @@
 import { getField, type FieldId } from "./content";
 import { QUESTION_BANK, forReader, questionById, type RecallQuestion } from "./recall-questions";
 import {
-  lastRecalled, nextTurn, scheduleAll, standingOf, todayMark, todaysQuestions,
+  lastRecalled, nextAsk, scheduleAll, standingOf, todayMark, todaysQuestions, upcoming,
   type QuestionState, type RecallEvent, type Standing,
 } from "./recall";
 
@@ -37,7 +37,7 @@ export type ThreadEntry = {
   today?: TodayQ;
   /** The newest "got it", for ordering Still with you (a school just recalled goes first, L76). */
   lastGot?: string;
-  /** Its next turn after today ("YYYY-MM-DD"). */
+  /** When the thread will next ask about it after today ("YYYY-MM-DD"), by the pick rule's forecast (`upcoming`). */
   nextDay?: string;
 };
 
@@ -67,6 +67,8 @@ export function buildThread({ opened, ideas, events, now }: ThreadInput): Thread
     const k = `${s.q.field}:${s.q.school}`;
     bySchool.set(k, [...(bySchool.get(k) ?? []), s]);
   }
+  // when the same rule that picks today's two will next ask each school (T184), so a row's "asks again" comes true
+  const ahead = upcoming(states, now);
   const entries: ThreadEntry[] = [];
   for (const [key, at] of Object.entries(opened)) {
     const [fieldId, id] = key.split(":") as [FieldId, string];
@@ -77,12 +79,12 @@ export function buildThread({ opened, ideas, events, now }: ThreadInput): Thread
     const t = today.find((x) => x.q.field === fieldId && x.q.school === id);
     entries.push({
       key, field: fieldId, id, name: f.nameOf(school), topic: f.words.field, openedAt: at, states: qs,
-      standing: standingOf(qs), today: t, lastGot: lastRecalled(qs), nextDay: nextTurn(qs, now),
+      standing: standingOf(qs), today: t, lastGot: lastRecalled(qs), nextDay: ahead.get(key),
     });
   }
   const newest = (a: ThreadEntry, b: ThreadEntry) => (a.openedAt < b.openedAt ? 1 : a.openedAt > b.openedAt ? -1 : 0);
   const gotFirst = (a: ThreadEntry, b: ThreadEntry) => ((a.lastGot ?? "") < (b.lastGot ?? "") ? 1 : (a.lastGot ?? "") > (b.lastGot ?? "") ? -1 : newest(a, b));
-  // today's questions go to the top of their group, in the order they're asked (L173); then each group's own order
+  // today's questions first within their group, in the order they're asked; the groups keep one fixed order (L174)
   const todayIndex = (e: ThreadEntry) => (e.today ? today.indexOf(e.today) : Infinity);
   const first = (rest: (a: ThreadEntry, b: ThreadEntry) => number) => (a: ThreadEntry, b: ThreadEntry) =>
     todayIndex(a) === todayIndex(b) ? rest(a, b) : todayIndex(a) < todayIndex(b) ? -1 : 1;
@@ -92,17 +94,12 @@ export function buildThread({ opened, ideas, events, now }: ThreadInput): Thread
     kept: first(gotFirst),
     "not-asked": first(newest),
   };
-  // the group holding the question still to ask leads the panel, so it is the first thing you meet
-  const lead = today.find((t) => !t.done);
-  const leadSt = lead ? entries.find((e) => e.today === lead)?.standing : undefined;
-  const order = leadSt ? [leadSt, ...ORDER.filter((st) => st !== leadSt)] : ORDER;
-  const groups = order.map((st) => ({ st, es: entries.filter((e) => e.standing === st).sort(sorters[st]) })).filter((g) => g.es.length);
+  const groups = ORDER.map((st) => ({ st, es: entries.filter((e) => e.standing === st).sort(sorters[st]) })).filter((g) => g.es.length);
 
-  // The next ask after today's: the earliest school's next turn, today's open questions left out.
-  let next: Thread["next"];
-  for (const e of entries) {
-    if (e.today && !e.today.done) continue;
-    if (e.nextDay && (!next || e.nextDay < next.day)) next = { name: e.name, day: e.nextDay };
-  }
+  // The next ask after today's, by the rule itself (T184): the school tomorrow's pick really starts with.
+  const n = nextAsk(states, events, now);
+  const nf = n ? getField(n.state.q.field as FieldId) : undefined;
+  const ns = n && nf ? nf.getSchool(n.state.q.school) : undefined;
+  const next: Thread["next"] = n && nf && ns ? { name: nf.nameOf(ns), day: n.day } : undefined;
   return { entries, groups, today, next, anyKept: entries.some((e) => !!e.lastGot), doneToday: today.length > 0 && today.every((t) => !!t.done) };
 }

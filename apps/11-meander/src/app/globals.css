@@ -661,7 +661,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .smt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; padding: 8px 12px; margin: 0 -12px; border-radius: 10px; font: 400 21px/1.2 var(--serif); color: rgba(233, 226, 212, 0.72); }
 .smt:focus-visible { outline-offset: 0; }
 .smt[aria-current="page"] { color: var(--bone); background: rgba(233, 226, 212, 0.07); }
-.smt[aria-current="page"]::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--brass); margin-left: auto; }
+/* T187: the current topic shows by its highlight alone; the only brass in the menu is the due marker */
 /* F6: "soon" rows at 3:1 or better, still a step under the live topics */
 .smt.soon { align-items: baseline; min-height: 0; color: rgba(233, 226, 212, 0.52); font-size: 18px; }
 .smt.soon small { font: 11.5px/1 var(--sans); letter-spacing: 0.06em; color: rgba(233, 226, 212, 0.56); }
@@ -702,8 +702,18 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .yt-sl path.kept { stroke: var(--brass); stroke-opacity: 0.7; stroke-width: 1.5; }
 .yt-sl path.fading { stroke: var(--brass); stroke-opacity: 0.55; stroke-width: 1.3; stroke-dasharray: 1.5 4.5; }
 .yt-sl path.not-asked { stroke: var(--bone); stroke-opacity: 0.2; stroke-width: 1; }
-.yt-sl .tkick { margin: 16px 0 2px 34px; }
-.yt-sl section:first-of-type .tkick { margin-top: 12px; }
+.yt-sl path.today { stroke: var(--brass); stroke-opacity: 0.7; stroke-width: 1.5; }
+.yt-sl .yt-gh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 16px 0 2px 34px; }
+.yt-sl .tkick { margin: 0; }
+.yt-sl section:first-of-type .yt-gh { margin-top: 12px; }
+/* L174: today's question leads, above the three stretches */
+.yt-today { margin-top: 2px; }
+.yt-fewer { font-size: 13px; color: var(--quiet); text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 4px; transition: color 160ms ease; }
+@media (hover: hover) and (pointer: fine) { .yt-fewer:hover { color: var(--bone); } }
+.phone .yt-fewer { min-height: 44px; margin: -14px 0; padding: 0 2px; font-size: 14px; }
+/* T186: a row without a time keeps one line, its topic muted beside the name */
+.yt-topic { font: 400 13px/1 var(--sans); color: var(--quiet); }
+.phone .yt-topic { font-size: 14px; }
 /* Y13: the thread ends 10 px above the card's bottom edge */
 .yt-sl.empty { min-height: 62px; padding: 6px 0 0 34px; margin-bottom: 10px; }
 /* knots sit on the first line of the row (names can wrap) */
@@ -712,7 +722,7 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .yt-row .nm { font: 400 16px/1.25 var(--serif); overflow-wrap: anywhere; min-width: 0; }
 /* the open question leads at heading size; it already names its school */
 .yt-row .nm.ask { font: italic 400 24px/1.2 var(--serif); letter-spacing: -0.01em; color: var(--bone); text-wrap: balance; }
-.yt-row small { display: block; font: 400 13px/1.35 var(--sans); color: var(--quiet); margin-top: 2px; }
+.yt-row small { display: block; font: 400 13px/1.35 var(--sans); color: var(--quiet); margin-top: 2px; text-wrap: pretty; }
 .yt-row .nm.ask .yt-kick { margin: 0 0 4px; font-style: normal; letter-spacing: 0; }
 .phone .yt-row .nm { font-size: 18px; }
 .phone .yt-row .nm.ask { font-size: 24px; }

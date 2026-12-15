@@ -175,6 +175,18 @@ Every decision except ops (decision 0026): L-numbers for learning decisions, T-n
 | T108 | 12 Dec | Music positions: TARGET 60, MINSEP 38, COHESION 55, SEED 23, ANCHOR 2, re-embedded from the checked 49-genre layout; the 49 old genres moved 9.4° on average | Engineer | Slice 2 import | 0 rim problems over all 69 focuses |
 | T109 | 12 Dec | Hand years where the range has none: regional Mexican from 1600 to today; cumbia from 1940 with roots drawn from 1600 | Engineer | Slice 2 import | The importer can't read their ranges |
 | T110 | 12 Dec | Hand short dates for tech house, Eurodance, regional Mexican and J-pop | Engineer | Slice 2 import | Their ranges are over 30 characters |
+| T111 | 15 Dec | Ring names sit on the outer side of their own dot, with distance and spot chosen together; a knockout behind names only as a fallback (used in 0 of 69 rings) | Engineer | Slice 2 fix round | Critic gap 1, F5 |
+| T112 | 15 Dec | Faint dots within 14 px of a ring name step aside | Engineer | Slice 2 fix round | Critic gap 1 |
+| T113 | 15 Dec | Unlabelled overview dots at 0.28 opacity and 80% size, full on hover or focus | Engineer | Slice 2 fix round | Critic gap 3, inside the approved design |
+| T114 | 15 Dec | Early timeline rows: the name after a bar of at least 10 px, and one side flip at a band edge | Engineer | Slice 2 fix round | Critic gap 2, F8 |
+| T115 | 15 Dec | Music timeline key under the axis: "its years (the first ten, if still played) · still played · roots" | Engineer | Slice 2 fix round | Critic gap 2 |
+| T116 | 15 Dec | Regional Mexican: roots dashed from 1600, solid from 1910 | Engineer | Slice 2 fix round | User test F2, a wrong belief |
+| T117 | 15 Dec | Music bands: Before 1900 · Early 1900s · 40s and 50s · 60s and 70s · 80s and 90s · Since 2000; edges on the decade ticks, break mark at 1900, same names at every width | Engineer | Slice 2 fix round | Critic gap 6, F4 |
+| T118 | 15 Dec | Timeline names knock out the link curves behind them; dimmed names lifted to 5.4:1 | Engineer | Slice 2 fix round | Critic gap 4 |
+| T119 | 15 Dec | Both scroll edges fade 26 px, only when there is more to scroll | Engineer | Slice 2 fix round | Critic gap 5 |
+| T120 | 15 Dec | The laptop card always shows its title; the timeline card adds "One thread away" | Engineer | Slice 2 fix round | Critic gap 6, F4 |
+| T121 | 15 Dec | Genre groups with over 10 items list in two columns | Engineer | Slice 2 fix round | F6 |
+| T122 | 15 Dec | Phone reading links 44 px tall | Engineer | Slice 2 fix round | User test guardrail |
 | L61 | 28 Nov | Phase 5 runs in Founder mode (the globe pick and canvas sign-off stay with the owner) | Owner | Kickoff question | Same shape of work as phase 4 |
 | L62 | 28 Nov | Explore two spinning directions next to today's flattened globe, behind a switch, for both fields: A, spin with a light overview (faint back-side dots, the family list as the whole map); B, pure spin. The owner picks from screenshots. Two named directions stand in for the ten-direction round, because the owner named them | Owner | Kickoff question on first open (see everything vs find by spinning) | Munzner's "no unjustified 3D": the hidden back half is a cost; A tests whether hints buy it back, B whether spinning alone is enough |
 | L63 | 28 Nov | Classical joins as a ninth family, about 5 periods (Baroque, Classical era, Romantic, modernist, minimalism); the timeline starts about 1600 with the years before 1900 compressed. After the globe pick, through M8 | Owner | Scope change question | Minimalism bridges into electronic and pop; compressing pre-1900 keeps the 20th century's room |

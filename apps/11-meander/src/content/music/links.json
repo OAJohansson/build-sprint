@@ -357,6 +357,32 @@
       "sample": false
     },
     {
+      "from": "regional-mexican-music",
+      "to": "country-music",
+      "type": "fused",
+      "label": "ranchera meets country",
+      "reason": "Mexican music, including ranchera and Tejano, had a formative influence on country, and Mexico in turn grew its own country scene, country en Español, which boomed in the 1990s.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Country_music",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Country_music",
+          "section": "Second generation (1930s–1940s)"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Country_music",
+          "section": "Southwest, Mexico, and Latin America"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+          "section": "1990s: Rise of several subgenres"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "american-folk-music-revival",
       "to": "rock-music",
       "type": "fused",
@@ -1233,6 +1259,28 @@
       "sample": false
     },
     {
+      "from": "salsa-music",
+      "to": "cumbia",
+      "type": "fused",
+      "label": "took in salsa",
+      "reason": "As cumbia spread, Mexican and Peruvian cumbia both took in salsa among many other rhythms, even though salsa's arrival had nearly pushed cumbia aside in 1970s Colombia.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+          "section": "Definitions and variations"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Cumbia_(Colombia)",
+          "section": "Peru"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Cumbia",
+          "section": "Expansion into Latin America"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "hip-hop",
       "to": "reggaeton",
       "type": "fused",
@@ -1260,6 +1308,24 @@
         {
           "url": "https://en.wikipedia.org/wiki/Reggaeton",
           "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "reggaeton",
+      "to": "latin-pop",
+      "type": "fused",
+      "label": "took in reggaeton",
+      "reason": "Latin pop is counted apart from reggaeton but can borrow its elements, as in Shakira's reggaeton-influenced track \"Chantaje\".",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Latin_pop",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Latin_pop",
+          "section": "Recent popularity"
         }
       ],
       "sample": false
@@ -1477,14 +1543,18 @@
       "to": "j-pop",
       "type": "fused",
       "label": "technopop in Japan",
-      "reason": "The Japanese band Yellow Magic Orchestra developed electropop, known in Japan as technopop, and helped pioneer synth-pop, and technopop became a popular J-pop style of the 1970s and 80s.",
+      "reason": "In the late 1970s the Japanese band Yellow Magic Orchestra developed technopop, Japan's name for electropop, while helping pioneer synth-pop, and they are credited with paving the way for the J-pop that followed.",
       "sources": [
         {
           "url": "https://en.wikipedia.org/wiki/J-pop",
           "section": "Emergence of Japanese rock and electronic music"
         },
         {
-          "url": "https://en.wikipedia.org/wiki/J-pop",
+          "url": "https://en.wikipedia.org/wiki/Yellow_Magic_Orchestra",
+          "section": "Japan"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Yellow_Magic_Orchestra",
           "section": "intro"
         }
       ],
@@ -2233,6 +2303,28 @@
       "sample": false
     },
     {
+      "from": "j-pop",
+      "to": "k-pop",
+      "type": "fused",
+      "label": "J-pop's idol model",
+      "reason": "In the late 1990s Korean agencies adopted the idol business model used in J-pop, selecting and training young singers, and grew it into a trainee system described as unique in the world; the name K-pop is the Korean counterpart of J-pop.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/K-pop",
+          "section": "1990s: Development of modern K-pop"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/K-pop",
+          "section": "Trainee system"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/K-pop",
+          "section": "Etymology"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "rock-music",
       "to": "indie-rock",
       "type": "built",
@@ -2906,6 +2998,24 @@
         {
           "url": "https://en.wikipedia.org/wiki/Arsenio_Rodr%C3%ADguez",
           "section": "Clave-based structure and offbeat emphasis"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "son-cubano",
+      "to": "cumbia",
+      "type": "fused",
+      "label": "took in Cuban son",
+      "reason": "When cumbia reached Mexico in the early 1940s, orchestras added the brassy sound of Cuban music, and Mexican cumbia went on to mix in Cuban son among other Afro-Caribbean rhythms.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+          "section": "The origins of Mexican cumbia dance and instrument composition"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+          "section": "Definitions and variations"
         }
       ],
       "sample": false
@@ -3830,13 +3940,25 @@
     {
       "from": "tech-house",
       "to": "french-house",
-      "type": "built",
-      "label": "fed into French house",
-      "reason": "French house lists tech house among its stylistic roots, alongside house and disco house.",
+      "type": "fused",
+      "label": "a listed influence",
+      "reason": "Tech house is named among French house's influences, but French house grew mainly from house and disco, with funk in the mix; later, acts like Daft Punk took a harder edge from techno and electro.",
       "sources": [
         {
           "url": "https://en.wikipedia.org/wiki/French_house",
           "section": "Infobox"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/French_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/French_house",
+          "section": "History and influences"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/French_house",
+          "section": "Terms, origins and variations"
         }
       ],
       "sample": false
@@ -3882,6 +4004,24 @@
       "sample": false
     },
     {
+      "from": "psychedelic-rock",
+      "to": "hindi-film-music",
+      "type": "fused",
+      "label": "took in psychedelia",
+      "reason": "Psychedelic rock, which had borrowed heavily from Indian music, fed back into Bollywood songs by the early 1970s, and film producers later blended it with disco.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+          "section": "Disco"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+          "section": "Rock"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "cumbia",
       "to": "regional-mexican-music",
       "type": "fused",
@@ -3895,6 +4035,24 @@
         {
           "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
           "section": "Subgenres and variations"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "regional-mexican-music",
+      "to": "latin-pop",
+      "type": "fused",
+      "label": "Tejano fed Latin pop",
+      "reason": "Tejano music, a regional Mexican style from the Texas border, added synthesizers and slicker production to older styles like norteño, and its sound influenced the rise of Latin pop.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Latin_pop",
+          "section": "Influences and development"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+          "section": "intro"
         }
       ],
       "sample": false

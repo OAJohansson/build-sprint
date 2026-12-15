@@ -14,7 +14,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms = 600000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await lab(f)) return true; await wait(200); } return false; };
 
 // E8: Make, drums family.
-await page.goto(`http://localhost:3007/dev/drums-apart?loop=${loop}&quiet=1&mode=make&make=drums${extra}`);
+await page.goto(`http://localhost:${process.env.PORT || 3007}/dev/drums-apart?loop=${loop}&quiet=1&mode=make&make=drums${extra}`);
 await page.waitForSelector('button[aria-label="Play"]');
 await page.click('button[aria-label="Play"]');
 await until(() => window.__sixamLab?.drumSplit()?.state === "splitting");
@@ -33,13 +33,22 @@ for (const bed of [false, true]) for (const row of ["kick", "clap", "hat", "ohat
   await wait(400);
   out.rows[`${row}${bed ? "+bass" : ""}`] = { original: await lab(() => window.__sixamLab.drums()?.original), label: (await lab(() => window.__sixamLab.labels())).filter((x) => x.startsWith("A ·")), probe: await lab(() => window.__sixamLab.probe(1.5)), levels: await lab(() => window.__sixamLab.drumLevels()) };
 }
+// Final grade: "Hear whole kit" (the real button): A must play the whole drums part on every row, then off again.
+await lab((b) => { const d = window.__sixamLab.drumsDo; d.open("kick"); d.ab("a"); d.bed(false); }); await wait(300);
+await lab(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Hear whole kit").click()); await wait(300);
+for (const row of ["kick", "clap", "hat"]) {
+  await lab((r) => { const d = window.__sixamLab.drumsDo; d.open(r); d.ab("a"); }, row); await wait(400);
+  out.rows[`${row}@wholekit`] = { pressed: await lab(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Hear whole kit")?.getAttribute("aria-pressed")), label: (await lab(() => window.__sixamLab.labels())).filter((x) => x.startsWith("A ·")), probe: await lab(() => window.__sixamLab.probe(1.5)) };
+}
+await lab(() => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Hear whole kit").click()); await wait(400);
+out.rows["hat@wholekit-off"] = { label: (await lab(() => window.__sixamLab.labels())).filter((x) => x.startsWith("A ·")), probe: await lab(() => window.__sixamLab.probe(1.5)) };
 await lab(() => window.__sixamLab.setFamily("bass")); await wait(600);
 out.bass = { probe: await lab(() => window.__sixamLab.probe(1.5)) };
 await page.close();
 
 // H2: Listen, solo and mute each drum part (and Drums whole) by clicking the lane buttons.
 const p2 = await ctx.newPage();
-await p2.goto(`http://localhost:3007/dev/drums-apart?loop=${loop}&quiet=1${extra}`);
+await p2.goto(`http://localhost:${process.env.PORT || 3007}/dev/drums-apart?loop=${loop}&quiet=1${extra}`);
 await p2.waitForSelector('button[aria-label="Play"]');
 await p2.click('button[aria-label="Play"]');
 const lab2 = (fn, ...a) => p2.evaluate(fn, ...a);

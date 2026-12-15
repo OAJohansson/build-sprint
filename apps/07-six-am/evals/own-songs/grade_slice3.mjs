@@ -164,7 +164,8 @@ if (phase === "states") {
   for (let i = 0; i < 600; i++) { const j = await ev(() => window.__sixamOwn.job()); if (j && j.stage === "drums") break; await wait(250); }
   out.cancelAt = await ev(() => window.__sixamOwn.job());
   out.cancelFilesBefore = await ev((id) => window.__sixamOwn.files(id), r.id);
-  await page.$eval("[data-own-job] button", (b) => b.click());
+  // Cancel as the owner does: the job chip's button (Lab pages) or, on All tracks since U10, the row's own Cancel.
+  out.cancelVia = await ev(() => { const b = document.querySelector("[data-own-job] button") ?? [...document.querySelectorAll('[role="row"] button')].find((x) => x.textContent.trim() === "Cancel"); if (!b) return null; b.click(); return b.closest("[data-own-job]") ? "chip" : "row"; });
   await wait(3000);
   out.cancel = { files: await ev((id) => window.__sixamOwn.files(id), r.id), listed: !!(await byName(TEST.mp3)), job: await ev(() => window.__sixamOwn.job()), stored: await st() };
   // Add again and reload mid-split: "stopped"

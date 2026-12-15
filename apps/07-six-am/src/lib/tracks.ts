@@ -35,7 +35,7 @@ export function parseDoc(v: unknown): Doc | null {
     if (d.soloed.some(Boolean)) extra.soloed = d.soloed as boolean[];
   }
   if (d.analysisId !== undefined) {
-    if (typeof d.analysisId !== "string" || d.analysisId.length > 600 || !/^https:\/\/(on\.|m\.)?soundcloud\.com\/\S+$/i.test(d.analysisId)) return null;
+    if (typeof d.analysisId !== "string" || d.analysisId.length > 600 || !(/^https:\/\/(on\.|m\.)?soundcloud\.com\/\S+$/i.test(d.analysisId) || /^own:(sb:)?[0-9a-f]{16}$/.test(d.analysisId))) return null; // Phase 8 slice 3: or a song you own
     extra.analysisId = d.analysisId;
   }
   if (d.bpm !== undefined) {

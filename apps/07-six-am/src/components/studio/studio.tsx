@@ -26,6 +26,7 @@ import { SoundDrawer } from "./sound-drawer";
 import { LibDrawer } from "./lib-drawer";
 import { Library } from "./library";
 import { RebuildView } from "./rebuild-view";
+import { isOwnId, readSongData } from "@/lib/own/store";
 import { useCompare } from "./use-compare";
 import { Logo } from "./logo";
 import { Notice, Unlock } from "./unlock";
@@ -48,7 +49,10 @@ async function openRebuild(client: Api, code: string, mapId: string): Promise<Tr
   const id = rebuildTrackId(mapId);
   try { return await client.get(id); } catch (e) { if (!(e instanceof ApiError && e.status === 404)) throw e; }
   let map;
-  try { map = await mentorApi(code).map(mapId); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
+  // Phase 8 slice 3 (H6, H7): a song you own keeps its map in this browser only.
+  if (isOwnId(mapId)) map = (await readSongData(mapId))?.map;
+  else try { map = await mentorApi(code).map(mapId); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
+  if (!map) return null;
   return client.save(id, `${shortTitle(map.title || "Untitled")}, rebuilt`.slice(0, 80), rebuildDoc(map));
 }
 
@@ -410,7 +414,7 @@ function Session({ track, tracks, status, draft, onSaveDraft, onChange, onRetry,
             <div className={s.mo} role="group" aria-label="Hear mine or the original">
               <button aria-pressed={cmp.mode === "mine"} onClick={cmp.toMine}>Mine</button>
               <button aria-pressed={cmp.mode === "orig"} aria-disabled={!cmp.ready || undefined} onClick={cmp.toOriginal}
-                title={cmp.ready ? `Hear the original from here, bar ${t.bar}, in the Deck` : cmp.otherSong ? "The Deck is playing another song" : "Open the Deck to hear the original"}>Original</button>
+                title={cmp.ready ? (rb && isOwnId(rb.mapId) ? `Hear your file from here, bar ${t.bar}` : `Hear the original from here, bar ${t.bar}, in the Deck`) : cmp.otherSong ? "The Deck is playing another song" : "Open the Deck to hear the original"}>Original</button>
             </div>
           ) : null}
           <button className={s.undo} onClick={t.undo} disabled={!t.canUndo} aria-label="Undo">{Icon.undo} <span className={s.undoWord}>Undo</span></button>

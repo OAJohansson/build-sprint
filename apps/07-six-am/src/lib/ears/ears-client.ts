@@ -1,4 +1,5 @@
 // Main-thread client for the Ears worker: request ids, promises, model progress.
+import { countRun } from "@/lib/own/foreground";
 import type { EarsCombined, EarsModelInfo, EarsRequest, EarsResponse, EarsResult, EarsSnippetStats } from "./types";
 
 export const TARGET_RATE = 16000;
@@ -52,6 +53,7 @@ export class EarsClient {
 
   /** 16 kHz mono PCM → numbers. The buffer is transferred: the caller no longer holds the samples. */
   analyse(pcm16: Float32Array<ArrayBuffer>): Promise<EarsResult> {
+    countRun("ears");
     return this.request<EarsResult>((id) => ({ type: "analyse", id, pcm: pcm16, sampleRate: TARGET_RATE }), [pcm16.buffer]);
   }
 

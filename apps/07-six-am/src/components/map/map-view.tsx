@@ -15,6 +15,8 @@ import type { EarsAnalysis } from "@/lib/ears/results";
 import { Player, widgetSrc } from "@/lib/ears/widget";
 import { ApiError, mentorApi, useAccessCode } from "@/lib/mentor/client";
 import { LabView, type LabStart } from "@/components/lab/lab-view";
+import { OwnLab } from "@/components/own/own-lab";
+import { isOwnId } from "@/lib/own/store";
 import { listenWholeTrack, type MapRun } from "@/lib/map/listen";
 import type { TrackMap } from "@/lib/map/types";
 import { clock, rulerStep, viewLayers, viewSections, type Block } from "@/lib/map/view";
@@ -35,6 +37,12 @@ const RULER_PX = 1290; // the ruler's width at the 1440 px laptop layout
 const report = (extra: Partial<NonNullable<Window["__sixamMap"]>>) => { window.__sixamMap = { status: "idle", ...window.__sixamMap, ...extra }; };
 
 export function MapView({ id, auto, quiet = false, start }: { id: string; auto: boolean; quiet?: boolean; start?: LabStart }) {
+  // Phase 8 slice 3 (H6, H7): a song you own lives in this browser, not on the server.
+  if (isOwnId(id)) return <OwnLab id={id} quiet={quiet} start={start} />;
+  return <StreamedMap id={id} auto={auto} quiet={quiet} start={start} />;
+}
+
+function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boolean; quiet?: boolean; start?: LabStart }) {
   const [code, setCode, ready] = useAccessCode();
   const [phase, setPhase] = useState<Phase>({ is: "loading" });
   const [analysis, setAnalysis] = useState<EarsAnalysis | null>(null);

@@ -182,13 +182,15 @@ export function leaveSlot(doc: Doc, i: number, laneId: string, on: boolean): Doc
 // ── Saved docs ────────────────────────────────────────────────────────────────────────────────
 
 const SC = /^https:\/\/(on\.|m\.)?soundcloud\.com\/\S+$/i;
+/** Phase 8 slice 3 (H6): a song you own (its map stays in the browser; the rebuild names it by id). */
+const OWN = /^own:(sb:)?[0-9a-f]{16}$/;
 const LEFT = /^\d{1,3}:[a-z]{1,12}$/;
 
 /** A rebuild we can trust inside a track of `total` bars, or null: contiguous sections from bar 1. */
 export function parseRebuild(v: unknown, total: number): Rebuild | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Record<string, unknown>;
-  if (typeof o.mapId !== "string" || o.mapId.length > 600 || !SC.test(o.mapId)) return null;
+  if (typeof o.mapId !== "string" || o.mapId.length > 600 || !(SC.test(o.mapId) || OWN.test(o.mapId))) return null;
   if (!Array.isArray(o.sections) || !o.sections.length || o.sections.length > 64) return null;
   const sections: RebuildSection[] = [];
   let next = 1;

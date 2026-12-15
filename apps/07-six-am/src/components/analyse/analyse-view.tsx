@@ -11,6 +11,8 @@ import { MentorPanel } from "@/components/mentor/mentor-panel";
 import { useMentorData } from "@/components/mentor/use-mentor-data";
 import { Unlock } from "@/components/studio/unlock";
 import { Logo } from "@/components/studio/logo";
+import { JobChip } from "@/components/own/job-chip";
+import { OwnSongs } from "@/components/own/own-songs";
 import { SettingsLink, ViewsNav } from "@/components/views-nav";
 import { bpmChoice } from "@/lib/ears/bpm-choice";
 import { claudeText } from "@/lib/ears/claude-text";
@@ -211,6 +213,7 @@ function Screen({ m, sync }: { m: AnalyseModel; sync?: SyncState }) {
         <div className={s.logo}><Logo className={s.mark} />Six AM</div>
         <ViewsNav current="analyse" />
         <div className={s.appRight}>
+          {m.demo ? null : <JobChip />}
           {sync === "offline" ? <span className={s.side} title="Results are kept in this browser and saved to the server when it's reachable again">Offline · saved here</span> : null}
           <button className={s.btn} aria-pressed={open} aria-controls="mentor-panel" onClick={() => setOpen(!open)} title={open ? "Close the Mentor" : "Open the Mentor"}>Mentor</button>
           <ListMenu results={m.results} count={main.length + rest.length} onClear={() => { m.clearList(); setQuery(""); }} />
@@ -247,6 +250,8 @@ function Screen({ m, sync }: { m: AnalyseModel; sync?: SyncState }) {
             selectedId={selected?.id ?? null} onSelect={setSelId} onEditGenre={editGenre}
           />
         )}
+        {/* Phase 8 slice 3 (H6): songs you own, kept on this computer (never in the demo). */}
+        {m.demo ? null : <OwnSongs ns="own" />}
         {empty ? null : selected ? (
           <Strip a={selected} studioBpm={studioBpm} onCopy={copy} onSetBpm={setBpm} suggestions={suggestions} onGenre={(g) => typeGenre(selected.id, g)} />
         ) : narrowed ? (
@@ -806,6 +811,7 @@ function GenreField({ value, suggestions, onSave }: { value: string; suggestions
 }
 
 function Strip({ a, studioBpm, onCopy, onSetBpm, suggestions, onGenre }: StripProps) {
+  const router = useRouter(); // client-side, so a split of a song you own carries on (H6)
   const styles = namedStyles(a);
   const above = styles.filter((x) => x.p > SHOWN_STYLE_MIN);
   const bars = shownStyles(a);
@@ -830,7 +836,7 @@ function Strip({ a, studioBpm, onCopy, onSetBpm, suggestions, onGenre }: StripPr
         <span className={s.actions}>
           {/* Phase 3: the arrangement map (a full listen if it isn't mapped yet). The row's time
               column has no room for it, so it sits with the selected track's other actions. */}
-          {!a.preview ? <button className={s.btn} onClick={() => { location.href = `/map?id=${encodeURIComponent(a.id)}`; }} title="See how this track is built: its sections and layers on the bar grid">Map</button> : null}
+          {!a.preview ? <button className={s.btn} onClick={() => router.push(`/map?id=${encodeURIComponent(a.id)}`)} title="See how this track is built: its sections and layers on the bar grid">Map</button> : null}
           <button className={s.btn} onClick={() => onCopy(a)} title="Copies the results and a question for Claude to the clipboard">Copy for Claude</button>
           <button className={s.btn} onClick={() => onSetBpm(target)} disabled={target === studioBpm} title={target === studioBpm ? "The Studio is already at this tempo" : `The Studio is at ${formatBpm(studioBpm)} BPM`}>
             {target === studioBpm ? `Studio is at ${formatBpm(target)} BPM` : `Set Studio to ${formatBpm(target)} BPM`}

@@ -10,6 +10,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/studio/logo";
 import { SettingsLink, ViewsNav } from "@/components/views-nav";
 import { RebuildLink } from "@/components/studio/rebuild-link";
+import Link from "next/link";
+import { JobChip } from "@/components/own/job-chip";
+import type { OwnSource } from "@/lib/own/store";
 import type { EarsAnalysis } from "@/lib/ears/results";
 import { LiveError, PART_NAMES, type PartName } from "@/lib/lab/live";
 import { LOOP_CAP_BARS, barToMs, loopBars, msToBar } from "@/lib/lab/timing";
@@ -148,7 +151,10 @@ export type LocalLoop = { load: () => Promise<{ mix: Float32Array[]; drums?: Flo
 /** U8-11: the mode and Make family the page opens on, from the URL on the server (?mode=make&make=drums|melody|fx). */
 export type LabStart = { mode?: string; make?: string };
 
-export function LabView({ map, analysis, code, quiet, local, roughSplit, start }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean; local?: LocalLoop; roughSplit?: boolean; start?: LabStart }) {
+/** Phase 8 slice 3 (H6): a song you own, played from its stored parts (no Deck); its drum parts' levels per bar. */
+export type OwnedSong = { src: OwnSource; subLevels: (number | null)[][] };
+
+export function LabView({ map, analysis, code, quiet, local, roughSplit, start, owned }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean; local?: LocalLoop; roughSplit?: boolean; start?: LabStart; owned?: OwnedSong }) {
   const parts = useMemo(() => labParts(map), [map]);
   const sections = useMemo(() => labSections(map), [map]);
   const bars = map.bars;
@@ -227,11 +233,11 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
     const saved = { chords: map.chords, partLevels: map.partLevels };
     const save = () => {
       clearTimeout(saveTimer);
-      if (local) return; // a test loop's map is made up: never saved
+      if (local || owned) return; // a test loop's map is made up; a song you own keeps its map in this browser (H7)
       saveTimer = setTimeout(() => { mentorApi(code).putMap({ ...map, ...saved }).catch(() => {}); }, 8000);
     };
     const t = new LabTransport({
-      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, quiet, deckPath: "/deck", roughSplit,
+      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, quiet, deckPath: "/deck", roughSplit, own: owned?.src,
       onChange: setTs,
       onChords: (cells) => { setChords(cells); saved.chords = cells; save(); },
       onLevels: (lv) => { setLevels(lv); saved.partLevels = lv; save(); },
@@ -394,7 +400,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
       shelf: (on) => { drumsRef.current?.setShelf(on); makeRef.current?.setShelf(on); },
     };
     return () => { cancelAnimationFrame(raf); clearTimeout(saveTimer); spike?.stop(); t.dispose(); tr.current = null; };
-  }, [map, bpm, origin, bars, code, quiet, local, roughSplit]);
+  }, [map, bpm, origin, bars, code, quiet, local, roughSplit, owned]);
 
   // S3 Make: the same transport, the same loop; Make's own state survives the switch (T87).
   const title = analysis?.title || map.title || "Untitled";
@@ -624,7 +630,9 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
   const convKey = rawScale === "major" || rawScale === "minor" ? conventionalKey(rawKey, rawScale) : null;
   const key = rawKey ? `${(convKey ?? rawKey).replace(/^([A-G])b/, "$1♭").replace(/^([A-G])#/, "$1♯")} ${rawScale}` : "";
   const bpmText = `${Math.round(bpm * 10) / 10}`;
-  const facts = [`${bpmText} BPM`, key ? `key ${key}` : ""].filter(Boolean).join(" · ");
+  // Design round 6, 3.6: "Your file · 6:58 · 124 BPM · F minor".
+  const facts = owned ? ["Your file", clockMs(map.durationSec * 1000), `${bpmText} BPM`, key].filter(Boolean).join(" · ")
+    : [`${bpmText} BPM`, key ? `key ${key}` : ""].filter(Boolean).join(" · ");
   const ready = ts?.phase === "ready";
   const starting = ts?.phase === "starting";
   const model = ts?.model;
@@ -656,10 +664,11 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
         <ViewsNav current="analyse" />
         {/* R8b (L273d): the map's one way into the Studio, replacing "Start a track from this". In the
             app bar, not beside Listen / Make: there it took ~150 px from the title at 1280. */}
-        <div className={s.appRight}><RebuildLink mapId={map.id} className={`${s.ghost} ${s.rebuildBtn}`} /><SettingsLink /></div>
+        <div className={s.appRight}><JobChip /><RebuildLink mapId={map.id} className={`${s.ghost} ${s.rebuildBtn}`} /><SettingsLink /></div>
       </header>
       <div className={s.head}>
-        <a className={s.back} href="/analyse">← All tracks</a>
+        {/* Client-side, so a song you own that is splitting carries on (H6, 1.7). */}
+        <Link className={s.back} href="/analyse">← All tracks</Link>
         <div className={s.title}>
           <h1 title={title}>{title}</h1>
           <p className={s.facts1} title={[artist, facts].filter(Boolean).join(" · ")}>
@@ -684,10 +693,12 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
             <button aria-pressed={mode === "listen"} onClick={() => go("listen")}>Listen</button>
             <button aria-pressed={mode === "make"} onClick={() => go("make")}>Make</button>
           </div>
+          {owned ? null : (
           <span className={s.deck} title="SoundCloud plays in the small Six AM Deck window; you hear the parts here">
             <i className={ready ? s.dot : s.dotOff} aria-hidden />
             <span className={s.muted}>{deckText}</span>
           </span>
+          )}
         </div>
       </div>
       {loading && <div className={s.progress}><i style={{ width: `${model!.downloading ? pctLoaded : 100}%` }} /></div>}
@@ -699,7 +710,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
             onOnly={onOnly} onMute={onMute} onSeek={onSeek} bar={pos.bar} loop={loop} onLoop={onLoop}
             catching={!!ts?.catching} dimmed={!ready}
             drums={ts?.drums ?? null} loopFilling={ts?.loop?.state === "filling"} onOnlySub={onOnly} onMuteSub={onMute}
-            aids={ts?.aids ?? null} aid={aid} onAid={onAid}
+            aids={ts?.aids ?? null} aid={aid} onAid={onAid} owned={owned ? { subLevels: owned.subLevels } : null}
             overlay={(
               <LabNotes bars={bars} turns={focusTurns} partName={PART_LABEL[focus]} playheadBar={pos.bar}
                 openBar={openBar} setOpenBar={setOpenBar} asking={asking} setAsking={setAsking}

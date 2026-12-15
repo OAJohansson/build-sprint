@@ -3,6 +3,7 @@
 // part in the background. The drums part's buffers are transferred, so this side no longer holds them.
 import type { DrumSub, SplitMethod, Unsure } from "./drum-split";
 import type { SplitReq, SplitRes } from "./drumsplit.worker";
+import { countRun } from "@/lib/own/foreground";
 
 /**
  * H9: where the 219 MB MDX23C DrumSep fp16 model comes from, one config value. Production sets
@@ -43,6 +44,7 @@ export class DrumSplitter {
   /** Splits one stereo drums part (its buffers are transferred). Resolves null when cancelled. */
   split(left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>, rate: number, o: { rough?: boolean; onProgress?: (done: number, total: number) => void } = {}) {
     const id = this.next++;
+    countRun("drumSplit");
     const promise = new Promise<SplitResult | null>((resolve, reject) => {
       this.waits.set(id, { resolve, reject, onProgress: o.onProgress });
       this.worker.postMessage({ type: "split", id, left, right, rate, rough: !!o.rough } satisfies SplitReq, [left.buffer, right.buffer]);

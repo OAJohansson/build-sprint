@@ -829,3 +829,11 @@
 .lhLine { font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .lh[data-pad], .lane[data-pad] { cursor: default; }
 .ab .aidCaret { min-width: 36px; padding: 7px 12px; margin-left: 2px; border-left: 1px solid var(--edge) !important; border-radius: 0 99px 99px 0; color: var(--ink) !important; }
+
+/* Phase 8 slice 3 (H6, T266): an owned song's section names play from their start; "Loop" is its own
+   small button at the section's right end, shown on hover or focus and while looped. */
+.secLoop { position: absolute; top: 4px; height: 18px; padding: 0 7px; font: 500 10.5px/18px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity 120ms ease-out; z-index: 2; }
+.sec[data-own]:hover + .secLoop, .secLoop:hover, .secLoop:focus-visible, .secLoop[aria-pressed="true"] { opacity: 1; }
+.secLoop[aria-pressed="true"] { color: var(--gold); border-color: rgba(242,177,52,.5); }
+.secLoop:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .secLoop { transition: none; } }

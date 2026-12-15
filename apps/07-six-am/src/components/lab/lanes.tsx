@@ -149,6 +149,9 @@ type LanesProps = {
   aids: AidsState | null;
   aid: Aid;
   onAid: (a: Aid) => void;
+  /** Phase 8 slice 3 (H6): a song you own is split everywhere: each drum part's level per bar (kick,
+   *  claps, hats). Its sections play from their start on a click and loop with their own small "Loop". */
+  owned?: { subLevels: (number | null)[][] } | null;
 };
 
 export const Lanes = memo(function Lanes(p: LanesProps) {
@@ -192,10 +195,22 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
         }}>
         {p.loop && <i className={s.loopBand} style={{ left: pct(p.loop.from), width: w(p.loop.from, p.loop.to) }} />}
         {p.sections.map((x) => (
+          p.owned ? (
+            <Fragment key={x.from}>
+              <button className={s.sec} data-own="" style={{ left: pct(x.from), width: w(x.from, x.to) }} title={`Play from ${x.label}, bar ${x.from}`}
+                onClick={(e) => { e.stopPropagation(); p.onSeek(x.from); }} aria-label={`Play from ${x.label}, bar ${x.from}`}>
+                {label(x)}
+              </button>
+              {/* T266: "Loop" is its own small button, apart from the name; it shows on hover or focus, and stays while looped. */}
+              <button className={s.secLoop} style={{ left: `calc(${pct(x.to)} - 46px)` }} onClick={(e) => { e.stopPropagation(); p.onLoop(x); }}
+                aria-pressed={loopedSection === x} aria-label={`Loop ${x.label}, bars ${x.from} to ${x.to - 1}`} title={`Loop ${x.label}, bars ${x.from}–${x.to - 1}`}>Loop</button>
+            </Fragment>
+          ) : (
           <button key={x.from} className={s.sec} style={{ left: pct(x.from), width: w(x.from, x.to) }} title={`Loop ${x.label}, bars ${x.from}–${x.to - 1}`}
             onClick={(e) => { e.stopPropagation(); p.onLoop(x); }} aria-pressed={loopedSection === x} aria-label={`Loop ${x.label}, bars ${x.from} to ${x.to - 1}`}>
             {label(x)}
           </button>
+          )
         ))}
         {ticks.map((b) => <span key={b} className={s.num} style={{ left: pct(b) }}>{b}</span>)}
         <i className={`${s.playhead} ${s.playheadTop}`} data-catching={p.catching ? "" : undefined} style={{ left: "var(--ph, 0%)" }} />
@@ -217,7 +232,8 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
             status={x.id === "drums" ? <DrumsStatus d={p.drums} filling={p.loopFilling} /> : x.id === "other" ? <AidsStatus a={p.aids} filling={p.loopFilling} /> : null}
             overlay={p.focus === x.id ? p.overlay : null} />
           {x.id === "drums" && DRUM_SUBS.map((id) => (
-            <SubLane key={id} id={id} drums={x} d={p.drums} filling={p.loopFilling} hear={p.hear} loop={p.loop} pct={pct} w={w} seekAt={seekAt} head={head} onOnly={p.onOnlySub} onMute={p.onMuteSub} />
+            <SubLane key={id} id={id} drums={x} d={p.drums} filling={p.loopFilling} hear={p.hear} loop={p.loop} pct={pct} w={w} seekAt={seekAt} head={head} onOnly={p.onOnlySub} onMute={p.onMuteSub}
+              whole={p.owned ? p.owned.subLevels[DRUM_SUBS.indexOf(id)] ?? [] : null} />
           ))}
           {x.id === "other" && <AidSwitch aid={p.aid} onAid={p.onAid} head={head} />}
           {x.id === "other" && PARTS_OF[p.aid].map((id) => (
@@ -388,10 +404,12 @@ function AidLane({ id, other, a, filling, hear, loop, pct, w, seekAt, head, onOn
   );
 }
 
-function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOnly, onMute }: {
+function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOnly, onMute, whole }: {
   id: DrumSub; drums: LabPart; d: DrumSplitState | null; filling: boolean; hear: Hear; loop: { from: number; to: number } | null;
   pct: (b: number) => string; w: (a: number, b: number) => string; seekAt: (e: React.MouseEvent<HTMLElement>) => void; head: ReactNode;
   onOnly: (id: DrumSub, add?: boolean) => void; onMute: (id: DrumSub) => void;
+  /** A song you own: this drum part's level per bar over the whole song (it's split everywhere). */
+  whole?: (number | null)[] | null;
 }) {
   const rough = d?.method === "bands";
   const name = SUB_NAMES[rough ? "bands" : "model"][id];
@@ -422,6 +440,15 @@ function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOn
       <div className={s.lane} data-sub="" data-st={on ? "on" : "dim"} onClick={seekAt}>
         {loop && <i className={s.loopShade} style={{ left: pct(loop.from), width: w(loop.from, loop.to) }} />}
         <div className={s.subs}>
+          {whole ? (
+            <div className={s.subRow}>
+              {laneBlocks(whole, []).heard.map((b) => (
+                <span key={b.from} className={s.subBlock} data-maybe={b.level === "maybe" ? "" : undefined}
+                  title={`${name}, bars ${b.from}–${b.to - 1}${b.level === "maybe" ? " (quiet)" : ""}`}
+                  style={{ left: pct(b.from), width: w(b.from, b.to), "--c": drums.color } as CSSProperties} />
+              ))}
+            </div>
+          ) : (
           <div className={s.subRow}>
             {outside.map((b) => (
               <span key={b.from} className={s.unsplit} title="Not split here yet. Move the loop." style={{ left: pct(b.from), width: w(b.from, b.to) }} />
@@ -435,6 +462,7 @@ function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOn
                 style={{ left: pct(loop.from), width: w(loop.from, loop.to), "--c": drums.color, "--fill": `${Math.round(progress * 100)}%` } as CSSProperties} />
             )}
           </div>
+          )}
         </div>
         {head}
       </div>

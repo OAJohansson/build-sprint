@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wonty v11: six beats</title>
+<style>
+  :root {
+    --ink: #2a2420; --paper: #fcf9f3; --muted: #7a6d62; --rule: #e6dccb;
+    --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .35  0 0 0 0 .27  0 0 0 0 .18  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px 32px 56px; color: var(--ink); background: #f1e9da var(--grain);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  header, section { max-width: 1400px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  header p, section > p { margin: 0; color: var(--muted); max-width: 96ch; }
+  h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin: 30px 0 4px; }
+  .grid { display: grid; gap: 16px; margin-top: 12px; grid-template-columns: repeat(4, 1fr); }
+  .grid.two { grid-template-columns: repeat(2, 1fr); }
+  .card { background: var(--paper) var(--grain); border-radius: 14px; padding: 14px 18px 14px;
+    box-shadow: 0 1px 0 rgba(42,36,32,.06), 0 6px 24px -12px rgba(42,36,32,.18); }
+  .top { display: flex; align-items: baseline; gap: 8px; }
+  .num { color: var(--muted); font-weight: 600; }
+  .name { font-size: 16px; font-weight: 650; }
+  .line { margin: 2px 0 4px; color: #4a3f37; font-size: 13px; min-height: 4.35em; }
+  .big { width: 100%; display: block; }
+  .icons { display: flex; gap: 40px; align-items: flex-end; margin-top: 12px; padding: 20px 24px; }
+  .icons figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
+  .icons figcaption, .cap { font-size: 12px; color: var(--muted); }
+  .tile { width: 52px; height: 52px; display: block; border-radius: 15.6px; box-shadow: 0 0 0 1px rgba(42,36,32,.08), 0 3px 8px -3px rgba(42,36,32,.3); }
+  .tile.x3 { width: 156px; height: 156px; border-radius: 46.8px; }
+  .tile.s48 { width: 48px; height: 48px; border-radius: 14.4px; }
+  .group { display: grid; gap: 10px; align-self: center; } .group > b { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .group > div { display: flex; gap: 18px; align-items: flex-end; }
+  .strip { display: flex; gap: 26px; padding: 18px 26px; border-radius: 18px; margin-top: 16px; width: max-content; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 1px rgba(42,36,32,.15); }
+  .grid.six { grid-template-columns: repeat(3, 1fr); }
+  .tell { margin: 4px 0 0; font-size: 12.5px; color: #4a3f37; min-height: 2.9em; }
+  .tile.round { border-radius: 50%; }
+  .grid.five { grid-template-columns: repeat(5, 1fr); }
+  .grid.one { grid-template-columns: minmax(0, 460px); }
+  .sep { width: 1px; align-self: stretch; background: var(--rule); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; justify-items: center; margin-top: 16px; }
+  .col { display: grid; justify-items: center; gap: 12px; }
+  .label { font-weight: 650; font-size: 15px; }
+
+  /* phone (from v7) */
+  .phone { width: 390px; height: 844px; border-radius: 46px; padding: 10px; background: #1b1b1d; box-shadow: 0 20px 50px -24px rgba(0,0,0,.5); }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 37px; overflow: hidden; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px 0 28px; font-size: 14px; font-weight: 500; z-index: 2; }
+  .status .r { display: flex; gap: 6px; align-items: center; }
+  .navbar { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 108px; height: 4px; border-radius: 2px; z-index: 2; }
+  .light-ui .status { color: #fff; } .light-ui .navbar { background: rgba(255,255,255,.85); }
+  .dark-ui .status { color: var(--ink); } .dark-ui .navbar { background: rgba(42,36,32,.8); }
+  .punch { position: absolute; top: 13px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #0c0c0d; z-index: 3; }
+  .wall-home { background:
+      radial-gradient(120% 70% at 20% 15%, #f3c9a0 0%, transparent 55%),
+      radial-gradient(90% 60% at 85% 35%, #9fb6c9 0%, transparent 60%),
+      radial-gradient(120% 80% at 40% 100%, #4d6b7d 0%, transparent 70%),
+      linear-gradient(170deg, #e7b48e, #7f97a8 55%, #3e5566); }
+  .glance { position: absolute; top: 62px; left: 26px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.18); }
+  .glance b { display: block; font-size: 20px; font-weight: 500; }
+  .glance span { font-size: 13px; opacity: .9; }
+  .apps { position: absolute; left: 14px; right: 14px; top: 300px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 20px; }
+  .app { display: grid; justify-items: center; gap: 6px; color: #fff; font-size: 12px; text-shadow: 0 1px 4px rgba(0,0,0,.35); }
+  .app svg { width: 52px; height: 52px; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.18)); }
+  .search { position: absolute; left: 22px; right: 22px; bottom: 34px; height: 50px; border-radius: 25px; background: rgba(255,255,255,.88); display: flex; align-items: center; padding: 0 18px; gap: 10px; color: #555; font-size: 14px; }
+  .paper { background: var(--paper); }
+  .cb { position: absolute; inset: 40px 0 0 0; display: flex; flex-direction: column; padding: 28px 28px 44px; }
+  .cb .art { display: flex; justify-content: center; margin-top: 18px; }
+  .cb .art svg { width: 250px; height: 250px; }
+  .cb h3 { font-size: 26px; line-height: 1.2; font-weight: 650; margin: 26px 0 10px; letter-spacing: -0.015em; text-wrap: balance; }
+  .cb p { margin: 0; font-size: 16px; color: #5d5148; }
+  .cb .spacer { flex: 1; }
+  .btn { height: 54px; border-radius: 16px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 16px; font-weight: 600; }
+  body.solo header { display: none; }
+  body.solo { padding: 20px 32px; }
+  body.solo h2 { margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Wonty v11: six beats, the climb, the icon in a circle</h1>
+  <p>Wonty is Doing His Best exactly as drawn before: same body, face, stitch and line. Bowl A, Snug icon. Each beat changes as little as possible: lids, mouth, and one pose or prop. The band colour is a single variable (<code>BAND</code>) until the app's primary colour is set.</p>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wob" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="wash" x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="9" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feGaussianBlur in="d" stdDeviation="1.1" result="b"/>
+      <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves="4" seed="2" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -0.9 0 0 0 1.3" result="ga"/>
+      <feComposite in="b" in2="ga" operator="in"/>
+    </filter>
+    <clipPath id="iconShape" clipPathUnits="userSpaceOnUse"><rect width="100" height="100" rx="30"/></clipPath>
+    <clipPath id="iconCircle" clipPathUnits="userSpaceOnUse"><circle cx="50" cy="50" r="50"/></clipPath>
+  </defs>
+</svg>
+
+<div id="root"></div>
+
+<script>
+const INK = "#2a2420", DOUGH = "#f6e8cc", PAPER = "#fcf9f3", WASH = "#ecd2a0", EDGE = "#c99a5e", SHADE = "#c08a52", PORC = "#fffdf9";
+/* The band colour: one variable. Blue for now; to be tied to the app's primary colour. */
+const BAND = "#9db7c4";
+const ALT_BANDS = [["Blue (current)", BAND], ["Ink", "#4a403a"], ["Tan", "#c49a62"], ["Matcha", "#b9d29a"], ["Steamer edge", "#b98f55"]];
+let uid = 0, KK = 1, OUT = INK, DARK = false, NOSTEAM = false;
+const line = (d, sw = 2.6, extra = "", col = INK) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw * KK}" stroke-linecap="round" stroke-linejoin="round" filter="url(#wob)" ${extra}/>`;
+const fillP = (d, col, f = "") => `<path d="${d}" fill="${col}"${f ? ` filter="url(#${f})"` : ""}/>`;
+const wash = (d, col, edge) => `<g filter="url(#wash)"><path d="${d}" fill="${col}"/></g>` +
+  (edge ? `<g filter="url(#wash)" opacity=".55"><path d="${d}" fill="none" stroke="${edge}" stroke-width="3.2"/></g>` : "");
+const clipTo = (clipD, inner) => { const id = "c" + ++uid; return `<clipPath id="${id}"><path d="${clipD}"/></clipPath><g clip-path="url(#${id})">${inner}</g>`; };
+const tr = (t, inner) => `<g transform="${t}">${inner}</g>`;
+const zig = (x, y, n, w, h) => { let d = `M${x},${y}`; for (let i = 0; i < n; i++) d += ` l${w},${i % 2 ? h : -h}`; return d; };
+const svg = (inner, vb, cls = "", label = "") => `<svg class="${cls}" viewBox="${vb}" role="img" aria-label="${label}">${inner}</svg>`;
+
+
+const RUST = "#b8623a";
+/* ---------------- Wonty: Doing His Best. Body, stitch, wash unchanged; only lids and mouth vary ---------------- */
+const BODY = "M50,128 C50,96 74,82 100,82 C126,82 150,96 150,128 C150,152 128,160 100,160 C72,160 50,152 50,128Z";
+const BELLY = "M30,132 C60,160 140,160 170,132 L170,200 L30,200Z";
+const lid = (x, y, s = 1) => line(`M${x - 7 * s},${y} L${x + 7 * s},${y}`, 2.4);
+const E = {
+  half: (x, y) => { const s = KK > 1 ? 1.2 : 1; return lid(x, y, s) + fillP(`M${x - 4.4 * s},${y} A${4.4 * s},${4.4 * s} 0 0 0 ${x + 4.4 * s},${y}Z`, INK, "wob"); },
+  heavy: (x, y) => lid(x, y + 1) + fillP(`M${x - 4.2},${y + 1} A4.2,2.4 0 0 0 ${x + 4.2},${y + 1}Z`, INK, "wob"),          // lids a touch lower
+  side: (x, y) => lid(x, y) + fillP(`M${x - 1.4},${y} A4.2,4.2 0 0 0 ${x + 7},${y}Z`, INK, "wob"),                          // looking off to one side
+  shut: (x, y, i) => line(`M${x - 7},${y + (i ? -1.3 : 1.3)} L${x + 7},${y - (i ? -1.3 : 1.3)}`, 2.8),                      // pressed shut, outer ends dipping
+  sleep: (x, y) => line(`M${x - 6.5},${y} Q${x},${y + 4.5} ${x + 6.5},${y}`, 2.4),
+};
+const M = {
+  flat: line("M96,134 L104,134", 2),
+  pleased: line("M96,134 L104,134 q2.2,-.4 3,-2.6", 2),          // one corner, barely
+  grit: line("M94.5,134.5 l2.8,-2.2 l2.8,2.2 l2.8,-2.2 l2.8,2.2", 1.8),
+  o: line("M98,134 a2.2,2.4 0 1 0 4.4,0 a2.2,2.4 0 1 0 -4.4,0", 1.7),
+};
+const head = ({ eye = "half", mouth = "flat" } = {}) => { const fill = fillP(BODY, DOUGH) + wash(BODY, WASH, EDGE);
+  return (DARK ? clipTo(BODY, fill) : fill) + clipTo(BODY, `<g opacity=".4"><g filter="url(#wash)"><path d="${BELLY}" fill="${SHADE}"/></g></g>`) +
+  line(BODY, 2.6, "", OUT) + line(zig(76, 90, 12, 4, 6), KK > 1 ? 1.5 : 1.8) + E[eye](84, 120, 0) + E[eye](116, 120, 1) + M[mouth]; };
+const LEGS = "M86,158 L83,182 L76,183 M114,158 L117,182 L124,183";
+
+/* ---------------- bowl A ---------------- */
+const BOWL = "M40,138 C41,166 64,184 100,184 C136,184 159,166 160,138Z", FOOT = "M84,184 L82,191 L118,191 L116,184Z";
+const grip = (x, y = 138) => `M${x},${y} c-1,-6 9,-6 8,0`;
+const steam = (x, y) => NOSTEAM ? "" : line(`M${x},${y} c-5,-7 5,-12 0,-21 M${x + 13},${y + 5} c-4,-6 4,-10 0,-17`, 1.4, 'opacity=".42"');
+const bowl = (band = BAND) => fillP(FOOT, PORC) + line(FOOT, 2.2, "", OUT) + fillP(BOWL, PORC) +
+  clipTo(BOWL, `<g filter="url(#wash)"><path d="M30,147 Q100,153 170,147 L170,160 Q100,167 30,160Z" fill="${band}"/></g><g opacity=".16">${wash("M30,172 Q110,196 172,150 L172,210 L30,210Z", "#9a8468")}</g>`) + line(BOWL, 2.6, "", OUT);
+const ABOVE = "M-60,0 H320 V139 H-60Z";
+// he sits in the bowl: t moves or tilts him, front is whatever goes over the rim (hands, arms)
+const soak = ({ face, t = "translate(0,-4)", front = line(grip(56) + grip(136), 2), st = steam(128, 74), back = "" }) =>
+  st + back + clipTo(ABOVE, tr(t, head(face))) + bowl() + front;
+
+/* ---------------- the six beats ---------------- */
+const overRimL = "M53,137 c-2,-8 -13,-7 -12,1 L41,153", overRimR = "M147,137 c2,-8 13,-7 12,1 L159,153";
+const BEATS = [
+  { name: "Neutral", tell: "The agreed one: level half-lids, flat mouth, hands on the rim.", vb: "-15 40 230 160",
+    draw: () => soak({}) },
+  { name: "Kept a promise", tell: "Leans back with both arms slung over the rim. Lids a touch lower, one corner of the mouth barely up.", vb: "-15 40 230 160",
+    draw: () => soak({ face: { eye: "heavy", mouth: "pleased" }, t: "translate(0,-6) rotate(-4 100 138)", front: line(overRimL + " " + overRimR, 2.2) }) },
+  { name: "After a miss", tell: "Back in, sunk to the eyes so the mouth is hidden. A sideways glance and one small wave.", vb: "-15 40 230 160",
+    draw: () => soak({ face: { eye: "side" }, t: "translate(0,9)", st: steam(60, 84),
+      front: line(grip(56), 2) + line("M151,137 L159,113 M159,113 l-5,-4 M159,113 l0,-6.5 M159,113 l5,-4", 2.2) }) },
+  { name: "Riding out an urge", tell: "Lids pressed shut, mouth tight, both hands clamped on the rim with stiff arms. Still in the bowl.", vb: "-15 40 230 160",
+    draw: () => soak({ face: { eye: "shut", mouth: "grit" }, t: "translate(0,-2)",
+      front: line("M50,139 c-2,-9 13,-9 11,0 M139,139 c-2,-9 13,-9 11,0", 2.4) + line("M40,127 l-5,-3 M38,134 l-6,0 M160,127 l5,-3 M162,134 l6,0", 1.5, 'opacity=".7"') }) },
+  { name: "Graduation", tell: "Out of the bowl for good, chin up, same face. One rolled certificate with a rust ribbon. The bowl is empty and cool.", vb: "14 28 262 182",
+    draw: () => { const scroll = "M157,112 L176,106 C179,105 181,111 178,112 L159,118 C156,119 154,113 157,112Z";
+      return tr("translate(92,-8)", bowl()) + line(LEGS, 2.2) + line("M52,132 Q42,138 38,148", 2.2) +
+        tr("rotate(-5 100 160)", head()) + line("M149,128 Q158,128 163,119", 2.2) +
+        fillP(scroll, PORC) + line(scroll, 1.6) + line("M165.5,109.5 L168,116", 2.6, "", RUST); } },
+  { name: "Rest day", tell: "Asleep against the rim: lids closed in soft curves, a small round mouth, one arm hanging over the side.", vb: "-15 40 230 160",
+    draw: () => soak({ face: { eye: "sleep", mouth: "o" }, t: "translate(7,3) rotate(11 100 138)", st: steam(58, 86), front: line("M150,137 c2,-8 13,-7 12,1 L161,158", 2.2) }) },
+];
+
+/* ---------------- mid-climb: tipping out over the rim, head first ---------------- */
+const climbing = () => {
+  const OUTSIDE = "M-60,0 H320 V200 H160 V139 H-60Z";   // above the rim, or past the bowl's edge
+  return line("M104,140 L90,112 L82,116 M88,140 L70,120 L63,125", 2.2) +                       // both legs still in, kicked up behind him
+    clipTo(OUTSIDE, tr("translate(52,-14) rotate(27 100 121)", head())) + bowl() +
+    line(grip(131), 2) +                                                                         // one hand still on the rim
+    line("M186,133 L193,158 M193,158 l-4,5 M193,158 l1,6.5 M193,158 l5,4", 2.2); };                // the other reaching for the ground
+
+/* ---------------- icon: Snug, pulled in for a circle mask ---------------- */
+const iconArt = ({ s, top, bg = PAPER, mask = "iconShape" }) => { KK = 3.5 / (2.6 * s); DARK = bg !== PAPER; NOSTEAM = true;
+  const a = `<g clip-path="url(#${mask})"><rect width="100" height="100" fill="${bg}"/>${tr(`translate(50,${top}) scale(${s}) translate(-100,-78)`, soak({}))}</g>`;
+  KK = 1; DARK = false; NOSTEAM = false; return a; };
+const SNUG_OLD = { s: .76, top: 15 }, SNUG = { s: .7, top: 17 };
+const tile = (o, cls, label) => svg(iconArt(o), "0 0 100 100", "tile " + cls, label);
+const trio = (title, o, cls = "") => `<div class="group"><b>${title}</b><div><figure>${tile(o, "s48 " + cls, title)}<figcaption>48</figcaption></figure><figure>${tile(o, cls, title)}<figcaption>52</figcaption></figure><figure>${tile(o, "x3 " + cls, title)}<figcaption>3×</figcaption></figure></div></div>`;
+
+const S = {
+  s1: () => `<section id="s1"><h2>1. Six beats</h2><p>One drawing each. No blush, no tears, no confetti, no grin; the note under each says what changed from neutral.</p>
+    <div class="grid six">${BEATS.map((b, i) => `<article class="card"><div class="top"><span class="num">${i + 1}</span><span class="name">${b.name}</span></div>
+      ${svg(b.draw(), b.vb, "big", b.name)}<p class="tell">${b.tell}</p></article>`).join("")}</div></section>`,
+  s2: () => `<section id="s2"><h2>2. Climbing out, redrawn</h2><p>Head first over the rim: tipped well past upright, legs kicked up behind him, one hand on the rim and one reaching for the ground.</p>
+    <div class="grid one" style="grid-template-columns:minmax(0,620px)"><article class="card">${svg(climbing(), "-20 40 270 160", "big", "Wonty tipping out of his bowl head first")}</article></div></section>`,
+  s3: () => `<section id="s3"><h2>3. Snug icon, pulled in for a circle mask</h2><p>The rim now sits about 8% of the tile in from each edge (it was 4%). Left: v10's Snug. Middle: pulled in. Right: the same under a circle mask.</p>
+    <div class="card icons" style="gap:24px">${trio("v10 Snug", SNUG_OLD)}<div class="sep"></div>${trio("Pulled in", SNUG)}<div class="sep"></div>${trio("Pulled in, circle mask", { ...SNUG, mask: "iconCircle" }, "round")}<div class="sep"></div>${trio("v10 Snug, circle mask", { ...SNUG_OLD, mask: "iconCircle" }, "round")}</div></section>`,
+};
+const only = new URLSearchParams(location.search).get("only");
+if (only) document.body.classList.add("solo");
+document.getElementById("root").innerHTML = Object.keys(S).filter(k => !only || only === k).map(k => S[k]()).join("");
+</script>
+</body>
+</html>

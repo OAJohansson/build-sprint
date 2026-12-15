@@ -825,3 +825,7 @@
 .aidItem:disabled small { color: #6f665b; }
 @media (hover: hover) and (pointer: fine) { .aidItem:hover:not(:disabled) { background: #2b2622; } }
 .aidTick { flex: none; width: 12px; color: var(--gold); }
+/* Slice 2 fix round: the aid lanes' second line (U9-1); empty pad rows keep three rows (T266); a wider ▾ (U9-3). */
+.lhLine { font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lh[data-pad], .lane[data-pad] { cursor: default; }
+.ab .aidCaret { min-width: 36px; padding: 7px 12px; margin-left: 2px; border-left: 1px solid var(--edge) !important; border-radius: 0 99px 99px 0; color: var(--ink) !important; }

@@ -3,7 +3,7 @@
 // out (Held, Struck, Centre, Wide, Low, Mid, High), off the main thread so the loop never stutters.
 // Rights (C2): the part comes in for one call, is zeroed here after, and goes back only as its aid
 // parts (transferred); nothing is stored, recorded or sent.
-import { AID_PARTS, AIDS, PARTS_OF, bands3, heldStruck, levelDb, midSide, sumErrorDb, type Aid, type AidPart } from "./aids";
+import { AID_PARTS, AIDS, PARTS_OF, bands3, centreWide, heldStruck, levelDb, sumErrorDb, type Aid, type AidPart } from "./aids";
 
 export type AidsReq = { type: "split"; id: number; left: Float32Array; right: Float32Array; rate: number } | { type: "cancel"; id: number };
 export type AidsRes =
@@ -32,7 +32,7 @@ self.onmessage = (e: MessageEvent<AidsReq>) => {
     if (cancelled.has(id)) return;
     const hs = heldStruck(left, right, (x) => post({ type: "progress", id, x: x * 0.8 }));
     if (cancelled.has(id)) return;
-    const ms2 = midSide(left, right);
+    const ms2 = centreWide(left, right);
     const b3 = bands3(left, right, rate);
     post({ type: "progress", id, x: 0.95 });
     const byPart: Record<AidPart, Float32Array<ArrayBuffer>[]> = { held: hs[0], struck: hs[1], centre: ms2[0], wide: ms2[1], low: b3[0], mid: b3[1], high: b3[2] };

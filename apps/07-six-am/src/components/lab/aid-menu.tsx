@@ -41,14 +41,16 @@ export function AidMenu({ view, onView, ready, whole, aWhole, active, onA }: {
   );
   return (
     <div className={s.aidMenuWrap} ref={box}>
-      <button aria-pressed={active} onClick={onA} data-original="" data-view={shown}>{shown === "whole" ? aWhole : `A · Original ${AID_PART_A[shown]}`}</button>
+      {/* U9-3: once A plays, a second click on it opens the menu (the ▾ beside it is wider too). */}
+      <button aria-pressed={active} onClick={() => (active ? setOpen((o) => !o) : onA())} aria-haspopup="menu" aria-expanded={active ? open : undefined} data-original="" data-view={shown}
+        title={active ? "Choose what A plays: the whole part or one listening aid" : undefined}>{shown === "whole" ? aWhole : `A · Original ${AID_PART_A[shown]}`}</button>
       <button type="button" className={s.aidCaret} data-menu-btn="" aria-haspopup="menu" aria-expanded={open} aria-controls={id} aria-label="What A plays" onClick={() => setOpen((o) => !o)}>▾</button>
       {open && (
         <div className={s.aidMenu} role="menu" id={id} aria-label="What A plays">
           {item("whole", `Whole ${whole}`, null)}
           <div className={s.aidHead}>Listening aids{!ready && <span> · being made, a few seconds</span>}</div>
           <div className={s.aidGrid}>
-            {GRID.flat().map((p, i) => (p ? item(p, `${AID_PART_NAMES[p]}${p === "held" || p === "struck" ? " sounds" : ""}`, AID_PART_LINES[p]) : <span key={`x${i}`} aria-hidden />))}
+            {GRID.flat().map((p, i) => (p ? item(p, `${AID_PART_NAMES[p]} sounds`, AID_PART_LINES[p]) : <span key={`x${i}`} aria-hidden />))}
           </div>
         </div>
       )}

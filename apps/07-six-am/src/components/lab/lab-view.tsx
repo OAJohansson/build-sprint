@@ -175,6 +175,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
     });
   }, []);
   const onAidRef = useRef(onAid);
+  const pickViewRef = useRef<(v: AView) => void>(setAView);
   const [focus, setFocus] = useState<PartName>(() => {
     // Phase 5: ?make=drums opens Make on the drums (graders, links).
     const f = start?.make ?? null;
@@ -331,7 +332,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
         const on = aidsOnRef.current;
         return { state: st, aid: a, view: v, viewPlays: v === "whole" || st?.state !== "ready" ? "whole" : [v], plays: AID_PARTS.filter((_, i) => on[i]), levels: t.aidLevels(), sum: t.aidSumDb() };
       },
-      aidsDo: { aid: (a) => onAidRef.current(a), view: (v) => setAView(v) },
+      aidsDo: { aid: (a) => onAidRef.current(a), view: (v) => pickViewRef.current(v) },
       chordsRead,
       fxDo: {
         open: (row) => fxRef.current?.setOpen(row), preset: (row, id) => fxRef.current?.setPreset(row, id), knob: (row, id, v) => fxRef.current?.setKnob(row, id, v),
@@ -418,7 +419,12 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "",
     from: loopBarsNow?.from ?? null, loopBars: loopBarsNow?.bars ?? null, sectionStarts,
   });
-  useEffect(() => { drumsRef.current = drums; melodyRef.current = melody; fxRef.current = fx; onFamilyRef.current = onFamily; });
+  /** L322 (E8: the drums under A drowned every aid view, 0/42): picking an aid for A turns "Drums under both" off on Melody and FX; you can turn it back on. */
+  const pickView = (v: AView) => {
+    setAView(v);
+    if (v !== "whole") { melody.setBed(false); fx.setBed(false); }
+  };
+  useEffect(() => { drumsRef.current = drums; melodyRef.current = melody; fxRef.current = fx; onFamilyRef.current = onFamily; pickViewRef.current = pickView; });
 
   // What you hear → the part gains (again once the parts start playing). Make plays the focus part
   // alone (A) or Mine (B), with its own A/B, the drums under both when on (L213); the Hear bar is
@@ -703,7 +709,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
             )} />
         </div>
       ) : (
-        <MakeRoom view={{ value: aView, set: setAView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
+        <MakeRoom view={{ value: aView, set: pickView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
           chords={chords} levels={levels} heardMs={heardMsFn} status={status} ready={ready} playing={!!ts?.playing}
           bar={pos.bar} turns={focusTurns} onAsk={onAsk} onRetry={onRetry} onSeek={onSeek} onJump={onJump} onLoopHere={loopHere} onBass={() => setFocus("bass")}
           busy={focusTurns.some((x) => !x.answer && !x.error)} note={usageNote} />

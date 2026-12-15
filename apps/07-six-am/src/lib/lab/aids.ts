@@ -14,25 +14,29 @@ export const PARTS_OF: Record<Aid, AidPart[]> = { held: ["held", "struck"], ster
 export const AID_OF: Record<AidPart, Aid> = { held: "held", struck: "held", centre: "stereo", wide: "stereo", low: "bands", mid: "bands", high: "bands" };
 export const isAidPart = (x: string): x is AidPart => (AID_PARTS as readonly string[]).includes(x);
 
-/** The switch's words (design round 6, 1.4 / 1.5). */
-export const AID_NAMES: Record<Aid, string> = { held: "Held / Struck", stereo: "Centre / Wide", bands: "Low / Mid / High" };
-/** A lane's name, and the second line the Make menu shows under it (T266: every option a second line or none). */
+/**
+ * The switch's words. U9-6: the switch names what each aid sorts by, the lanes name the parts, so no
+ * name shows twice.
+ */
+export const AID_NAMES: Record<Aid, string> = { held: "By sustain", stereo: "By width", bands: "By pitch range" };
+/** A lane's name, and the second line under it in Listen and in the Make menu (U9-1, T266: every option a second line). */
 export const AID_PART_NAMES: Record<AidPart, string> = { held: "Held", struck: "Struck", centre: "Centre", wide: "Wide", low: "Low", mid: "Mid", high: "High" };
-export const AID_PART_LINES: Record<AidPart, string | null> = {
-  held: "pads, chords, risers", struck: "stabs, plucks, hits", centre: null, wide: null,
-  low: "under 250 Hz", mid: "250 Hz–2.5 kHz", high: "over 2.5 kHz",
+/** U9-2: plain words on screen, Hz only in the tips. L322: Struck and Wide say what they really hold. */
+export const AID_PART_LINES: Record<AidPart, string> = {
+  held: "pads, chords, risers", struck: "the attack of each hit", centre: "often the lead", wide: "what differs left and right",
+  low: "deep body", mid: "where chords sit", high: "air and shimmer",
 };
-/** Make's A label: "A · Original held sounds" (L306: honest, a listening aid, not "the pad"). */
+/** Make's A label: "A · Original held sounds" (L306: honest, a listening aid, not "the pad"; U9-5: "… sounds" throughout). */
 export const AID_PART_A: Record<AidPart, string> = {
-  held: "held sounds", struck: "struck sounds", centre: "centre", wide: "wide sounds", low: "low band", mid: "mid band", high: "high band",
+  held: "held sounds", struck: "struck sounds", centre: "centre sounds", wide: "wide sounds", low: "low sounds", mid: "mid sounds", high: "high sounds",
 };
-/** Each lane's tip: what it holds, in plain words, and that it's a guide. */
+/** Each lane's tip: what it holds, in plain words (Hz here only), and that it's a guide. */
 export const AID_TIPS: Record<AidPart, string> = {
-  held: "Sounds that ring on: pads, held chords, risers. A guide for your ears, not a real track.",
-  struck: "Sounds that hit and fade: stabs, plucks, hits. A guide for your ears, not a real track.",
-  centre: "What sits in the middle of the stereo picture, often the lead and the chords. A guide for your ears.",
-  wide: "What spreads to the sides: often pads, reverb and effects. A guide for your ears.",
-  low: "Under 250 Hz, without the bass (it has its own part). A guide for your ears.",
+  held: "Sounds that ring on: pads, held chords, risers, and the ringing tails of plucks and stabs. A guide for your ears, not a real track.",
+  struck: "The attack of each hit: the click and bite at the start of stabs, plucks and hits. Their ringing tail stays in Held. A guide for your ears, not a real track.",
+  centre: "What both speakers share: often the lead and the chords. A guide for your ears.",
+  wide: "What differs between left and right: often pads, reverb and effects spread wide. A sound that is wide but similar on both sides stays partly in Centre. A guide for your ears.",
+  low: "Under 250 Hz: the deep body of chords and pads. On some songs part of the bass ends up here too. A guide for your ears.",
   mid: "250 Hz to 2.5 kHz: where most chords and leads sit. A guide for your ears.",
   high: "Over 2.5 kHz: air, shimmer, the top of the effects. A guide for your ears.",
 };
@@ -40,11 +44,41 @@ export const AIDS_TIP = "Sorted by how the sound behaves, not by instrument: a g
 
 export const AID_LOW_HZ = 250;
 export const AID_HIGH_HZ = 2500;
+const EDGE_K = Math.pow(Math.SQRT2 - 1, 0.25); // 0.802: (f/fc)^4 = √2 − 1 gives |H|² = 1/√2
 /** HPSS: 2048-point frames, hop 512, medians over 17 frames (held) and 17 bins (struck). */
-// shortcut: one fixed HPSS setting (17 × 17 medians, soft mask), not tuned per track; tune on E7's stems if Held / Struck move too little energy.
+// shortcut: one fixed HPSS setting (17 × 17 medians, soft mask). L322 fix round on the real loops: a
+// longer time median, a percentile floor and a look-ahead floor (200 ms) each won Struck only by losing
+// Held (best: Struck 19/21 with Held 0/12); this keeps Held (10/12) and Struck is worded as the attacks.
+// Upgrade with a learned held / struck model, or onsets from a pitch tracker.
 const N = 2048, HOP = 512, MED = 17;
 
-/** Centre = what both sides share ((L+R)/2 on both); Wide = the rest (the side signal). */
+
+/** One channel through a per-bin mask (frames × bins), Hann analysis and synthesis, weighted overlap-add. */
+function maskedIstft(x: Float32Array, mask: Float32Array, frames: number, bins: number): Float32Array<ArrayBuffer> {
+  const n = x.length, w = hann(N), re = new Float64Array(N), im = new Float64Array(N);
+  const y = new Float32Array(n), norm = new Float32Array(n);
+  for (let f = 0; f < frames; f++) {
+    const at = f * HOP - N / 2;
+    for (let i = 0; i < N; i++) { const j = at + i; re[i] = j >= 0 && j < n ? x[j] * w[i] : 0; im[i] = 0; }
+    fft(re, im);
+    for (let k = 0; k < bins; k++) { const m = mask[f * bins + k]; re[k] *= m; im[k] *= m; }
+    for (let k = 1; k < N / 2; k++) { re[N - k] = re[k]; im[N - k] = -im[k]; }
+    for (let i = 0; i < N; i++) im[i] = -im[i];
+    fft(re, im);
+    for (let i = 0; i < N; i++) { const j = at + i; if (j >= 0 && j < n) { y[j] += (re[i] / N) * w[i]; norm[j] += w[i] * w[i]; } }
+  }
+  for (let i = 0; i < n; i++) y[i] = norm[i] > 1e-6 ? y[i] / norm[i] : 0;
+  return y;
+}
+
+/**
+ * Centre = what both sides share ((L+R)/2 on both); Wide = the rest (the side signal, "what differs
+ * between left and right"). L322 (slice 2 fix round): a per-bin coherence mask (Avendano & Jot 2004)
+ * was tried on the real loops and moved wide pads no better (4/19 at ±4 frames, 11/19 only by breaking
+ * Centre, 0/11), so mid / side stays and the words say what it is.
+ */
+export function centreWide(left: Float32Array, right: Float32Array) { return midSide(left, right); }
+
 export function midSide(left: Float32Array, right: Float32Array): Float32Array<ArrayBuffer>[][] {
   const n = left.length, cl = new Float32Array(n), cr = new Float32Array(n), wl = new Float32Array(n), wr = new Float32Array(n);
   for (let i = 0; i < n; i++) { const m = (left[i] + right[i]) / 2; cl[i] = m; cr[i] = m; wl[i] = left[i] - m; wr[i] = right[i] - m; }
@@ -54,14 +88,16 @@ export function midSide(left: Float32Array, right: Float32Array): Float32Array<A
 /** Low = LP 250 Hz, High = HP 2.5 kHz (zero-phase), Mid = the rest. */
 export function bands3(left: Float32Array, right: Float32Array, rate: number): Float32Array<ArrayBuffer>[][] {
   // Two passes of a zero-phase Butterworth each side: 48 dB/oct, so a pad's body stays out of Low.
-  const lp = biquad("lp", AID_LOW_HZ, rate), hp = biquad("hp", AID_HIGH_HZ, rate);
+  // Run twice, a 2nd-order Butterworth is −6 dB where |H|² = 1/√2: fc = edge / 0.802 (LP) and edge × 0.802 (HP),
+  // so the −6 dB points sit at the stated edges (slice 2 grade: they were at ~200 Hz and ~3 kHz).
+  const lp = biquad("lp", AID_LOW_HZ / EDGE_K, rate), hp = biquad("hp", AID_HIGH_HZ * EDGE_K, rate);
   const low = [left, right].map((x) => filtfilt(filtfilt(x, lp), lp));
   const high = [left, right].map((x) => filtfilt(filtfilt(x, hp), hp));
   const mid = [left, right].map((x, c) => { const m = new Float32Array(x.length); for (let i = 0; i < x.length; i++) m[i] = x[i] - low[c][i] - high[c][i]; return m; });
   return [low, mid, high];
 }
 
-/** Median of `k` values read by `get(j)` (small k; insertion sort into `buf`). */
+/** Median of the first `k` values of `buf` (sorts them; insertion sort, small k). */
 function median(buf: Float32Array, k: number) {
   for (let i = 1; i < k; i++) { const v = buf[i]; let j = i - 1; while (j >= 0 && buf[j] > v) { buf[j + 1] = buf[j]; j--; } buf[j + 1] = v; }
   return buf[k >> 1];
@@ -102,20 +138,7 @@ export function heldStruck(left: Float32Array, right: Float32Array, tick?: (x: n
     if (f % 256 === 0) tick?.(0.25 + 0.5 * (f / frames));
   }
   // Masked iSTFT (Hann analysis and synthesis, hop N/4: the window-squared sum is 1.5).
-  const held = [left, right].map((x) => {
-    const y = new Float32Array(n), norm = new Float32Array(n);
-    for (let f = 0; f < frames; f++) {
-      load(x, f); fft(re, im);
-      for (let k = 0; k < bins; k++) { const m = mask[f * bins + k]; re[k] *= m; im[k] *= m; }
-      for (let k = 1; k < N / 2; k++) { re[N - k] = re[k]; im[N - k] = -im[k]; }
-      for (let i = 0; i < N; i++) im[i] = -im[i];
-      fft(re, im); // inverse = conj(fft(conj(X))) / N
-      const at = f * HOP - N / 2;
-      for (let i = 0; i < N; i++) { const j = at + i; if (j >= 0 && j < n) { y[j] += (re[i] / N) * w[i]; norm[j] += w[i] * w[i]; } }
-    }
-    for (let i = 0; i < n; i++) y[i] = norm[i] > 1e-6 ? y[i] / norm[i] : 0;
-    return y;
-  });
+  const held = [left, right].map((x) => maskedIstft(x, mask, frames, bins));
   tick?.(1);
   const struck = [left, right].map((x, c) => { const s = new Float32Array(n); for (let i = 0; i < n; i++) s[i] = x[i] - held[c][i]; return s; });
   return [held, struck];

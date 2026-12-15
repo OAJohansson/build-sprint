@@ -10,7 +10,7 @@ import { Fragment, memo, useEffect, useId, useRef, useState, type CSSProperties,
 import type { PartName } from "@/lib/lab/live";
 import { DRUM_SUBS, SUB_NAMES, roughReason, unsureText, type DrumSub } from "@/lib/lab/drum-split";
 import type { AidsState, DrumSplitState } from "@/lib/lab/transport";
-import { AIDS, AIDS_TIP, AID_NAMES, AID_OF, AID_PARTS, AID_PART_NAMES, AID_TIPS, PARTS_OF, isAidPart, type Aid, type AidPart } from "@/lib/lab/aids";
+import { AIDS, AIDS_TIP, AID_NAMES, AID_OF, AID_PARTS, AID_PART_LINES, AID_PART_NAMES, AID_TIPS, PARTS_OF, isAidPart, type Aid, type AidPart } from "@/lib/lab/aids";
 import { chordCells, type LabPart, type LabSection } from "@/lib/lab/view";
 import { BARS_PER_CHORD } from "@/lib/lab/chords";
 import { laneBlocks } from "@/lib/lab/activity";
@@ -183,7 +183,7 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
   const on = heardParts(p.hear, p.parts.map((x) => x.id));
   const head = <i className={s.playhead} data-catching={p.catching ? "" : undefined} style={{ left: "var(--ph, 0%)" }} />;
   return (
-    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : x.id === "other" ? `minmax(56px, 1fr) 40px repeat(${PARTS_OF[p.aid].length}, 44px)` : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
+    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : x.id === "other" ? `minmax(56px, 1fr) 40px repeat(${AID_ROWS}, 44px)` : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
       <div className={s.corner} />
       <div ref={ruler} className={s.ruler} onClick={seekAt} role="slider" tabIndex={0} aria-label="Playhead, bar" aria-valuemin={1} aria-valuemax={bars} aria-valuenow={Math.floor(p.bar)}
         onKeyDown={(e) => {
@@ -222,6 +222,10 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
           {x.id === "other" && <AidSwitch aid={p.aid} onAid={p.onAid} head={head} />}
           {x.id === "other" && PARTS_OF[p.aid].map((id) => (
             <AidLane key={id} id={id} other={x} a={p.aids} filling={p.loopFilling} hear={p.hear} loop={p.loop} pct={pct} w={w} seekAt={seekAt} head={head} onOnly={p.onOnlySub} onMute={p.onMuteSub} />
+          ))}
+          {/* T266: the aids always take three rows, so switching between two- and three-part aids moves nothing below. */}
+          {x.id === "other" && Array.from({ length: AID_ROWS - PARTS_OF[p.aid].length }, (_, i) => (
+            <Fragment key={`pad${i}`}><div className={s.lh} data-sub="" data-pad="" aria-hidden /><div className={s.lane} data-sub="" data-pad="" aria-hidden>{head}</div></Fragment>
           ))}
         </Fragment>
       ))}
@@ -306,6 +310,9 @@ function AidsStatus({ a, filling }: { a: AidsState | null; filling: boolean }) {
   return null;
 }
 
+/** The most parts any aid has (Low / Mid / High). */
+const AID_ROWS = 3;
+
 /** H3: "Listening aids" and the one switch that picks the aid (design round 6, 1.4 / 1.5). */
 function AidSwitch({ aid, onAid, head }: { aid: Aid; onAid: (a: Aid) => void; head: ReactNode }) {
   return (
@@ -355,6 +362,8 @@ function AidLane({ id, other, a, filling, hear, loop, pct, w, seekAt, head, onOn
           <Tip text={AID_TIPS[id]}><span className={s.lhName}>{name}</span></Tip>
           <HearControls name={name} only={only} muted={muted} disabled={!ready} onOnly={(add) => onOnly(id, add)} onMute={() => onMute(id)} />
         </div>
+        {/* U9-1: the same second line as the Make menu. */}
+        <span className={s.lhLine}>{AID_PART_LINES[id]}</span>
       </div>
       <div className={s.lane} data-sub="" data-st={on ? "on" : "dim"} onClick={seekAt}>
         {loop && <i className={s.loopShade} style={{ left: pct(loop.from), width: w(loop.from, loop.to) }} />}

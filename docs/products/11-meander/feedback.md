@@ -78,8 +78,8 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 | Y18 | Re-test N4 | Map line touches an open card on laptop | fixed (73046ef), confirmed by re-test 3 and critic r5 |
 | Y19 | Re-test N5 | "Show fewer" only at the bottom | fixed (73046ef), confirmed by re-test 3 and critic r5 |
 | Y20 | Critic r4 gaps 4, 6 | Field sublines back on every kept row; a second brass dot in the menu | fixed (73046ef), confirmed by re-test 3 and critic r5 |
-| Y21 | Re-test 3 M1, critic r5 gap 2 | Promised-tomorrow row says "in 5 days"; "this one again" wording | fixing |
-| Y22 | Re-test 3 M2 | Partly gives the same gap as Got it | fixing |
-| Y23 | Re-test 3 M3 | "moved to Fading" when already there | fixing |
-| Y24 | Re-test 3 M4, critic r5 gap 3 | Topic word wraps alone after its dot on phone | fixing |
-| Y25 | Critic r5 gap 1 | "Fading" label on the question right above the Fading heading | fixing (T194) |
+| Y21 | Re-test 3 M1, critic r5 gap 2 | Promised-tomorrow row says "in 5 days"; "this one again" wording | fixed (ee4b09a) |
+| Y22 | Re-test 3 M2 | Partly gives the same gap as Got it | fixed (ee4b09a) |
+| Y23 | Re-test 3 M3 | "moved to Fading" when already there | fixed (ee4b09a) |
+| Y24 | Re-test 3 M4, critic r5 gap 3 | Topic word wraps alone after its dot on phone | fixed (ee4b09a) |
+| Y25 | Critic r5 gap 1 | "Fading" label on the question right above the Fading heading | fixed (ee4b09a) |

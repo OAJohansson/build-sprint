@@ -32,7 +32,13 @@ const AXIS_START = 1600;
 const SHORT_MAX = 30;
 const SHORT_FILE = new URL("short-dates.json", OUT);
 // Years read from a range by hand, where parseSpan reads it wrong: { "<genre-id>": { from, to } }.
-const SPAN_BY_HAND = {};
+const SPAN_BY_HAND = {
+  // "roots in the 16th–19th centuries – today": the 16th century is before the axis, so it starts at the axis's 1600.
+  "regional-mexican-music": { from: 1600, to: "present" },
+  // "colonial times – today"; the description dates the modern form: "from the 1940s orchestras restyled it". The
+  // colonial roots draw as the faint lead-in from the axis start.
+  cumbia: { roots: 1600, from: 1940, to: "present" },
+};
 
 const slug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const src = (list) => (list ?? []).map((s) => ({ url: s.url, ...(s.section ? { section: s.section } : {}), ...(s.quote ? { quote: s.quote } : {}) }));

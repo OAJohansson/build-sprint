@@ -20,6 +20,10 @@ const X0 = 70;
 /** The axis ends at the stage's right edge, or before the card when one is open. */
 const X1_FULL = 1370, X1_CARD = 950;
 const TOP = 150, BOTTOM = 800;
+/** Rows share the room between TOP and BOTTOM, at most 30 px each. Below ROW px a name would touch its neighbours (music
+ * at about 70 genres), so rows keep ROW px and scroll inside a window from SCROLL_TOP to BOTTOM, under the pinned band
+ * names and over the pinned axis (T102). */
+const ROW = 22, SCROLL_TOP = 138;
 const GAP = 12;
 /** Band widths (px) below which an era takes its short name, and below which it goes unnamed. */
 const WIDE = 120, NARROW = 75;
@@ -44,8 +48,12 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
     [worst, schools, spans, eras],
   );
   const { scale, bands, end } = useMemo(() => makeScale(X0, x1, undefined, eras), [x1, eras]);
-  const rowH = Math.min(30, (BOTTOM - TOP) / Math.max(1, rows.length));
-  const y = (i: number) => TOP + rowH * (i + 0.5);
+  const fit = Math.min(30, (BOTTOM - TOP) / Math.max(1, rows.length));
+  const scrolls = fit < ROW;
+  const rowH = scrolls ? ROW : fit;
+  // y is measured inside the rows' window, which starts at SCROLL_TOP; when nothing scrolls it reads as before.
+  const y = (i: number) => TOP - SCROLL_TOP + rowH * (i + 0.5);
+  const innerH = TOP - SCROLL_TOP + rowH * rows.length + 12;
   const geo = useMemo(
     () => rows.map((r) => {
       const xs = scale(r.span.from), xe = Math.max(scale(r.span.to), xs + 3);
@@ -94,6 +102,16 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
     return `M${xA.toFixed(1)} ${yA.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${xB.toFixed(1)} ${yB.toFixed(1)}`;
   };
 
+  // An open school out of the window (opened from the globe or a link) is scrolled into view.
+  const win = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = win.current, i = focus ? index.get(focus) : undefined;
+    if (!scrolls || !box || i == null) return;
+    const top = y(i) - rowH, bottom = y(i) + rowH;
+    if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, y(i) - box.clientHeight / 2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- y follows rowH and the rows, already listed
+  }, [focus, scrolls, index, rowH]);
+
   // Arrow keys move along the bars in time order (Tab does too).
   const onKeyDown = (e: React.KeyboardEvent) => {
     const keys: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
@@ -120,9 +138,6 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
         {TICKS.filter((t) => t <= end).map((t) => (
           <line key={t} x1={scale(t)} x2={scale(t)} y1={BOTTOM + 10} y2={BOTTOM + 16} className="axis" />
         ))}
-        {curLinks.map((l) => (
-          <path key={`${l.from}-${l.to}`} className={l.type === "built" || l.type === "fused" ? "lk" : l.type === "against" ? "lk against" : "lk mixed"} d={curve(l.from, l.to)} />
-        ))}
       </svg>
       <ol className="tl-eras" aria-hidden="true">
         {bands.map((b) => {
@@ -137,6 +152,18 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
           <li key={t} style={{ left: scale(t), top: BOTTOM + 22 }}>{yearLabel(t)}</li>
         ))}
       </ol>
+      {/* The rows' window: only scrolls when the rows need more room than the stage has (T102). */}
+      <div
+        ref={win}
+        className={["tl-win", scrolls && "scrolls"].filter(Boolean).join(" ")}
+        style={{ top: SCROLL_TOP, height: BOTTOM + 4 - SCROLL_TOP, width: scrolls ? (hasCard ? X1_CARD + 40 : 1440) : undefined }}
+      >
+      <div className="tl-inner" style={{ height: innerH }}>
+      <svg className="tl-svg tl-lks" aria-hidden="true" style={{ height: innerH }}>
+        {curLinks.map((l) => (
+          <path key={`${l.from}-${l.to}`} className={l.type === "built" || l.type === "fused" ? "lk" : l.type === "against" ? "lk against" : "lk mixed"} d={curve(l.from, l.to)} />
+        ))}
+      </svg>
       <ol className="tl-rows" onKeyDown={onKeyDown} aria-label={words.timelineList}>
         {rows.map((r, i) => {
           const s = r.item, g = geo[i], id = s.id;
@@ -185,6 +212,8 @@ export function TimelineView({ nav, hasCard, tick }: { nav: Nav; hasCard: boolea
           );
         })}
       </ol>
+      </div>
+      </div>
     </div>
   );
 }

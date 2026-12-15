@@ -13,7 +13,8 @@ const read = (f) => JSON.parse(fs.readFileSync(new URL(f, dir), "utf8"));
 const schools = read("schools.json").schools;
 const links = read("links.json").links;
 
-let seed = Number(process.env.SEED ?? 11);
+const FIELD_SEED = { music: 23 }[FIELD] ?? 11;
+let seed = Number(process.env.SEED ?? FIELD_SEED);
 const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
 const norm = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 const ang = (a, b) => (Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) * 180) / Math.PI;
@@ -33,7 +34,12 @@ const L = links.map((l) => {
 // COHESION 50 the 23 kept schools moved 18° on average and every focus re-checked clean (0 past the rim, 0 overlaps,
 // 0 over dots, 0 threads through the title), and each Eastern school's nearest neighbour is another Eastern one.
 // Music (phase 4): its own defaults, so tuning it never touches philosophy's.
-const DEFAULTS = { philosophy: { target: 65, minsep: 42, cohesion: 50 }, music: { target: 60, minsep: 38, cohesion: 55 } }[FIELD] ?? { target: 65, minsep: 42, cohesion: 50 };
+// 15 Dec (phase 5, 49 → 69 genres, T108): 38° can't be met at 69 (the closest pair is about 16°; it stays as a spreading
+// force), and the hubs' pull-in rings were the crowding. A sweep from the checked 49 over TARGET 60–65, MINSEP 32–38,
+// COHESION 50–55, SEED 11/23 and ANCHOR 1–3, with rim-spin over every focus, all 9 groups, 8 turns and the phone:
+// 60 / 38 / 55, SEED 23, ANCHOR 2 gave 0 problems (with the ring-name fallback in spin.ts) and moved the 49 kept genres
+// least (mean 9°, max 27°); 60 / 32 / 55, SEED 11, ANCHOR 1 also gave 0 but moved them more (mean 12°).
+const DEFAULTS = { philosophy: { target: 65, minsep: 42, cohesion: 50, anchor: 1 }, music: { target: 60, minsep: 38, cohesion: 55, anchor: 2 } }[FIELD] ?? { target: 65, minsep: 42, cohesion: 50, anchor: 1 };
 const TARGET = Number(process.env.TARGET ?? DEFAULTS.target), MINSEP = Number(process.env.MINSEP ?? DEFAULTS.minsep);
 let energy = function (P) {
   let e = 0;
@@ -51,7 +57,7 @@ let prev = {};
 try { prev = process.env.FRESH ? {} : read("positions.json"); } catch {}
 const fixed = ids.map((id) => (prev[id] ? toVec(prev[id]) : null));
 const free = ids.map((_, i) => i);
-const ANCHOR = Number(process.env.ANCHOR ?? 1);
+const ANCHOR = Number(process.env.ANCHOR ?? DEFAULTS.anchor);
 // Nothing new to place: keep the checked layout as it is (a content re-import must not move the globe).
 if (!process.env.FRESH && fixed.every(Boolean)) {
   console.log(`${FIELD}/positions.json: all ${ids.length} placed; unchanged (FRESH=1 to re-embed)`);

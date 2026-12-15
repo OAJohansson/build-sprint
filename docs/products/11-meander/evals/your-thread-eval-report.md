@@ -1,7 +1,7 @@
 # Your thread: eval report for the final review (15 Dec)
 
 **PR:** https://github.com/OAJohansson/build-sprint/pull/113. Its base is the phase 5 branch. Retarget it to main once OAJohansson/build-sprint#110 merges.
-**Preview:** https://meander-6p0x4q1j6-mimirswell.vercel.app
+**Preview:** https://meander-cz1ahrlil-mimirswell.vercel.app
 
 **The job:** after a week of exploring, what should I still know, and how would I notice? **The answer:** at most two recall questions a day, taken from what you opened. You mark each one Got it, Partly or Not yet, and those marks decide whether a school is Fading, Still with you or Not asked yet.
 

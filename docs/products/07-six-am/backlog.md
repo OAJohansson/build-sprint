@@ -162,3 +162,4 @@ previous gate is passed. Full detail in `kickoff-source.md`.
 ## For later (Phase 8, 15 Dec)
 - Make's workbench density (knobs, Mentor, mute / solo rows): critic held clutter and feel at 1/2 across rounds 2–5 (T264); a calmer Make is its own phase.
 - Progress dots on Make's Drums tab (kick, clap, hats), each filling when the row passes a closeness bar or is saved: "which drum is next?" (U8 slice 1 test, 15 Dec).
+- "What's left in the top" line in Make's tab bar (chords ✓ · lead – · pads –), filling as rows are saved (U9 slice 2 test, 15 Dec).

@@ -90,3 +90,16 @@ Gaps, most important first:
 4. The timeline label rule changes three times.
 5. The key's wording; "BEFORE 1900" touches its divider and wraps.
 6. The empty left of the timeline when scrolled to the end (lowest priority).
+
+## Slice 2, round 3 (15 Dec): 8/10 (+1)
+
+Clutter 1/2, hierarchy 1/2, legibility 2/2, feel 2/2, copy 2/2 (+1).
+- **Fixed:** the timeline with a card open (no curves); the phone group list; the key; one label rule from 20th-century classical onward.
+- **Still holding clutter and hierarchy at 1:** the resting globe, which waits on the owner ("the single change that gets the slice to 9–10").
+
+Other gaps:
+2. Hover curves from rows out of view land on the wrong row.
+3. "20th-century classical" overflows the left edge, and a dash is left over beside Regional Mexican.
+4. The first band's names still interrupt their bars.
+5. The brass "CLASSICAL" eyebrow on the laptop globe.
+6. The empty left of the timeline at the end of the scroll (lowest priority).

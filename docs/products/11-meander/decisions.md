@@ -219,3 +219,8 @@ Every decision except ops (decision 0026): L-numbers for learning decisions, T-n
 | T186 | 12 Dec | Kept rows have no subline; the topic word sits muted on the same line ("Highlife · Music") | Claude (Founder) | Re-test and critic r4 | Critic: no line per row; tester: say which topic |
 | T187 | 12 Dec | Menu: only the due marker is brass; the current topic shows by its row highlight | Claude (Founder) | Re-test and critic r4 | Critic r4 gap 6 |
 | T188 | 12 Dec | Laptop map line hidden while a school card is open (reverses T179); "Show fewer" also by the group heading | Claude (Founder) | Re-test and critic r4 | Re-test N4, N5 |
+| T189 | 15 Dec | Mixing topics only breaks a tie between questions due the same day | Claude (Founder) | Fix round 2 (engineer) | Mixing had pushed the Fading question out every day (N1) |
+| T190 | 15 Dec | Every question of a Fading school ranks first; the longest-waiting one is asked | Claude (Founder) | Fix round 2 (engineer) | T184 |
+| T191 | 15 Dec | "asks again in N days" on waiting rows is an estimate assuming each day's two are answered; tomorrow's is exact | Claude (Founder) | Fix round 2 (engineer) | Honest enough for a quiet subline |
+| T192 | 15 Dec | The question on top keeps the "Fading" label, so "Fading" can show twice in a row; for the owner's final review | Claude (Founder) | Fix round 2 (engineer) | L174 wording |
+| T193 | 15 Dec | Clicking today's waiting second question brings it to the top | Claude (Founder) | Fix round 2 (engineer) | One question leads at a time |

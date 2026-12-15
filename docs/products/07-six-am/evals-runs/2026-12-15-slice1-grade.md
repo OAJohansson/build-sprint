@@ -109,3 +109,64 @@ SPIKE_DIR=~/sixam-spike python grade_slice1.py app       # scores -> ~/sixam-spi
 Cost: $0 (no paid API). Time: about 20 s per loop per warm browser run (cold 40–60 s with the
 htdemucs download), and about 3 min per loop for `grade_slice1.py` (the lag-aware leak fit). The
 full grade took about 1.5 h of wall time.
+
+## Re-check after 246d941
+
+The fix round was pulled at `c563f95`. Changes: toms move to the hidden rest; the unsure rule gains a
+spectral "muddy" check (claps > 25 % below 1 kHz, hats > 10 % below 2 kHz); the quiet line moves to
+−18 dB; "Bass playing" is off by default on the hat, shaker and ride rows; the drum model loads only
+after htdemucs has done the loop. Same setup as above. WebGPU was real on every model run
+(`apple/metal-3`). The runs were 3 cold, 9 warm (the 5 real loops and the 4 constructed loops),
+5 with `&drums=spike`, 3 in Make and Listen, and 2 without the model (rough and no WebGPU). The
+spike comparison in `grade_slice1.py` now groups the spike's outputs the shipped way
+(`HATS_GROUP=hh,ride,crash`).
+
+| # | Check | Bar | Result after 246d941 | Pass/fail (before → now) |
+|---|---|---|---|---|
+| E1 | Kick | F ≥ 0.90, leak ≤ −15 dB on ≥ 3 / 5 | Unchanged: riesling1 0.977 / −24.9 and riesling2 0.904 / −23.8 pass; tgheer1 0.737 and tgheer2 0.708 fail on F; chardonnay1 (kick+snare) 0.896 / −20.8 reported. Equal to the spike | fail → fail (model limit) |
+| E2 | Claps & snares | F ≥ 0.80, leak ≤ −10 dB where the clap is within 12 dB of the kick | Unchanged: Tgheer 0.949 / −16.7 and 0.958 / −16.9 pass; Riesling 0.479 / −4.7 and 0.262 / +0.2 fail | fail → fail (model limit) |
+| E3 | Hats & shakers | F ≥ 0.70, leak ≤ −6 dB on ≥ 3 / 5 | **3 / 5**: tgheer1 0.777 / −6.7, tgheer2 0.725 / **−6.02** (0.02 dB of margin), chardonnay1 0.824 / −8.5 pass. riesling1 0.961 / +2.9 and riesling2 0.805 / +7.9 fail on bright and low percussion. Matches the spike's outputs grouped the same way (hh+ride+crash) to within 0.02 F and 0.2 dB | **fail → pass** (just) |
+| E4 | Browser = reference | ≥ 40 dB SI-SDR | Computed in Python from the exported parts against the fp32 reference grouped the new way: kick 58.7–60.7, claps 43.3–55.3, hats **46.3–52.2** dB; rest against the reference's toms 9.8–15.2 dB (no bar). **The page's own `__drumsApart.e4()` hook now reads hats −3.6 to 12.2 dB**, because `dev.tsx` still adds toms to the hats reference. That is a stale grader hook, not a product fault | pass → pass (hook needs a fix) |
+| E5 | Speed, no stutter | ≤ 20 s; 0 dropouts | Warm `readyMs` 10.4–11.6 s (9 runs). **Cold** (fresh profile, model loaded after htdemucs): 12.1–12.3 s, of which the split is 10.7–10.8 s and the model load from local disk about 1.3 s. Underruns: **0 in 3 / 3 cold runs over the whole run** (before: 1 in 3) and 0 during the split and hand-over in all 17 model runs. Long tasks during the split: 0 | pass → pass |
+| E6 | Parts sum back | ≤ −30 dB | −120 dB (hook) on all 9 loops. Solo Drums after the hand-over: 1.000 on 3 / 3. Without the rest, the three parts now miss −10.4 to −19.6 dB on the real loops (was −24.6 to −28.5), because the toms went into the rest. See problem 3 | pass → pass |
+| E8 | Make's Original, default bass settings | ≥ 0.9 with the row's part | **Hat / Open hat / Shaker / Ride rows** start with "Bass playing: off" and give **12 / 12 at 1.000** (3 loops). Kick and Clap rows start with the bass on: kick 0.968 / 0.910 / **0.472**, clap 0.973 / **0.581** / 1.000 (tgheer1 / riesling1 / chardonnay1). So 4 / 6 are ≥ 0.9; the misses are the bass masking riesling1's quiet snare and chardonnay1's kick. These are 1.5 s probes, so a sparse bass makes them depend on where the window falls. The routing is right: Listen "Only this" gives 1.000 on kick, claps, hats and drums on 3 / 3 loops, and every row's `original` names the right part. Before the split: "A · Original drums for now" on 3 / 3 | pass on routing; **default kick/clap rows 4 / 6** |
+| E10 | Nothing uploaded | 0 bytes | 983 requests in 19 runs: 0 non-GET, 0 body bytes. Hosts: localhost and Hugging Face (htdemucs) only. The drum model was fetched once per cold profile and 0 times when warm, rough, or without WebGPU | pass → pass |
+| E11 | No WebGPU | bands and "rough" | tgheer2, with `split=rough` and with real Chrome without WebGPU: "Drums rough split", Low / Mid / High band, bands sum exactly, model never requested | pass → pass |
+| E12 | Old work | suite green | `pnpm -F 07-six-am test`: **64 files, 660 tests** (3 new). `tsc` and `eslint` clean. The fix touches only `drum-split.ts`, its test, the worker, `transport.ts` and `make-drums.tsx` | pass → pass |
+| E15 | Honest labels (agent part) | an unsure part says so; no false alarms | **Catches 8 / 10 bad parts** (before: 4 / 11). On the real loops: riesling1 claps (muddy, 33 %), riesling2 claps (32 %), riesling2 hats (13.5 %) and chardonnay1 claps (quiet −18.4 dB, 64 % low; its snare sits in the kick stem) are flagged. **Missed: riesling1 hats** (+2.9 dB leak; bright percussion, 4.6 % low). Constructed loops: no clap → claps flagged (quiet −22.1, muddy 31 %); no kick → kick flagged (quiet −20.0, now 2 dB inside the line); kick only → claps and hats flagged; **no hats → not flagged** ("Hats & shakers" −13 dB, all bright percussion, 3 % low). **False alarms: 0 / 7** real parts that pass their bar, and 0 / 6 normal parts in the constructed loops. Margins: passing claps 13–14 % against 25 %, failing claps 31–33 %; passing hats 1.9–3.5 % against 10 %, failing riesling2 13.5 % | fail → **mostly fixed** (8 / 10, 0 false alarms); the 2 misses are bright percussion that no spectral check can see |
+
+Tgheer's kick (fails E1 on F because of ElecDrum1's quiet once-a-bar hit; leak −21 dB) is still not
+flagged. The rule has no check for the kick, and that hit is 15+ dB down (Faud 0.88–0.91).
+
+### Still failing, and whether it is fixable
+
+Fixable (product or grader code):
+
+1. **Default bass under the Kick and Clap rows (E8).** With "Bass playing" on by default, riesling1's
+   clap row correlates 0.58 with the claps and chardonnay1's kick row 0.47 with the kick, because
+   the bass is louder than the part. *Fix:* duck the bass under A (for example −10 dB under the
+   part's level) instead of a plain on/off, or start the Clap row off as well. Owner listen call (L306).
+2. **Stale E4 hook.** `src/app/dev/drums-apart/dev.tsx` `refs()` still sums `toms` into the hats
+   reference, so `__drumsApart.e4()` reports hats at −3.6 to 12.2 dB. *Fix:* sum `hh + ride + crash`
+   only (one line). Grader-only code.
+3. **The bigger hidden rest drops out on any solo or mute (E6 by ear).** The rest is now −10.6 dB of
+   the drums on Tgheer (was −25.6). It is 62 % clap energy, at −10.5 dB under the claps part, plus
+   35 % of the low tom-like ElecDrum hits. So "Only this" on Claps & snares plays a slightly thinner
+   clap than the full kit, and the ElecDrum toms play in no part alone. The sum is exact and the
+   bars pass. *Options:* fold the toms output into Claps & snares only when it correlates with the
+   snare output (Tgheer), or accept it. Owner's ear.
+4. **Grader-hook race (minor):** `drumsDo.bed(x)` called in the same tick as `drumsDo.open(row)` sets
+   the bed of the row that was open before, because `setBed` closes over the old `open`. This does not
+   affect people, who click the button on the row they see. Only scripted grading trips on it (the
+   bed-off and bed-on sweeps in this re-run are skewed by it; the default sweep is clean).
+
+The model's own limits (no product fix expected):
+
+- E1 Tgheer kick (ElecDrum1 inside the kick) and E2 Riesling's quiet snares under percussion. The
+  numbers are the spike's to within 0.02 F.
+- E3 Riesling hats (bright and low percussion loops land in hh). E3 now passes at 3 / 5, but
+  tgheer2's −6.02 dB has no margin.
+- E15's two misses: bright percussion in "Hats & shakers" is spectrally a hat. Only a part-specific
+  model or an onset-pattern check could catch it, and that is research, not a tweak.
+
+Not re-checked: anything listed as not checked above. Cost: $0. Time: about 50 min of wall time.

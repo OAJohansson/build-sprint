@@ -18,10 +18,16 @@ await page.goto(`http://localhost:3007/dev/drums-apart?loop=${loop}&quiet=1&mode
 await page.waitForSelector('button[aria-label="Play"]');
 await page.click('button[aria-label="Play"]');
 await until(() => window.__sixamLab?.drumSplit()?.state === "splitting");
-await lab(() => { const d = window.__sixamLab.drumsDo; d.open("kick"); d.ab("a"); d.bed(false); });
+await lab(() => { const d = window.__sixamLab.drumsDo; d.open("kick"); d.ab("a"); });
 await wait(400);
 out.before = { original: await lab(() => window.__sixamLab.drums()?.original), labels: (await lab(() => window.__sixamLab.labels())).filter((x) => x.startsWith("A ·")), probe: await lab(() => window.__sixamLab.probe(1.5)), state: await lab(() => window.__sixamLab.drumSplit()?.state) };
 await until(() => window.__sixamLab.drumSplit()?.state === "ready");
+// First pass: each row with its default "Bass playing" (never touched), then bed off and on.
+for (const row of ["kick", "clap", "hat", "ohat", "perc", "ride"]) {
+  await lab((r) => { const d = window.__sixamLab.drumsDo; d.open(r); d.ab("a"); }, row);
+  await wait(400);
+  out.rows[`${row}@default`] = { original: await lab(() => window.__sixamLab.drums()?.original), bed: await lab(() => [...document.querySelectorAll("button")].find((b) => /^Bass playing/.test(b.innerText))?.innerText ?? null), probe: await lab(() => window.__sixamLab.probe(1.5)) };
+}
 for (const bed of [false, true]) for (const row of ["kick", "clap", "hat", "ohat", "perc", "ride"]) {
   await lab(([r, b]) => { const d = window.__sixamLab.drumsDo; d.open(r); d.ab("a"); d.bed(b); }, [row, bed]);
   await wait(400);

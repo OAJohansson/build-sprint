@@ -2,7 +2,7 @@
 in-browser htdemucs drums -> MDX23C fp16 WebGPU -> Kick / Claps & snares / Hats & shakers), read from the
 page's memory by slice1_browser.mjs into $SPIKE_DIR/out/<loop>/app/<tag>/. Same metrics and truth as
 grade_drumsplit.py (onset F +-30 ms, Faud, lag-aware leak, SI-SDR, contrast). Also scores the spike's
-fp32 MDX23C outputs grouped the app's way (hh+toms+ride+crash) so the "no worse than the spike" clause
+fp32 MDX23C outputs grouped the app's way (HATS_GROUP, default hh,ride,crash since 246d941; was hh,toms,ride,crash) so the "no worse than the spike" clause
 compares like with like, and the inputs of the app's unsure rule (drum-split.ts) per part.
 Run: SPIKE_DIR=~/sixam-spike python grade_slice1.py [tag]   (prints JSON lines, writes out/slice1_<tag>.json)
 """
@@ -56,7 +56,7 @@ def main():
         tr_on = {k: onsets(v) for k, v in gs.items() if k != "nondrum" and np.abs(v).max() > 1e-6}
         o = os.path.join(SPIKE, "out", loop, "A", "mdx23c")
         sp = {p: rd(os.path.join(o, f"{p}.wav"))[:n] for p in ["kick", "snare", "toms", "hh", "ride", "crash"]}
-        spike = {"kick": sp["kick"], "claps": sp["snare"], "hats": sp["toms"] + sp["hh"] + sp["ride"] + sp["crash"], "hh_only": sp["hh"]}
+        spike = {"kick": sp["kick"], "claps": sp["snare"], "hats": sum(sp[k] for k in os.environ.get("HATS_GROUP", "hh,ride,crash").split(",")), "hh_only": sp["hh"]}
         spike_drums = rd(os.path.join(SPIKE, "out", loop, "htdemucs_drums.wav"))[:n]
         r = {"lag_app_drums_vs_truth": lag(app["drums"][:n], drums_true[:n]), "app_drums_vs_spike_drums_sisdr": round(si_sdr(app["drums"][:n], spike_drums), 1),
              "app_drums_vs_true_drums_sisdr": round(si_sdr(app["drums"][:n], drums_true[:n]), 1), "spike_drums_vs_true_drums_sisdr": round(si_sdr(spike_drums, drums_true[:n]), 1),

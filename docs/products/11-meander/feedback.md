@@ -53,3 +53,38 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 | 47 | Owner, phase 3 review | "A good first MVP"; needs a proper sit-down test of the whole thing, then a planning session for the next phase | noted |
 | 48 | Owner, phase 4 review (27 Nov) | Pop and indie are missing from the music map; "what else have we forgotten?" Root cause: the genre list (L45) was picked by the PM and never checked against an outside reference; every eval graded the cards, none graded the list | fixed: audit against 7 outside references, 16 genres added (L59), new eval M8; re-test passed |
 | 49 | Owner, phase 4 review (27 Nov) | Check philosophy the same way: did we miss any big schools, do we cover all the main ones? Same independent coverage check against outside references (M8) | open, next philosophy phase |
+
+## Your thread (numbered Y to stay clear of the main session)
+
+| # | Source | Finding | Status |
+|---|---|---|---|
+| Y1 | User test 12 Dec F1 | "Next from here" shows the answer under an unrevealed question | fixed (89264c1), re-check pending |
+| Y2 | User test F2 | No nudge on the map; the menu entry says nothing is due | fixed (89264c1), re-check pending |
+| Y3 | User test F3 | A just-kept school shows under Fading the next day with its next question | fixed (89264c1), re-check pending |
+| Y4 | User test F4 | A first ask shows under Fading | fixed (89264c1), re-check pending |
+| Y5 | User test F5, critic r3 gap 3 | "asks again next time" / "back tomorrow" on waiting rows | fixed (89264c1), re-check pending |
+| Y6 | User test F6 | Menu subtitle names one topic | fixed (89264c1), re-check pending |
+| Y7 | User test F7, critic gap 4 | Folds can't close; fold row tap area; kept rows lack a topic word | fixed (89264c1), re-check pending |
+| Y8 | User test F8 | Ambiguous music names ("Hardcore") | fixed (89264c1), re-check pending |
+| Y9 | User test F9 | 6 px sideways overflow on phone | fixed (89264c1), re-check pending |
+| Y10 | User test F10 | No closing line after today's two | fixed (89264c1), re-check pending |
+| Y11 | Critic r3 gap 1 | Laptop: the open thread covers the globe's right side; left third empty | fixed (89264c1), re-check pending |
+| Y12 | Critic r3 gap 2 | Scrolled text collides with the fixed title (no top edge) | fixed (89264c1), re-check pending |
+| Y13 | Critic r3 gap 5 | Empty-state thread runs into the card's bottom edge | fixed (89264c1), re-check pending |
+| Y14 | User test value | A "This week you recalled …" line as progress over time | backlog |
+| Y15 | Re-test N1 | Tomorrow's promise breaks; the Fading school is never asked | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y16 | Re-test N2 | After Got it the row reads like Partly ("back tomorrow") | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y17 | Re-test N3, critic r4 gaps 1–3 | Group order jumps; "Not asked yet" label above a live question; faint knot on a first ask | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y18 | Re-test N4 | Map line touches an open card on laptop | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y19 | Re-test N5 | "Show fewer" only at the bottom | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y20 | Critic r4 gaps 4, 6 | Field sublines back on every kept row; a second brass dot in the menu | fixed (73046ef), confirmed by re-test 3 and critic r5 |
+| Y21 | Re-test 3 M1, critic r5 gap 2 | Promised-tomorrow row says "in 5 days"; "this one again" wording | fixed (ee4b09a) |
+| Y22 | Re-test 3 M2 | Partly gives the same gap as Got it | fixed (ee4b09a) |
+| Y23 | Re-test 3 M3 | "moved to Fading" when already there | fixed (ee4b09a) |
+| Y24 | Re-test 3 M4, critic r5 gap 3 | Topic word wraps alone after its dot on phone | fixed (ee4b09a) |
+| Y25 | Critic r5 gap 1 | "Fading" label on the question right above the Fading heading | fixed (ee4b09a) |
+| Y26 | Bank grade 3 (fix A) | 17 questions on Baroque, Classical period, Romantic, 20th-century classical and Regional Mexican drop card titles into sentences ("What grew out of Baroque?") | fixed (a0a1698, 47b7660), re-grade passed |
+| Y27 | Bank grade 3 (fix B) | "Trap (with drill)" and "Psychedelic rock (with prog)" who questions use the short name, but the answers include drill and prog artists | fixed (a0a1698, 47b7660), re-grade passed |
+| Y28 | Bank grade 3 (content) | Classical period "Bursting the frame" recall line misses the point; Deep house "Deep and jacking both" has no subject when asked alone | fixed (a0a1698, 47b7660), re-grade passed |
+| Y29 | Critic r6 gap 1 | "partly", "not yet" and "one more tomorrow" rows not in any screenshot | captured 15 Dec; critic: 10/10 holds, two copy tweaks (Y30) |
+| Y30 | Critic r6 captures | "not yet · one more tomorrow" vs "asks again tomorrow" one row apart; the closing line names one school when two are due tomorrow | in progress |

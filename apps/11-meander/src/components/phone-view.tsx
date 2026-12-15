@@ -6,10 +6,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ledeOf, splitName, traditionOf } from "@/lib/content";
 import { timelineRows } from "@/lib/timeline";
-import { SchoolSections, StepInside, ThinkerSections, ThreadSections } from "./card-parts";
+import { SchoolSections, StepInside, ThinkerSections } from "./card-parts";
+import { ThreadPanel } from "./thread-panel";
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
 import { MenuBar } from "./menu-bar";
+import { RecallLine } from "./recall-line";
 import { MenuButton, SideMenu, TopicButton } from "./side-menu";
 import { stateLabel } from "@/lib/progress";
 import type { Nav } from "./meander";
@@ -71,8 +73,8 @@ export function PhoneView({ nav }: { nav: Nav }) {
   let body: React.ReactNode;
   if (threadOpen) {
     body = (
-      <section className="pcard" style={{ position: "relative" }} aria-label="Your thread">
-        <ThreadSections nav={nav} headingRef={heading} />
+      <section className="pcard yt-pcard" style={{ position: "relative" }} aria-label="Your thread">
+        <ThreadPanel nav={nav} headingRef={heading} phone />
       </section>
     );
   } else if (thinkerData) {
@@ -215,6 +217,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
       </header>
       <MenuBar nav={nav} phone />
       <main>
+        {globe && <RecallLine nav={nav} phone />}
         {globe && (
           <div className={pickedGroup ? "phone-globe picked" : "phone-globe"} ref={globeBox}>
             <div className="spin-phone">

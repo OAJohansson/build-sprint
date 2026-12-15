@@ -87,6 +87,31 @@ export function recallName(f: Field, id: string): string {
   const shorts = new Set(f.schools.map((o) => splitName(o.name).short.toLowerCase()));
   return shorts.has(aside.toLowerCase()) || shorts.has(`${short.toLowerCase()}s`) ? s.name : short;
 }
+/** A genre whose card name is an adjective or era label reads wrong inside a sentence ("What grew out of Baroque?"),
+ * so it gets its sentence form here. A small explicit list, by genre id, since no rule on the name gets these right. */
+const IN_SENTENCE: Record<string, string> = {
+  "baroque-music": "the Baroque",
+  "classical-period-music": "the Classical period",
+  "romantic-music": "Romantic music",
+  "20th-century-classical-music": "20th-century classical music",
+  "regional-mexican-music": "regional Mexican music",
+};
+/** A school's name inside a sentence (questions and fact lines); answer chips keep `recallName`'s card name. */
+function inSentence(f: Field, id: string): string {
+  return IN_SENTENCE[id] ?? inline(recallName(f, id), f.id);
+}
+/** The who question's name: a genre whose card adds a second style ("Trap (with drill)") names both, since its artists
+ * include that style's ("trap and drill"). A first word with only its first letter capital is lowercased, like the
+ * aside; "Hi-NRG" keeps its capitals. */
+function whoName(f: Field, id: string): string {
+  const s = f.getSchool(id);
+  if (!s || f.id !== "music") return inSentence(f, id);
+  const { short, aside } = splitName(s.name);
+  if (!/^with /.test(aside)) return inSentence(f, id);
+  const first = short.split(" ")[0];
+  const lower = /^[A-Z][^A-Z]*$/.test(first) ? short.charAt(0).toLowerCase() + short.slice(1) : short;
+  return `${lower} and ${aside.replace(/^with /, "")}`;
+}
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** A list in a sentence: "A, B and C"; with semicolons when a name has its own "and" ("Socrates and Plato;
  * Epicureanism") or a comma ("A big, costly sound"), so "Rhythm and blues, Rock and roll and Soul music" can't
@@ -134,9 +159,8 @@ const ASK: Record<FieldId, Record<AskWay, { all: (x: string) => string; two: (x:
   },
 };
 
-function factFor(field: FieldId, way: AskWay, x: string, names: string[]): string {
-  const list = listOf(names.map((n) => inline(n, field)));
-  const xi = inline(x, field);
+function factFor(field: FieldId, way: AskWay, xi: string, names: string[]): string {
+  const list = listOf(names);
   const pushed = field === "music" ? "reacted" : "pushed";
   if (way === "both") return `${sentence(xi)} grew out of ${list}, then ${pushed} against ${names.length > 1 ? "them" : "it"}`;
   if (way === "against") return `${sentence(xi)} ${pushed} against ${list}`;
@@ -149,7 +173,7 @@ function factFor(field: FieldId, way: AskWay, x: string, names: string[]): strin
 /** The link question (T168): the first way, roots → against → offspring → opposed-by, with 1 to MAX_ANSWERS answers;
  * if every way has more, the one with the fewest, asked as "Name two". A genre with only fused links asks what it
  * fused with. */
-function linkQuestion(f: Field, id: string, x: string): RecallQuestion | null {
+function linkQuestion(f: Field, id: string, xi: string): RecallQuestion | null {
   const options = WAYS.map((way) => ({ way: way as LinkWay, ls: linksFor(f, id, way) })).filter((o) => o.ls.length > 0);
   if (!options.length) {
     const fused = linksFor(f, id, "fused");
@@ -173,13 +197,12 @@ function linkQuestion(f: Field, id: string, x: string): RecallQuestion | null {
   const both = (pick.way === "against" || pick.way === "roots") && pick.ls.every(({ link }) => link.type === "built-then-against");
   const way: AskWay = both ? "both" : pick.way;
   const two = answers.length > MAX_ANSWERS;
-  const xi = inline(x, f.id);
   return {
     id: `${f.id}:${id}:link`, field: f.id, school: id, kind: "link", order: 0, way: pick.way,
     recall: two ? "two" : "all",
     ask: two ? ASK[f.id][way].two(xi) : ASK[f.id][way].all(xi),
     answers,
-    fact: factFor(f.id, way, x, answers.map((a) => a.text)),
+    fact: factFor(f.id, way, xi, answers.map((a) => (a.school ? inSentence(f, a.school) : a.text))),
   };
 }
 
@@ -191,11 +214,10 @@ const nameable = (t: Theme) => !!t.name && !!t.text && !/\?\s*$/.test(t.name);
 /** Philosophy: "Name one big idea of Stoicism." Any of its themes' names is an answer, and the names show on the card
  * without opening anything. Music: "Name one of Disco's hallmarks." by default; once the reader has opened a hallmark
  * (whose text shows on the card only then), `forReader` asks what that one is about, answered by its own text (S4). */
-function ideaQuestion(f: Field, id: string, x: string): RecallQuestion | null {
+function ideaQuestion(f: Field, id: string, xi: string): RecallQuestion | null {
   const s = f.getSchool(id)!;
   const themes = s.themes.filter(nameable);
   if (!themes.length) return null;
-  const xi = inline(x, f.id);
   const path = (t: Theme) => `${f.id}/schools.json ${id}.themes[${s.themes.indexOf(t)}]`;
   const names: AnswerItem[] = themes.map((t) => ({ text: t.name, detail: firstSentence(t.text), from: path(t), sources: t.sources }));
   const base = { id: `${f.id}:${id}:idea`, field: f.id, school: id, kind: "idea" as const, order: 1 as const, recall: "one" as const };
@@ -238,25 +260,28 @@ function inName(short: string, schoolName: string): boolean {
   return schoolName.toLowerCase().split(/[^\p{L}]+/u).some((w) => w.length >= 4 && w.startsWith(stem));
 }
 
-function whoQuestion(f: Field, id: string, x: string): RecallQuestion | null {
+function whoQuestion(f: Field, id: string): RecallQuestion | null {
   const s = f.getSchool(id)!;
   const people = s.thinkers.map((t) => f.getThinker(t)).filter((t) => !!t);
   const given = people.filter((t) => inName(t.short || t.name, s.name));
   const rest = people.filter((t) => !given.includes(t));
   if (!rest.length) return null;
   const music = f.id === "music";
-  const xi = inline(x, f.id);
+  const xi = whoName(f, id);
+  // the Classical family's who question asks for a composer, not an artist
+  const composers = music && s.family === "classical";
+  const maker = composers ? "a composer" : "an artist";
   const other = given.length ? ` other than ${andList(given.map((t) => t.short || t.name))}` : "";
   return {
     id: `${f.id}:${id}:who`, field: f.id, school: id, kind: "who", order: 2, recall: "one",
-    ask: music ? `Name an artist who shaped ${xi}${other}.` : `Name a thinker of ${xi}${other}.`,
+    ask: music ? `Name ${maker} who shaped ${xi}${other}.` : `Name a thinker of ${xi}${other}.`,
     answers: rest.map((t) => ({
       text: t.name,
       detail: firstSentence(t.summary),
       from: `${f.id}/thinkers.json ${t.id}`,
       sources: t.sources,
     })),
-    fact: `${music ? "Artists" : "Thinkers"} of ${xi}: ${listOf(people.map((t) => t.name))}`,
+    fact: `${music ? (composers ? "Composers" : "Artists") : "Thinkers"} of ${xi}: ${listOf(people.map((t) => t.name))}`,
   };
 }
 
@@ -266,8 +291,8 @@ function whoQuestion(f: Field, id: string, x: string): RecallQuestion | null {
 export function questionsForSchool(f: Field, id: string): RecallQuestion[] {
   const s = f.getSchool(id);
   if (!s) return [];
-  const x = f.id === "music" ? recallName(f, id) : splitName(s.name).short;
-  return [linkQuestion(f, id, x), ideaQuestion(f, id, x), whoQuestion(f, id, x)].filter((q): q is RecallQuestion => !!q);
+  const xi = f.id === "music" ? inSentence(f, id) : inline(splitName(s.name).short, f.id);
+  return [linkQuestion(f, id, xi), ideaQuestion(f, id, xi), whoQuestion(f, id)].filter((q): q is RecallQuestion => !!q);
 }
 
 export function questionsForField(field: FieldId): RecallQuestion[] {

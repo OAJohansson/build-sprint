@@ -504,6 +504,13 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .tl-svg .lk.mixed { stroke-dasharray: 9 4 1.5 4; }
 .tl-eras li { position: absolute; font-size: 12px; line-height: 1.3; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass); opacity: 0.75; }
 .tl-ticks li { position: absolute; transform: translateX(-50%); font-size: 13px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* the rows' window (T102): at rest it is only a frame (nothing clips); with more rows than room it scrolls under the
+   pinned band names and over the pinned axis, its edges fading so a cut row reads as "more" */
+.tl-win { position: absolute; left: 0; width: 1440px; }
+.tl-win.scrolls { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(233, 226, 212, 0.18) transparent;
+  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); }
+.tl-inner { position: relative; }
+.tl-svg.tl-lks { width: 100%; }
 .tb { position: absolute; left: 0; width: 0; height: 0; padding: 0; }
 .tb:active { transform: none; }
 .tb:focus-visible { outline: none; }

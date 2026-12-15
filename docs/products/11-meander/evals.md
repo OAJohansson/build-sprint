@@ -102,8 +102,8 @@ builder. Laptop 1440×900 and phone 390×844.
 | S3 | Drag spins with inertia; a click turns the item to the front; keyboard arrows spin; reduced motion turns inertia off | user-tester | yes, laptop and phone | | |
 | S4 | Phone: dragging the globe never scrolls the page; targets ≥ 44 px | user-tester | yes | | |
 | S5 | Calmer: labels on screen at once on the music globe | script | ≤ 60% of today's | | |
-| S6 | Coverage for the new genres and classical: M8 against at least three outside references | independent grader | no "must add" missing, or logged | | |
-| S7 | New content: M2 shape and M5 accuracy | data-evals | 100%, 0 wrong, ≤ 2% unsupported | | |
+| S6 | Coverage for the new genres and classical: M8 against at least three outside references | independent grader | no "must add" missing, or logged | **pass** (12 Dec) | 18 of 20 kept, 2 folded, both must-adds (bebop, French house) added, L77; `design/phase5/coverage-s6.md` |
+| S7 | New content: M2 shape and M5 accuracy | data-evals | 100%, 0 wrong, ≤ 2% unsupported | **pass** (12 Dec) | 20 of 20 new cards complete (ragtime 2 recordings, T104); 909 claims, 0 wrong, 2 unsupported (0.22%) after fixes and re-grades; 0 invented links; old afrobeat card still 2 recordings (L54). Grade files in git-ignored `.corpus/phase5/out/` |
 | S8 | Timeline from about 1600: pre-1900 band compressed, 1900 onwards as before, no label overlaps | script + user-tester | 0 problems | | |
 | S9 | Philosophy on the new globe: tests pass, 3 schools spot-checked | PM + user-tester | yes | | |
 

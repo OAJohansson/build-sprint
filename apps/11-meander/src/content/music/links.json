@@ -75,6 +75,24 @@
       "sample": false
     },
     {
+      "from": "blues",
+      "to": "psychedelic-rock",
+      "type": "fused",
+      "label": "via British blues bands",
+      "reason": "The Yardbirds, from England's blues scene, helped sound psychedelia's arrival, and blues is listed among psych's origins.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "1965: Formative psychedelic scenes and sounds"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "jazz",
       "to": "rhythm-and-blues",
       "type": "built",
@@ -153,6 +171,96 @@
       "sources": [
         {
           "url": "https://en.wikipedia.org/wiki/Afrobeat",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "jazz",
+      "to": "20th-century-classical-music",
+      "type": "fused",
+      "label": "jazz in concert music",
+      "reason": "Over the 20th century many classical composers took jazz in as an influence, combining its idiom with classical writing.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "Jazz-influenced classical composition"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "jazz",
+      "to": "psychedelic-rock",
+      "type": "fused",
+      "label": "jazz's long jams",
+      "reason": "John Coltrane's records were source material for psychedelic guitarists and others looking to improvise or jam, and jazz is listed among psych's origins.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "1960–1965: Precursors and influences"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "ragtime",
+      "to": "jazz",
+      "type": "built",
+      "label": "rooted in ragtime",
+      "reason": "Ragtime influenced early jazz, which has its roots in blues and ragtime.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Ragtime",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Jazz",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "jazz",
+      "to": "swing-music",
+      "type": "built",
+      "label": "jazz for big bands",
+      "reason": "Swing is a style of jazz that developed in the United States, played by the dance-oriented big bands of the 1930s.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Swing_music",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Jazz",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "jazz",
+      "to": "bebop",
+      "type": "built",
+      "label": "jazz for listening",
+      "reason": "Bebop is a style of jazz from the early to mid-1940s that shifted jazz from danceable popular music towards faster, more challenging musician's music.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Bebop",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Jazz",
           "section": "intro"
         }
       ],
@@ -267,6 +375,24 @@
       "sample": false
     },
     {
+      "from": "american-folk-music-revival",
+      "to": "psychedelic-rock",
+      "type": "built",
+      "label": "via folk rock",
+      "reason": "Bob Dylan's influence was central to folk rock in 1965, and California folk acts followed the Byrds into folk rock, bringing psychedelic influences with them.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "1960–1965: Precursors and influences"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "1965: Formative psychedelic scenes and sounds"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "rhythm-and-blues",
       "to": "rock-and-roll",
       "type": "built",
@@ -317,6 +443,20 @@
       "sample": false
     },
     {
+      "from": "swing-music",
+      "to": "rock-and-roll",
+      "type": "fused",
+      "label": "swing in the mix",
+      "reason": "Rock and roll drew stylistic influences from gospel, jazz, boogie-woogie, jump blues, swing and folk.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Rock_and_roll",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "rock-music",
       "to": "heavy-metal-music",
       "type": "built",
@@ -353,6 +493,56 @@
       "sample": false
     },
     {
+      "from": "rock-music",
+      "to": "j-pop",
+      "type": "built",
+      "label": "1960s rock roots",
+      "reason": "Modern J-pop has roots in traditional Japanese music and in global 1960s pop and rock.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/J-pop",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/J-pop",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "rock-music",
+      "to": "hindi-film-music",
+      "type": "fused",
+      "label": "filmi took in rock",
+      "reason": "From the mid-1960s Indian musicians fused rock with traditional Indian music in filmi songs.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+          "section": "Rock"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "rock-music",
+      "to": "psychedelic-rock",
+      "type": "built",
+      "label": "a mid-1960s rock subgenre",
+      "reason": "Psychedelic rock is a subgenre of rock music that emerged in the mid-1960s.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Rock_music",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "heavy-metal-music",
       "to": "alternative-rock",
       "type": "fused",
@@ -362,6 +552,24 @@
         {
           "url": "https://en.wikipedia.org/wiki/Heavy_metal_music",
           "section": "1990s and early 2000s subgenres and fusions"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "psychedelic-rock",
+      "to": "heavy-metal-music",
+      "type": "built",
+      "label": "psychedelia turned heavy",
+      "reason": "Heavy metal has roots in blues rock, psychedelic rock and acid rock, and psych is seen as a bridge from blues-oriented rock to metal.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Heavy_metal_music",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Psychedelic_rock",
+          "section": "Prog, heavy metal, and krautrock"
         }
       ],
       "sample": false
@@ -485,6 +693,28 @@
       "sample": false
     },
     {
+      "from": "swing-music",
+      "to": "rhythm-and-blues",
+      "type": "built",
+      "label": "from jump swing",
+      "reason": "The exuberant jump swing of the 1940s led to the post-war rise of rhythm and blues, which mixed jump blues, big band swing, gospel, boogie and blues.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Swing_music",
+          "section": "1940s: Decline"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Rhythm_and_blues",
+          "section": "Etymology, definitions and description"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Rhythm_and_blues",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "soul-music",
       "to": "funk",
       "type": "built",
@@ -562,6 +792,20 @@
         {
           "url": "https://en.wikipedia.org/wiki/Soul_music",
           "section": "Beyond"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "soul-music",
+      "to": "deep-house",
+      "type": "fused",
+      "label": "touches of soul",
+      "reason": "Deep house first fused Chicago house with the lush chords of 1980s jazz-funk and touches of soul music.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Deep_house",
+          "section": "intro"
         }
       ],
       "sample": false
@@ -653,6 +897,20 @@
       "sample": false
     },
     {
+      "from": "funk",
+      "to": "french-house",
+      "type": "fused",
+      "label": "P-Funk's influence",
+      "reason": "American P-Funk also shaped the sound of French house.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/French_house",
+          "section": "History and influences"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "disco",
       "to": "house-music",
       "type": "built",
@@ -738,6 +996,70 @@
         {
           "url": "https://en.wikipedia.org/wiki/Contemporary_R%26B",
           "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "disco",
+      "to": "deep-house",
+      "type": "fused",
+      "label": "back to disco's lushness",
+      "reason": "Deep house moved house music back towards the lush, soulful sound of early disco.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Deep_house",
+          "section": "History"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "disco",
+      "to": "eurodance",
+      "type": "built",
+      "label": "rooted in disco",
+      "reason": "Eurodance takes particular influence from disco, alongside Hi-NRG and techno.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Eurodance",
+          "section": "Characteristics"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "disco",
+      "to": "french-house",
+      "type": "fused",
+      "label": "sampled European disco",
+      "reason": "French house is built on samples from late-1970s and early-1980s European disco tracks.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/French_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Disco",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "disco",
+      "to": "hindi-film-music",
+      "type": "fused",
+      "label": "filmi took disco's beat",
+      "reason": "In the early 1980s a South Asian disco scene, sparked by Pakistani singer Nazia Hassan and Indian producer Biddu's 1980 film hit 'Aap Jaisa Koi', brought disco into Bollywood film songs as filmi disco.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+          "section": "Disco"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Disco",
+          "section": "Infobox"
         }
       ],
       "sample": false
@@ -893,6 +1215,24 @@
       "sample": false
     },
     {
+      "from": "dub-music",
+      "to": "trip-hop",
+      "type": "built",
+      "label": "Bristol's dub roots",
+      "reason": "Trip hop began with Bristol's soundsystem DJs, who drew heavily on Jamaican dub.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Trip_hop",
+          "section": "Late 1980s–1991: Origins"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Dub_music",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "hip-hop",
       "to": "reggaeton",
       "type": "fused",
@@ -906,6 +1246,20 @@
         {
           "url": "https://en.wikipedia.org/wiki/Reggaeton",
           "section": "Lyrics and themes"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "cumbia",
+      "to": "reggaeton",
+      "type": "fused",
+      "label": "blended in cumbiatón",
+      "reason": "Cumbiatón is listed among reggaeton's fusion genres; its name joins cumbia and reggaeton.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Reggaeton",
+          "section": "Infobox"
         }
       ],
       "sample": false
@@ -961,6 +1315,66 @@
       "sample": false
     },
     {
+      "from": "hip-hop",
+      "to": "eurodance",
+      "type": "fused",
+      "label": "rap in Eurodance",
+      "reason": "Eurodance fuses late-1980s hip-hop with electronic dance music.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Eurodance",
+          "section": "Characteristics"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "hip-hop",
+      "to": "trip-hop",
+      "type": "fused",
+      "label": "hip-hop slowed down",
+      "reason": "Trip hop is a psychedelic fusion of hip-hop and electronica at slow tempos.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Trip_hop",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Hip-hop",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "hip-hop",
+      "to": "j-pop",
+      "type": "fused",
+      "label": "hip-hop in J-pop",
+      "reason": "In the 2000s hip-hop and contemporary R&B influences started to gain attention in mainstream Japanese pop.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/J-pop",
+          "section": "Japanese hip-hop and urban pop"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "bebop",
+      "to": "hip-hop",
+      "type": "fused",
+      "label": "bebop's rhythmic influence",
+      "reason": "Hip-hop artists such as A Tribe Called Quest and Guru have cited bebop as an influence on their rapping and rhythmic style.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Bebop",
+          "section": "Influence"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "trap-music",
       "to": "electronic-dance-music",
       "type": "fused",
@@ -978,6 +1392,24 @@
         {
           "url": "https://en.wikipedia.org/wiki/Trap_music",
           "section": "2015–2020: mainstream popularity"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "trap-music",
+      "to": "regional-mexican-music",
+      "type": "fused",
+      "label": "corridos took in trap",
+      "reason": "In the 2020s corridos tumbados, also called trap corridos, brought elements of trap and hip-hop into regional Mexican music.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+          "section": "2020s: Global resurgence"
         }
       ],
       "sample": false
@@ -1036,6 +1468,24 @@
         {
           "url": "https://en.wikipedia.org/wiki/Synth-pop",
           "section": "Influence and legacy"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "synth-pop",
+      "to": "j-pop",
+      "type": "fused",
+      "label": "technopop in Japan",
+      "reason": "The Japanese band Yellow Magic Orchestra developed electropop, known in Japan as technopop, and helped pioneer synth-pop, and technopop became a popular J-pop style of the 1970s and 80s.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/J-pop",
+          "section": "Emergence of Japanese rock and electronic music"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/J-pop",
+          "section": "intro"
         }
       ],
       "sample": false
@@ -1127,6 +1577,24 @@
       "sample": false
     },
     {
+      "from": "minimal-music",
+      "to": "ambient-music",
+      "type": "built",
+      "label": "minimalism paved the way",
+      "reason": "Ambient was presaged by minimal music, which shares many of its ideas: repeating patterns or pulses, steady drones and consonant harmony.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Ambient_music",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Ambient_music",
+          "section": "1960s"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "house-music",
       "to": "techno",
       "type": "built",
@@ -1203,6 +1671,96 @@
       "sample": false
     },
     {
+      "from": "house-music",
+      "to": "deep-house",
+      "type": "built",
+      "label": "a soulful house subgenre",
+      "reason": "Deep house emerged in the 1980s as one of the house subgenres, with acid house, that quickly appeared and caught on.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Deep_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/House_music",
+          "section": "1980s: Chicago house, acid house and deep house"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "house-music",
+      "to": "acid-house",
+      "type": "built",
+      "label": "a Chicago house subgenre",
+      "reason": "Acid house is a subgenre of house developed by Chicago DJs around the mid-1980s.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Acid_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/House_music",
+          "section": "1980s: Chicago house, acid house and deep house"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "house-music",
+      "to": "tech-house",
+      "type": "built",
+      "label": "house with techno's edge",
+      "reason": "Tech house is a house subgenre that prominently borrows features from techno.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Tech_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/House_music",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "house-music",
+      "to": "eurodance",
+      "type": "built",
+      "label": "built on Chicago house",
+      "reason": "Eurodance was based on the established Chicago house sound and Belgian new beat.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Eurodance",
+          "section": "Background"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/House_music",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "house-music",
+      "to": "french-house",
+      "type": "built",
+      "label": "house, the French way",
+      "reason": "French house is a style of house music devised by French musicians in the 1990s.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/French_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/House_music",
+          "section": "1990s"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "techno",
       "to": "trance-music",
       "type": "built",
@@ -1234,6 +1792,56 @@
         {
           "url": "https://en.wikipedia.org/wiki/Drum_and_bass",
           "section": "Influences"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "techno",
+      "to": "tech-house",
+      "type": "fused",
+      "label": "techno's beats in house",
+      "reason": "Tech house combined techno's rugged basslines and steely beats with house.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Tech_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Techno",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "techno",
+      "to": "eurodance",
+      "type": "fused",
+      "label": "techno in Eurodance",
+      "reason": "Eurodance combines elements of rap, techno and Eurodisco.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Eurodance",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "acid-house",
+      "to": "trance-music",
+      "type": "built",
+      "label": "grew from acid house",
+      "reason": "Acid house's influence can be heard in trance, which counts it among its origins alongside house and techno.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Acid_house",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Trance_music",
+          "section": "Infobox"
         }
       ],
       "sample": false
@@ -1409,6 +2017,24 @@
       "sample": false
     },
     {
+      "from": "swing-music",
+      "to": "traditional-pop",
+      "type": "built",
+      "label": "swing-era singers",
+      "reason": "The swing era made stars of many popular singers, and swing is listed among traditional pop's origins.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Traditional_pop",
+          "section": "Infobox"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Traditional_pop",
+          "section": "Mid-1940s to mid-1950s: height of popularity"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "rock-and-roll",
       "to": "pop-music",
       "type": "built",
@@ -1484,6 +2110,38 @@
         {
           "url": "https://en.wikipedia.org/wiki/K-pop",
           "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "pop-music",
+      "to": "latin-pop",
+      "type": "built",
+      "label": "pop in Spanish",
+      "reason": "Latin pop is defined mainly as pop music performed in Spanish, one of the pop styles that developed alongside other music styles as pop spread.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Latin_pop",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Pop_music",
+          "section": "International spread and crosspollination"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "pop-music",
+      "to": "j-pop",
+      "type": "built",
+      "label": "1960s pop roots",
+      "reason": "Modern J-pop has roots in traditional Japanese music and in global 1960s pop and rock.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/J-pop",
+          "section": "intro"
         }
       ],
       "sample": false
@@ -1893,6 +2551,20 @@
       "sample": false
     },
     {
+      "from": "post-punk",
+      "to": "trip-hop",
+      "type": "fused",
+      "label": "post-punk's melancholy",
+      "reason": "Trip hop's melancholic sound comes partly from several Bristol acts being inspired by post-punk.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Trip_hop",
+          "section": "Characteristics"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "rock-music",
       "to": "krautrock",
       "type": "built",
@@ -2031,6 +2703,46 @@
       "sample": false
     },
     {
+      "from": "minimal-music",
+      "to": "krautrock",
+      "type": "built",
+      "label": "shaped by minimalism",
+      "reason": "Minimal music influenced experimental rock styles including krautrock, which lists minimalism among its roots.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Minimal_music",
+          "section": "In popular music"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Minimal_music",
+          "section": "Infobox"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Krautrock",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "psychedelic-rock",
+      "to": "krautrock",
+      "type": "built",
+      "label": "blended psychedelic rock",
+      "reason": "Krautrock artists blend psychedelic rock with avant-garde composition and electronic music, and krautrock is listed as a derivative of progressive rock.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Krautrock",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Progressive_rock",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "reggae",
       "to": "dancehall",
       "type": "built",
@@ -2047,7 +2759,7 @@
         },
         {
           "url": "https://en.wikipedia.org/wiki/Dancehall",
-          "section": "Early developments - Early 1970s"
+          "section": "Early developments: Early 1970s"
         }
       ],
       "sample": false
@@ -2065,7 +2777,7 @@
         },
         {
           "url": "https://en.wikipedia.org/wiki/Dancehall",
-          "section": "Early developments - Early 1970s"
+          "section": "Early developments: Early 1970s"
         }
       ],
       "sample": false
@@ -2619,6 +3331,38 @@
       "sample": false
     },
     {
+      "from": "hi-nrg",
+      "to": "acid-house",
+      "type": "built",
+      "label": "began as raw hi-NRG",
+      "reason": "Before the name acid house was introduced, its rawer early tracks were called hi-NRG, and hi-NRG is listed among acid house's origins.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Acid_house",
+          "section": "Origins"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Acid_house",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "hi-nrg",
+      "to": "eurodance",
+      "type": "fused",
+      "label": "Hi-NRG in Eurodance",
+      "reason": "Eurodance takes particular influence from disco, Hi-NRG and techno.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Eurodance",
+          "section": "Characteristics"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "synth-pop",
       "to": "industrial-music",
       "type": "fused",
@@ -2821,6 +3565,24 @@
       "sample": false
     },
     {
+      "from": "acid-house",
+      "to": "hardcore-electronic-dance-music-genre",
+      "type": "built",
+      "label": "rooted in acid house",
+      "reason": "Hardcore counts acid house among its roots: under acid house and Belgium's new beat, EBM (electronic body music, a cold, hard-beating dance style close to industrial) grew harder, and hardcore began from there in late-1980s Belgium.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Hardcore_(electronic_dance_music_genre)",
+          "section": "Infobox"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Hardcore_(electronic_dance_music_genre)",
+          "section": "1980s"
+        }
+      ],
+      "sample": false
+    },
+    {
       "from": "uk-garage",
       "to": "grime-music",
       "type": "built",
@@ -2904,6 +3666,235 @@
         {
           "url": "https://en.wikipedia.org/wiki/Grime_music",
           "section": "Decline"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "baroque-music",
+      "to": "classical-period-music",
+      "type": "built",
+      "label": "grew out of Baroque",
+      "reason": "After a short galant transition, Classical composers swapped Baroque's dense, layered polyphony for a clear melody over chords.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Classical_period_(music)",
+          "section": "intro",
+          "quote": "The classical period falls between the Baroque and Romantic periods"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Classical_period_(music)",
+          "section": "Baroque/Classical transition c. 1750–1760",
+          "quote": "Among the stylistic developments which followed the High Baroque"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Baroque_music",
+          "section": "intro"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Classical_period_(music)",
+          "section": "intro"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "baroque-music",
+      "to": "20th-century-classical-music",
+      "type": "fused",
+      "label": "neoclassicism revived Baroque",
+      "reason": "Between the world wars, neoclassical composers revived the balanced forms of the 17th and 18th centuries; Stravinsky's Pulcinella was built on late-Baroque harmony and rhythm, and his Symphony of Psalms (1930) uses Baroque counterpoint throughout.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "Neoclassicism",
+          "quote": "sought to revive the balanced forms and clearly perceptible thematic processes of the 17th and 18th centuries"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Igor_Stravinsky",
+          "section": "Neoclassical period, 1920–1951",
+          "quote": "Stravinsky fused big band orchestration with Baroque forms and harmonies"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "classical-period-music",
+      "to": "romantic-music",
+      "type": "against",
+      "label": "reacted against Classical",
+      "reason": "Romanticism set itself against the restraint and formality of Classical models, though Romantic music also grew out of Beethoven's work.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Romantic_music",
+          "section": "Background",
+          "quote": "used in opposition to the restraint and formality of Classical models"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Romantic_music",
+          "section": "Early Romantic"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "romantic-music",
+      "to": "20th-century-classical-music",
+      "type": "against",
+      "label": "reacted against Romanticism",
+      "reason": "The century opened in a late Romantic style, but many composers then reacted against post-Romantic styles, and neoclassicism rejected what it saw as late Romanticism's exaggerated gestures.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "History",
+          "quote": "Many composers reacted to the Post-Romantic and Impressionist styles and moved in different directions"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "Neoclassicism",
+          "quote": "in a repudiation of what were seen as exaggerated gestures and formlessness of late Romanticism"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "History",
+          "quote": "At the turn of the century, music was characteristically late Romantic in style"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Romantic_music",
+          "section": "Transition to Modernism"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "20th-century-classical-music",
+      "to": "minimal-music",
+      "type": "built",
+      "label": "grew out of modernism",
+      "reason": "Minimalism began later in the century, and Michael Nyman argues it was both a reaction to, and made possible by, serialism (composing from a fixed order of notes, as in twelve-tone music) and chance-based music.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "intro",
+          "quote": "Minimalism started later in the century and can be seen as a change from the modern to postmodern era"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/20th-century_classical_music",
+          "section": "Minimalism",
+          "quote": "Michael Nyman argues that minimalism was a reaction to and made possible by both serialism and indeterminism"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "ragtime",
+      "to": "20th-century-classical-music",
+      "type": "fused",
+      "label": "took in ragtime",
+      "reason": "Early-20th-century composers took up ragtime: Debussy emulated it in Golliwog's Cake Walk, and Stravinsky wrote Piano-Rag-Music and put a rag in L'Histoire du soldat.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Ragtime",
+          "section": "intro",
+          "quote": "early-20th-century European classical composers such as Erik Satie, Claude Debussy, and Igor Stravinsky"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Ragtime",
+          "section": "Influence on European composers"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "deep-house",
+      "to": "tech-house",
+      "type": "built",
+      "label": "fed into tech house",
+      "reason": "Tech house lists deep house among its roots, often mixing house's soulful, jazzy end with deep or minimal techno.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Deep_house",
+          "section": "Infobox"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Tech_house",
+          "section": "Infobox"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Tech_house",
+          "section": "Characteristics"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "tech-house",
+      "to": "french-house",
+      "type": "built",
+      "label": "fed into French house",
+      "reason": "French house lists tech house among its stylistic roots, alongside house and disco house.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/French_house",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "ragtime",
+      "to": "swing-music",
+      "type": "built",
+      "label": "an early root of swing",
+      "reason": "Dance orchestras that grew out of ragtime moved to smoother rhythms on the way to the big bands of the 1920s and 1930s, and swing lists ragtime among its origins alongside New Orleans jazz and blues.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Swing_music",
+          "section": "Infobox"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Ragtime",
+          "section": "The heyday of ragtime"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Swing_music",
+          "section": "1920s: Roots"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "swing-music",
+      "to": "bebop",
+      "type": "built",
+      "label": "grew out of swing",
+      "reason": "Bebop grew from trends inside swing, such as freer soloists, timekeeping moved to the ride cymbal and richer harmony, worked out by young players from swing bands.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Bebop",
+          "section": "Swing era influences"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Swing_music",
+          "section": "Infobox"
+        }
+      ],
+      "sample": false
+    },
+    {
+      "from": "cumbia",
+      "to": "regional-mexican-music",
+      "type": "fused",
+      "label": "cumbia meets Mexican styles",
+      "reason": "Colombian cumbia was taken up in Mexico and fused with local styles such as northern music, mariachi and band music, giving rise to forms like cumbia norteña.",
+      "sources": [
+        {
+          "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+          "section": "Definitions and variations"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+          "section": "Subgenres and variations"
         }
       ],
       "sample": false

@@ -292,5 +292,125 @@
       "East London, spreading to Birmingham and other British cities"
     ],
     "span": "early 2000s – today"
+  },
+  "baroque-music": {
+    "places": [
+      "Italy first, then the rest of Europe, where new ideas took up to 20 years to catch on"
+    ],
+    "span": "about 1600 – 1750"
+  },
+  "classical-period-music": {
+    "places": [
+      "Italy, Vienna, Mannheim and Paris, centred on Vienna"
+    ],
+    "span": "about 1750 – 1820"
+  },
+  "romantic-music": {
+    "places": [
+      "Europe, with German music at its centre"
+    ],
+    "span": "19th century – early 1900s"
+  },
+  "20th-century-classical-music": {
+    "places": [
+      "Europe and the United States: Debussy in France, Schoenberg in Vienna, Charles Ives in America"
+    ],
+    "span": "1901 – 2000"
+  },
+  "minimal-music": {
+    "places": [
+      "The San Francisco Bay Area, then New York's Downtown scene"
+    ],
+    "span": "late 1950s – today"
+  },
+  "deep-house": {
+    "places": [
+      "Chicago, with parallel scenes in New York, New Jersey and Detroit, then worldwide"
+    ],
+    "span": "mid-1980s – today"
+  },
+  "acid-house": {
+    "places": [
+      "Chicago, then London and Manchester"
+    ],
+    "span": "mid-1980s – today"
+  },
+  "tech-house": {
+    "places": [
+      "England's club nights, with roots in the UK and US (Detroit, Chicago) and Ibiza"
+    ],
+    "span": "late 1980s – today (scene from the mid-1990s)"
+  },
+  "french-house": {
+    "places": [
+      "Paris, France"
+    ],
+    "span": "early 1990s – today"
+  },
+  "eurodance": {
+    "places": [
+      "Frankfurt and the German rave scene, then Belgium, the Netherlands and Italy"
+    ],
+    "span": "late 1980s – today (peak 1992–1995)"
+  },
+  "ragtime": {
+    "places": [
+      "African American communities of the Mississippi Valley, especially St. Louis, and the wider Midwest and South"
+    ],
+    "span": "early 1890s – today"
+  },
+  "swing-music": {
+    "places": [
+      "United States: New York's ballrooms, such as the Savoy and the Roseland, Harlem's Cotton Club, and the Black territory bands of the Southwest, centred on Kansas City"
+    ],
+    "span": "late 1920s – today"
+  },
+  "bebop": {
+    "places": [
+      "United States, centred on Harlem jam sessions in New York, with a Los Angeles scene by 1946"
+    ],
+    "span": "early 1940s – today"
+  },
+  "psychedelic-rock": {
+    "places": [
+      "United States and United Kingdom: San Francisco, Los Angeles and London"
+    ],
+    "span": "mid-1960s – today"
+  },
+  "trip-hop": {
+    "places": [
+      "Bristol, England, out of its soundsystem scene"
+    ],
+    "span": "late 1980s – today"
+  },
+  "regional-mexican-music": {
+    "places": [
+      "Regions across Mexico, plus the Southwestern United States"
+    ],
+    "span": "roots in the 16th–19th centuries – today"
+  },
+  "cumbia": {
+    "places": [
+      "Colombia's Caribbean coast, from Indigenous and Afro-Colombian communities; later Mexico, Peru, Argentina and beyond"
+    ],
+    "span": "colonial times – today"
+  },
+  "latin-pop": {
+    "places": [
+      "Latin America and the Iberian Peninsula, with big US scenes in Miami and New York"
+    ],
+    "span": "1970s – today"
+  },
+  "hindi-film-music": {
+    "places": [
+      "India's Hindi film industry, then all of South Asia and the Indian diaspora"
+    ],
+    "span": "1931 – today"
+  },
+  "j-pop": {
+    "places": [
+      "Japan"
+    ],
+    "span": "1990s – today (roots in the 1960s)"
   }
 }

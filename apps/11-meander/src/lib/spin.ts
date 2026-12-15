@@ -143,12 +143,24 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
     const diags = [[1, 1], [1, -1], [-1, 1], [-1, -1]].sort((p, q) => (q[0] * ox + q[1] * oy) - (p[0] * ox + p[1] * oy)).map(([sx, sy]) => diag(sx, sy));
     const fits = (t: SpinLabel) => t.rect.x >= 4 && t.rect.x + t.rect.w <= W - 4 && inGlobe(t.rect);
     const tries = opts.sidesOnly ? [fits(right) || !fits(left) ? right : left] : [...(n.out && Math.abs(n.out[1]) > Math.abs(n.out[0]) * 0.9 ? [vert[0], side[0], side[1], vert[1]] : [...side, ...vert]), ...diags];
+    // a ring name (L65) whose spots next to its dot are all taken also tries them nudged out, then in, along its spoke:
+    // a hub with 16–18 neighbours (music's jazz, hip-hop, house, disco at 69 genres) has more names than clean spots (T107)
+    if (n.out && !opts.sidesOnly) {
+      const base = tries.slice();
+      for (const k of [12, -12, 24]) {
+        const dx = n.out[0] * k, dy = n.out[1] * k;
+        for (const t of base) tries.push({ left: t.left + dx, top: t.top + dy, text: t.text, rect: { ...t.rect, x: t.rect.x + dx, y: t.rect.y + dy } });
+      }
+    }
     const ok = tries.find((t) =>
       t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
       !taken.some((b) => hit(t.rect, b, 4)) &&
       !fixed.some((b) => hit(t.rect, b, 6)) &&
       !onDot(n, t.rect) && !onLine(t.rect),
-    ) ?? (n.must ? leastBad(n, tries) : undefined);
+    ) ?? (n.must && n.out ? tries.find((t) => // a ring name with no clean spot may cross a thread, never a dot or a name (T107)
+      t.rect.x >= 4 && t.rect.y >= 4 && t.rect.x + t.rect.w <= W - 4 && t.rect.y + t.rect.h <= H - 4 && inGlobe(t.rect) &&
+      !taken.some((b) => hit(t.rect, b, 4)) && !fixed.some((b) => hit(t.rect, b, 6)) && !onDot(n, t.rect),
+    ) : undefined) ?? (n.must ? leastBad(n, tries) : undefined);
     if (ok) { out[n.id] = ok; taken.push(ok.rect); }
   }
   return out;
@@ -160,6 +172,9 @@ export function placeSpinLabels(nodes: SpinLabelIn[], fixed: Box[], C: [number, 
  * any length); returns each one's spot on an ellipse (rx, ry) round C. Pure, so the ring is the same every time.
  * Six or fewer spread almost evenly (slice 1 critic: Existentialism's four bunched low).
  */
+/** More neighbours than this and the pull-in ring uses three radii instead of two. */
+const HUB = 14;
+
 export function pullRing(dirs: { id: string; dx: number; dy: number }[], C: [number, number], rx: number, ry: number): Record<string, { x: number; y: number; out: [number, number] }> {
   const n = dirs.length;
   if (!n) return {};
@@ -177,8 +192,11 @@ export function pullRing(dirs: { id: string; dx: number; dy: number }[], C: [num
   }
   // two neighbours a ring apart when crowded: every other one a little further out
   const out: Record<string, { x: number; y: number; out: [number, number] }> = {};
+  // a hub (more than HUB neighbours: music's jazz, hip-hop, house and disco have 16–18 at 69 genres) steps through three
+  // radii, so names side by side sit a ring apart (T107)
+  const steps = n > HUB ? [1, 1.15, 1.3] : n > 10 ? [1, 1.17] : [1];
   a.forEach((p, i) => {
-    const k = n > 10 && i % 2 ? 1.17 : 1;
+    const k = steps[i % steps.length];
     const c = Math.cos(p.t), s = Math.sin(p.t);
     out[p.id] = { x: C[0] + rx * k * c, y: C[1] + ry * k * s, out: [c, s] };
   });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ERAS, eraOf, makeScale, spanOf, timelineRows, yearLabel, type RawSpan } from "./timeline";
+import { ERAS, MUSIC_ERAS, eraOf, makeScale, spanOf, timelineRows, yearLabel, type RawSpan } from "./timeline";
 
 const TABLE: Record<string, RawSpan> = {
   pre: { from: -600, to: -400 },
@@ -81,5 +81,66 @@ describe("timeline years", () => {
     expect(rows.map((r) => [r.item.id, r.era])).toEqual([["pre", 0], ["sto", 0], ["uti", 3], ["exi", 4]]);
     expect(rows[3].span.roots).toBe(1840);
     expect(timelineRows([], undefined, TABLE)).toEqual([]);
+  });
+});
+
+// L63, eval S8: music runs from 1600, with the years before 1900 in one compressed band.
+describe("music timeline from 1600", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 11, 12, 0));
+  });
+  afterEach(() => vi.useRealTimers());
+  const MUSIC: Record<string, RawSpan> = {
+    baroque: { from: 1600, to: 1750 },
+    romantic: { from: 1820, to: 1910 },
+    blues: { from: 1860, to: "present" },
+    house: { from: 1980, to: "present" },
+    late: { from: 1899, to: 1900 },
+  };
+
+  it("gives 1600–1900 a small share and 1900 onwards nearly all its old room (normal case)", () => {
+    const { scale, bands } = makeScale(0, 1000, undefined, MUSIC_ERAS);
+    expect(bands[0].w).toBeCloseTo(70);
+    expect(scale(1750)).toBeCloseTo(35); // half way through the band
+    expect(scale(1900)).toBeCloseTo(70);
+    expect((1000 - scale(1900)) / 1000).toBeGreaterThan(0.9);
+    // on a 1000 px axis a year before 1900 takes about 0.23 px, a year in the 1980s about 13
+    expect(scale(1980) - scale(1979)).toBeGreaterThan(40 * (scale(1801) - scale(1800)));
+  });
+
+  it("1600 is the axis start; earlier years are held there", () => {
+    const { scale } = makeScale(0, 1000, undefined, MUSIC_ERAS);
+    expect(scale(1600)).toBe(0);
+    expect(scale(1599)).toBe(0);
+    expect(eraOf(1600, MUSIC_ERAS)).toBe(0);
+    expect(eraOf(1000, MUSIC_ERAS)).toBe(0);
+  });
+
+  it("1899 is in the band, 1900 starts Roots, with no jump between them", () => {
+    const { scale } = makeScale(0, 1000, undefined, MUSIC_ERAS);
+    expect(eraOf(1899, MUSIC_ERAS)).toBe(0);
+    expect(eraOf(1900, MUSIC_ERAS)).toBe(1);
+    expect(scale(1899)).toBeLessThan(scale(1900));
+    expect(scale(1900) - scale(1899)).toBeLessThan(1);
+    expect(scale(1901) - scale(1900)).toBeGreaterThan(2); // the band ends, the room opens up
+  });
+
+  it("a present-day span ends at the axis end, this year and next", () => {
+    expect(spanOf("house", undefined, MUSIC)).toMatchObject({ from: 1980, to: 2026, present: true });
+    expect(makeScale(0, 1000, undefined, MUSIC_ERAS).scale(2026)).toBeCloseTo(1000);
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 0, 1)); // just past midnight on New Year
+    expect(spanOf("house", undefined, MUSIC)?.to).toBe(2027);
+    expect(makeScale(0, 1000, undefined, MUSIC_ERAS).scale(2027)).toBeCloseTo(1000);
+  });
+
+  it("a span crossing the band edge starts in it and ends after it; rows go earliest first", () => {
+    const { scale } = makeScale(0, 1000, undefined, MUSIC_ERAS);
+    const rom = spanOf("romantic", undefined, MUSIC)!;
+    expect(scale(rom.from)).toBeLessThan(70);
+    expect(scale(rom.to)).toBeGreaterThan(70);
+    const rows = timelineRows([{ id: "house" }, { id: "blues" }, { id: "late" }, { id: "romantic" }, { id: "baroque" }], undefined, MUSIC, MUSIC_ERAS);
+    expect(rows.map((r) => [r.item.id, r.era])).toEqual([["baroque", 0], ["romantic", 0], ["blues", 0], ["late", 0], ["house", 4]]);
+    expect(timelineRows([], undefined, MUSIC, MUSIC_ERAS)).toEqual([]);
   });
 });

@@ -5,6 +5,8 @@
 // written in the strip; the knob block anchored under them. Nothing is read note by note: the rows are
 // timed to the map's sections. Mine is my FX on top of the drop; A/B "The drop as is" against Mine at
 // the same loudness, the original drums under both by default. No closeness score for FX (T120).
+import { AidMenu } from "./aid-menu";
+import type { AViewProps } from "./make-melody";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { LabTransport, LoopState } from "@/lib/lab/transport";
 import { MakeClient } from "@/lib/make/make-client";
@@ -332,12 +334,13 @@ function FxPreset({ m, row }: { m: FxModel; row: FxRow }) {
 }
 
 /** A/B: the drop as is against my FX on it, at the same loudness, the drums under both (P7); no score (T120). */
-export function FxCheck({ m }: { m: FxModel }) {
+export function FxCheck({ m, view }: { m: FxModel; view: AViewProps }) {
   return (
     <div className={`${s.checkRow} ${s.drCheck}`}>
       <div className={s.abWrap}>
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
-          <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>A · The drop as is</button>
+          {/* Slice 2 (H4): A plays the drop as is, or one listening aid of its melody & FX alone. */}
+          <AidMenu view={view.value} onView={view.set} ready={view.ready} whole="drop as is" aWhole="A · The drop as is" active={m.ab === "a"} onA={() => m.setAb("a")} />
           <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? undefined : "Mine plays once the loop is in memory"}>B · Mine</button>
         </div>
         <span className={s.faint}>same loudness</span>

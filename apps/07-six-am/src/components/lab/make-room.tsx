@@ -33,7 +33,7 @@ import type { Scale } from "@/lib/synths/theory";
 import { Composer, Turn, useEdgeFades, type ThreadTurn } from "./mentor-thread";
 import { Knob } from "@/components/ui/knob";
 import { DrumsLegend, DrumsMiddle, DrumsSaveBar, useShort, type DrumsModel } from "./make-drums";
-import { MelodyCheck, MelodyMiddle, MelodySaveBar, type MelodyModel } from "./make-melody";
+import { MelodyCheck, MelodyMiddle, MelodySaveBar, type AViewProps, type MelodyModel } from "./make-melody";
 import { prettyChord } from "@/lib/make/chords-mine";
 import { MELODY_ON } from "@/lib/make/melody-reader";
 import { FxCheck, FxMiddle, FxSaveBar, type FxModel } from "./make-fx";
@@ -297,6 +297,8 @@ export function useMake(o: MakeOpts) {
 export type MakeModel = ReturnType<typeof useMake>;
 
 type RoomProps = {
+  /** Slice 2 (H4): what A plays on Melody / FX. */
+  view: AViewProps;
   m: MakeModel;
   drums: DrumsModel;
   melody: MelodyModel;
@@ -369,7 +371,7 @@ export function MakeRoom(p: RoomProps) {
               ? <FxMiddle m={p.fx} loop={loop} from={from} playing={p.playing} heardMs={p.heardMs} onJump={p.onJump} />
               : <div className={s.makeEmpty}><p>Make times FX to a loop of the song, held in memory while it plays.</p><button className={s.ghost} onClick={p.onLoopHere}>Loop this section</button></div>}
             <div className={s.grow} />
-            <FxCheck m={p.fx} />
+            <FxCheck m={p.fx} view={p.view} />
           </>
         ) : family === "melody" ? (
           <>
@@ -377,7 +379,7 @@ export function MakeRoom(p: RoomProps) {
               ? <MelodyMiddle m={p.melody} loop={loop} playing={p.playing} heardMs={p.heardMs} from={from} onAsk={p.onAsk} onJump={p.onJump} />
               : <div className={s.makeEmpty}><p>Make works on a loop of the part, held in memory while it plays.</p><button className={s.ghost} onClick={p.onLoopHere}>Loop this section</button></div>}
             <div className={s.grow} />
-            <MelodyCheck m={p.melody} />
+            <MelodyCheck m={p.melody} view={p.view} />
           </>
         ) : family === "drums" ? (
           <>

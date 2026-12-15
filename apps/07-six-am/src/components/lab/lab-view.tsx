@@ -22,7 +22,9 @@ import { chordFacts, chordFactsPlain } from "@/lib/mentor/chord-facts";
 import { conventionalKey } from "@/lib/synths/theory";
 import { HATS_ROW, KICK_ROW, referenceDb } from "@/lib/lab/activity";
 import { measurePart } from "@/lib/lab/measure";
-import { HearChip, Lanes, heardDrumParts, heardParts, isDrumSub, partHear, type Hear, type LaneId } from "./lanes";
+import { HearChip, Lanes, heardAidParts, heardDrumParts, heardParts, parentOf, partHear, type Hear, type LaneId } from "./lanes";
+import { AID_OF, AID_PARTS, isAidPart, type Aid, type AidPart } from "@/lib/lab/aids";
+import { aidOnFor, type AView } from "./aid-menu";
 import type { DrumSub } from "@/lib/lab/drum-split";
 import { siSdr } from "@/lib/lab/drumsep-dsp";
 import { LabNotes, type LabTurn } from "./lab-notes";
@@ -88,6 +90,9 @@ declare global {
     melody?: () => ReturnType<MelodyModel["debug"]> | null;
     /** Slice 3 graders: the FX state and actions (numbers only). */
     fx: () => ReturnType<FxModel["debug"]> | null;
+    /** Phase 8 slice 2 graders (H3, H4): the listening aids' state, what each aid part sends out now (dB), each aid's sum error against the "other" part (dB, −120 = exact), what plays, and the switches. */
+    aids: () => { state: TransportState["aids"]; aid: Aid; view: AView; viewPlays: AidPart[] | "whole"; plays: AidPart[]; levels: Record<AidPart, number>; sum: Record<Aid, number> | null } | null;
+    aidsDo: { aid: (a: Aid) => void; view: (v: AView) => void };
     fxDo: { open: (row: FxRow) => void; preset: (row: FxRow, id: FxPresetId) => void; knob: (row: FxRow, id: FxKnobId, v: number) => void; ab: (x: "a" | "b") => void; bed: (on: boolean) => void; save: (row: FxRow, name?: string) => Promise<void> };
     /** Phase 6 spike graders: read the looped "other" part (in memory) with chord reader A ("dsp") or B ("basic-pitch"); numbers and names only. Null before the loop is in memory. */
     chordsRead: (reader?: ChordsReader) => Promise<(ChordsReport & { loop: { startMs: number; endMs: number }; levelDb: number; lufs: number }) | null>;
@@ -154,6 +159,22 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
   const [chords, setChords] = useState<(string | null)[]>(() => map.chords ?? Array.from({ length: Math.ceil(bars / 8) }, () => null));
   const [levels, setLevels] = useState<(number | null)[][] | null>(() => map.partLevels ?? null);
   const [hear, setHear] = useState<Hear>({ kind: "all" });
+  // Phase 8 slice 2 (H3, H4): Listen's listening aid, and what A plays on Melody / FX (the whole part or one aid part).
+  const [aid, setAidS] = useState<Aid>("held");
+  const [aView, setAView] = useState<AView>("whole");
+  const aidRef = useRef({ aid, aView });
+  const aidsOnRef = useRef<boolean[]>([]);
+  useEffect(() => { aidRef.current = { aid, aView }; }, [aid, aView]);
+  /** Switching the aid drops the other aids' parts from what you hear (they aren't on screen any more). */
+  const onAid = useCallback((a: Aid) => {
+    setAidS(a);
+    setHear((h) => {
+      if (h.kind === "all") return h;
+      const parts = h.parts.filter((x) => !isAidPart(x) || AID_OF[x] === a);
+      return parts.length ? { kind: h.kind, parts } : { kind: "all" };
+    });
+  }, []);
+  const onAidRef = useRef(onAid);
   const [focus, setFocus] = useState<PartName>(() => {
     // Phase 5: ?make=drums opens Make on the drums (graders, links).
     const f = start?.make ?? null;
@@ -305,6 +326,12 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
         plantLeadNote: (bar: number, at: number, midi: number) => melodyRef.current?.plantLeadNote(bar, at, midi) ?? null,
       } : {}),
       fx: () => fxRef.current?.debug() ?? null,
+      aids: () => {
+        const st = t.state.aids, { aid: a, aView: v } = aidRef.current;
+        const on = aidsOnRef.current;
+        return { state: st, aid: a, view: v, viewPlays: v === "whole" || st?.state !== "ready" ? "whole" : [v], plays: AID_PARTS.filter((_, i) => on[i]), levels: t.aidLevels(), sum: t.aidSumDb() };
+      },
+      aidsDo: { aid: (a) => onAidRef.current(a), view: (v) => setAView(v) },
       chordsRead,
       fxDo: {
         open: (row) => fxRef.current?.setOpen(row), preset: (row, id) => fxRef.current?.setPreset(row, id), knob: (row, id, v) => fxRef.current?.setKnob(row, id, v),
@@ -399,6 +426,11 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
   const phase = ts?.phase;
   // Phase 5 drums (P7): A the original drums, B Mine's three rows, the original bass under both.
   const bassOn = family === "bass" && make.isBass;
+  const aidsReady = ts?.aids?.state === "ready";
+  const aidView = mode === "make" && (family === "melody" || family === "fx") && aidsReady && aView !== "whole";
+  const aidsOnKey = (mode === "listen" ? heardAidParts(hear, aid) : aidOnFor(mode === "make" && (family === "melody" || family === "fx") ? aView : "whole")).map(Number).join("");
+  const aidsOn = useMemo(() => [...aidsOnKey].map((c) => c === "1"), [aidsOnKey]);
+  useEffect(() => { aidsOnRef.current = aidsOn; }, [aidsOn]);
   const mineOn = mode === "make" && ((bassOn && make.ab === "b" && make.mineReady) || (family === "drums" && drums.ab === "b" && drums.mineAny && !drums.allOff) || (MELODY_ON && family === "melody" && melody.ab === "b" && melody.mineAny && !melody.allOff) || (family === "fx" && fx.ab === "b" && fx.mineAny));
   useEffect(() => {
     const t = tr.current;
@@ -409,6 +441,9 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
       !drums.wholeKit && drums.split?.state === "ready" && (drums.open === "kick" || drums.open === "clap") ? PART_NAMES.map((id) => (id === "bass" ? BASS_DUCK : 1)) : 1);
     // Slice 2 (P7): A the original "other" part, B Mine's rows, the original drums under both.
     else if (MELODY_ON && mode === "make" && family === "melody") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "other") || (melody.bed && id === "drums")));
+    // shortcut: B's parts are still turned down by fx.partsDb (measured on the whole drop), so with an aid picked B is not exactly loudness-matched to A; measure on the aid part if the owner hears a jump.
+    // Slice 2 of Phase 8 (H4): with a listening aid picked for A, FX plays that aid of the melody & FX alone (the drums under it when on), on A and B.
+    else if (mode === "make" && family === "fx" && aidView) t.setParts(PART_NAMES.map((id) => id === "other" || (fx.bed && id === "drums")), mineOn ? Math.pow(10, fx.partsDb / 20) : 1);
     // Slice 3 (P7): A the drop as is (its parts, the drums when the bed is on); B the same with Mine's FX
     // on top, the parts turned down with the FX so B is as loud as A.
     else if (mode === "make" && family === "fx") t.setParts(PART_NAMES.map((id) => id !== "drums" || fx.bed), mineOn ? Math.pow(10, fx.partsDb / 20) : 1);
@@ -418,8 +453,10 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
     // drum row plays that row's own part (the whole drums until they are split, which it says).
     // L318: "Whole kit" puts A back on all the drums (and B on all your rows).
     t.setDrumParts(mode === "listen" ? heardDrumParts(hear) : mode === "make" && family === "drums" && !drums.wholeKit ? ORIGINAL_OF[drums.open].map((x) => x) : [true, true, true]);
+    // H3, H4: inside the "other" part, Listen plays the chosen aid's parts heard; Make's A on Melody / FX the chosen view.
+    t.setAidParts(aidsOn);
     t.setMineOn(mineOn);
-  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open, drums.split?.state, drums.wholeKit]);
+  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open, drums.split?.state, drums.wholeKit, aidsOn, aidView]);
 
   const onPlay = useCallback(() => {
     const t = tr.current;
@@ -448,7 +485,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
     const cur = hear.kind === "only" ? hear.parts : [];
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : add ? [...cur, id] : [id];
     setHear(next.length ? { kind: "only", parts: next } : { kind: "all" });
-    const part: PartName = isDrumSub(id) ? "drums" : id; // a drum part's notes are the drums'
+    const part: PartName = parentOf(id) ?? (id as PartName); // a finer part's notes are its part's
     if (!cur.includes(id)) { setFocus(part); setFxPicked(false); } // the focus part is the last part heard "only" (T87)
     if (!cur.includes(id) && part !== focus) { setOpenBar(null); setAsking(null); } // its own dots: close the card
   }, [hear, focus]);
@@ -656,6 +693,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
             onOnly={onOnly} onMute={onMute} onSeek={onSeek} bar={pos.bar} loop={loop} onLoop={onLoop}
             catching={!!ts?.catching} dimmed={!ready}
             drums={ts?.drums ?? null} loopFilling={ts?.loop?.state === "filling"} onOnlySub={onOnly} onMuteSub={onMute}
+            aids={ts?.aids ?? null} aid={aid} onAid={onAid}
             overlay={(
               <LabNotes bars={bars} turns={focusTurns} partName={PART_LABEL[focus]} playheadBar={pos.bar}
                 openBar={openBar} setOpenBar={setOpenBar} asking={asking} setAsking={setAsking}
@@ -665,7 +703,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start }
             )} />
         </div>
       ) : (
-        <MakeRoom m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
+        <MakeRoom view={{ value: aView, set: setAView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
           chords={chords} levels={levels} heardMs={heardMsFn} status={status} ready={ready} playing={!!ts?.playing}
           bar={pos.bar} turns={focusTurns} onAsk={onAsk} onRetry={onRetry} onSeek={onSeek} onJump={onJump} onLoopHere={loopHere} onBass={() => setFocus("bass")}
           busy={focusTurns.some((x) => !x.answer && !x.error)} note={usageNote} />

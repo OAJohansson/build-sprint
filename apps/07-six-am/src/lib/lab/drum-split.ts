@@ -169,10 +169,10 @@ export function bandSplit(left: Float32Array, right: Float32Array, rate: number)
   return [low, mid, high];
 }
 
-type Coef = { b0: number; b1: number; b2: number; a1: number; a2: number };
+export type Coef = { b0: number; b1: number; b2: number; a1: number; a2: number };
 
 /** RBJ cookbook low- or high-pass, Q = 1/√2 (Butterworth). */
-function biquad(kind: "lp" | "hp", f: number, rate: number): Coef {
+export function biquad(kind: "lp" | "hp", f: number, rate: number): Coef {
   const w = (2 * Math.PI * f) / rate, c = Math.cos(w), al = Math.sin(w) / (2 * Math.SQRT1_2);
   const a0 = 1 + al;
   const b1 = kind === "lp" ? 1 - c : -(1 + c);
@@ -191,7 +191,7 @@ function run(x: Float32Array, k: Coef, out: Float32Array, reverse: boolean) {
   }
 }
 
-function filtfilt(x: Float32Array, k: Coef): Float32Array<ArrayBuffer> {
+export function filtfilt(x: Float32Array, k: Coef): Float32Array<ArrayBuffer> {
   const a = new Float32Array(x.length), b = new Float32Array(x.length);
   run(x, k, a, false);
   run(a, k, b, true);

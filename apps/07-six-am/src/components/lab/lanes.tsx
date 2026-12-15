@@ -9,29 +9,39 @@
 import { Fragment, memo, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { PartName } from "@/lib/lab/live";
 import { DRUM_SUBS, SUB_NAMES, roughReason, unsureText, type DrumSub } from "@/lib/lab/drum-split";
-import type { DrumSplitState } from "@/lib/lab/transport";
+import type { AidsState, DrumSplitState } from "@/lib/lab/transport";
+import { AIDS, AIDS_TIP, AID_NAMES, AID_OF, AID_PARTS, AID_PART_NAMES, AID_TIPS, PARTS_OF, isAidPart, type Aid, type AidPart } from "@/lib/lab/aids";
 import { chordCells, type LabPart, type LabSection } from "@/lib/lab/view";
 import { BARS_PER_CHORD } from "@/lib/lab/chords";
 import { laneBlocks } from "@/lib/lab/activity";
 import s from "./lab.module.css";
 
-/** A lane you can hear alone or mute: one of the four parts, or one of the drums' finer parts (Phase 8). */
-export type LaneId = PartName | DrumSub;
+/** A lane you can hear alone or mute: one of the four parts, one of the drums' finer parts (Phase 8), or a Melody & FX listening aid's part (slice 2). */
+export type LaneId = PartName | DrumSub | AidPart;
 export const isDrumSub = (id: LaneId): id is DrumSub => (DRUM_SUBS as readonly string[]).includes(id);
+/** The part a finer lane belongs to (drums or other), or null for a part itself. */
+export const parentOf = (id: LaneId): PartName | null => (isDrumSub(id) ? "drums" : isAidPart(id) ? "other" : null);
 /** What you hear (L177): everything, only some lanes (headphones), or everything without some. */
 export type Hear = { kind: "all" } | { kind: "only"; parts: LaneId[] } | { kind: "mute"; parts: LaneId[] };
-/** Whether a lane is heard: a drum part heard alone keeps Drums on; Drums alone keeps all its parts on. */
+/** Whether a lane is heard: a finer part heard alone keeps its part on; a part alone keeps all its finer parts on. */
 export const isHeard = (h: Hear, id: LaneId) => {
   if (h.kind === "all") return true;
-  if (h.kind === "only") return h.parts.includes(id) || (id === "drums" && h.parts.some(isDrumSub)) || (isDrumSub(id) && h.parts.includes("drums"));
-  return !h.parts.includes(id) && !(isDrumSub(id) && h.parts.includes("drums"));
+  const up = parentOf(id);
+  if (h.kind === "only") return h.parts.includes(id) || h.parts.some((x) => parentOf(x) === id) || (up !== null && h.parts.includes(up));
+  return !h.parts.includes(id) && !(up !== null && h.parts.includes(up));
 };
 export const heardParts = (h: Hear, ids: LaneId[]) => ids.map((id) => isHeard(h, id));
 /** What you hear by the four parts (for the Mentor): a drum part heard alone counts as Drums; a muted one doesn't mute Drums. */
 export const partHear = (h: Hear): { kind: "all" } | { kind: "only" | "mute"; parts: PartName[] } => {
   if (h.kind === "all") return h;
-  const parts = [...new Set(h.parts.flatMap((id): PartName[] => (isDrumSub(id) ? (h.kind === "only" ? ["drums"] : []) : [id])))];
+  const parts = [...new Set(h.parts.flatMap((id): PartName[] => { const up = parentOf(id); return up ? (h.kind === "only" ? [up] : []) : [id as PartName]; }))];
   return parts.length ? { kind: h.kind, parts } : { kind: "all" };
+};
+/** Which aid parts play inside the "other" part's gain (AID_PARTS order): only the chosen aid's, as heard. */
+export const heardAidParts = (h: Hear, aid: Aid) => {
+  const mine = PARTS_OF[aid];
+  const alone = h.kind === "only" && !h.parts.includes("other") && h.parts.some((x) => mine.includes(x as AidPart));
+  return AID_PARTS.map((p) => mine.includes(p) && (alone ? h.parts.includes(p) : h.kind === "mute" ? !h.parts.includes(p) : true));
 };
 /** Which drum parts play (kick, claps, hats) inside the drums part's gain. */
 export const heardDrumParts = (h: Hear) => {
@@ -51,7 +61,7 @@ const MuteIcon = () => (
 /** The chip by Play while you're not hearing everything: "Only Bass ×" / "Bass muted ×". */
 export function HearChip({ hear, parts, rough, onClear }: { hear: Hear; parts: LabPart[]; rough?: boolean; onClear: () => void }) {
   if (hear.kind === "all") return null;
-  const names = hear.parts.map((id) => (isDrumSub(id) ? SUB_NAMES[rough ? "bands" : "model"][id] : parts.find((p) => p.id === id)?.name ?? id)).join(", ");
+  const names = hear.parts.map((id) => (isDrumSub(id) ? SUB_NAMES[rough ? "bands" : "model"][id] : isAidPart(id) ? AID_PART_NAMES[id] : parts.find((p) => p.id === id)?.name ?? id)).join(", ");
   const text = hear.kind === "only" ? `Only ${names}` : `${names} muted`;
   return (
     <span className={s.hearChip}>
@@ -65,7 +75,7 @@ export function HearChip({ hear, parts, rough, onClear }: { hear: Hear; parts: L
 const LABEL = 280;
 const PART_ORDER: PartName[] = ["drums", "bass", "other", "vocals"];
 /** Round 6 copy (draft): each lane name's tip, what the lane holds in plain words. */
-const LANE_TIPS: Record<LaneId, string> = {
+const LANE_TIPS: Record<PartName | DrumSub, string> = {
   drums: "The whole kit. Drums are split only inside the loop. Move the loop to split another part.",
   kick: "The low thump on the beat.", claps: "The hits on 2 and 4.", hats: "Hi-hats, shakers and rides: all the high sounds together.",
   bass: "The low line.", other: "Chords, leads, pads and effects.", vocals: "Singing and chops.",
@@ -133,8 +143,12 @@ type LanesProps = {
   /** Phase 8: the loop's drum split (null without a loop in memory), and whether the loop is filling. */
   drums: DrumSplitState | null;
   loopFilling: boolean;
-  onOnlySub: (id: DrumSub, add?: boolean) => void;
-  onMuteSub: (id: DrumSub) => void;
+  onOnlySub: (id: DrumSub | AidPart, add?: boolean) => void;
+  onMuteSub: (id: DrumSub | AidPart) => void;
+  /** Slice 2 (H3): the loop's listening aids (null without a loop in memory), the chosen aid and its switch. */
+  aids: AidsState | null;
+  aid: Aid;
+  onAid: (a: Aid) => void;
 };
 
 export const Lanes = memo(function Lanes(p: LanesProps) {
@@ -169,7 +183,7 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
   const on = heardParts(p.hear, p.parts.map((x) => x.id));
   const head = <i className={s.playhead} data-catching={p.catching ? "" : undefined} style={{ left: "var(--ph, 0%)" }} />;
   return (
-    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
+    <div className={s.grid} data-lab-grid data-disabled={p.dimmed ? "" : undefined} style={{ gridTemplateColumns: `${LABEL}px minmax(0,1fr)`, gridTemplateRows: `46px 26px ${p.parts.map((x) => (x.id === "drums" ? "minmax(56px, 1fr) repeat(3, 44px)" : x.id === "other" ? `minmax(56px, 1fr) 40px repeat(${PARTS_OF[p.aid].length}, 44px)` : "minmax(56px, 1fr)")).join(" ")}` } as CSSProperties}>
       <div className={s.corner} />
       <div ref={ruler} className={s.ruler} onClick={seekAt} role="slider" tabIndex={0} aria-label="Playhead, bar" aria-valuemin={1} aria-valuemax={bars} aria-valuenow={Math.floor(p.bar)}
         onKeyDown={(e) => {
@@ -200,10 +214,14 @@ export const Lanes = memo(function Lanes(p: LanesProps) {
       {p.parts.map((x, i) => (
         <Fragment key={x.id}>
           <Lane x={x} levels={p.levels?.[PART_ORDER.indexOf(x.id)] ?? null} on={on[i]} focus={p.focus === x.id} hear={p.hear} onOnly={p.onOnly} onMute={p.onMute} loop={p.loop} pct={pct} w={w} seekAt={seekAt} head={head}
-            status={x.id === "drums" ? <DrumsStatus d={p.drums} filling={p.loopFilling} /> : null}
+            status={x.id === "drums" ? <DrumsStatus d={p.drums} filling={p.loopFilling} /> : x.id === "other" ? <AidsStatus a={p.aids} filling={p.loopFilling} /> : null}
             overlay={p.focus === x.id ? p.overlay : null} />
           {x.id === "drums" && DRUM_SUBS.map((id) => (
             <SubLane key={id} id={id} drums={x} d={p.drums} filling={p.loopFilling} hear={p.hear} loop={p.loop} pct={pct} w={w} seekAt={seekAt} head={head} onOnly={p.onOnlySub} onMute={p.onMuteSub} />
+          ))}
+          {x.id === "other" && <AidSwitch aid={p.aid} onAid={p.onAid} head={head} />}
+          {x.id === "other" && PARTS_OF[p.aid].map((id) => (
+            <AidLane key={id} id={id} other={x} a={p.aids} filling={p.loopFilling} hear={p.hear} loop={p.loop} pct={pct} w={w} seekAt={seekAt} head={head} onOnly={p.onOnlySub} onMute={p.onMuteSub} />
           ))}
         </Fragment>
       ))}
@@ -281,6 +299,86 @@ function DrumsStatus({ d, filling }: { d: DrumSplitState | null; filling: boolea
  * alone or mutes; an unsure part is dashed and says "unsure" (H5); bands are striped (H8). Outside
  * the loop, a faint dotted outline where the drums play: not split there.
  */
+function AidsStatus({ a, filling }: { a: AidsState | null; filling: boolean }) {
+  if (!a) return filling ? <span className={s.lhStatus}>sorts once looped</span> : null;
+  if (a.state === "splitting") return <span className={s.lhStatus}>sorting the sounds, {Math.round(a.progress * 100)}%</span>;
+  if (a.state === "error") return <Tip text={a.error ?? "The listening aids failed."} underline><span className={s.lhStatus}>couldn’t sort</span></Tip>;
+  return null;
+}
+
+/** H3: "Listening aids" and the one switch that picks the aid (design round 6, 1.4 / 1.5). */
+function AidSwitch({ aid, onAid, head }: { aid: Aid; onAid: (a: Aid) => void; head: ReactNode }) {
+  return (
+    <>
+      <div className={s.lh} data-lh="" data-sub="" data-aids="">
+        <Tip text={AIDS_TIP} underline><span className={s.lhName}>Listening aids</span></Tip>
+      </div>
+      <div className={s.lane} data-sub="" data-aids="">
+        <div className={s.aidSwitch} role="radiogroup" aria-label="Listening aids">
+          {AIDS.map((x) => (
+            <button key={x} type="button" role="radio" aria-checked={aid === x} onClick={() => onAid(x)}>{AID_NAMES[x]}</button>
+          ))}
+        </div>
+        {head}
+      </div>
+    </>
+  );
+}
+
+/**
+ * One part of the chosen listening aid (H3): inside the loop its block fills as the aids are made,
+ * then plays alone or mutes; outside the loop a faint dotted outline (not sorted there).
+ */
+function AidLane({ id, other, a, filling, hear, loop, pct, w, seekAt, head, onOnly, onMute }: {
+  id: AidPart; other: LabPart; a: AidsState | null; filling: boolean; hear: Hear; loop: { from: number; to: number } | null;
+  pct: (b: number) => string; w: (a: number, b: number) => string; seekAt: (e: React.MouseEvent<HTMLElement>) => void; head: ReactNode;
+  onOnly: (id: AidPart, add?: boolean) => void; onMute: (id: AidPart) => void;
+}) {
+  const name = AID_PART_NAMES[id];
+  const ready = a?.state === "ready";
+  const on = isHeard(hear, id);
+  const only = hear.kind === "only" && hear.parts.includes(id);
+  const muted = hear.kind === "mute" && hear.parts.includes(id);
+  const silent = ready && (a.levelsDb?.[id] ?? 0) < -45;
+  const outside = other.blocks.flatMap((b) => {
+    if (!loop) return [b];
+    const parts: { from: number; to: number }[] = [];
+    if (b.from < loop.from) parts.push({ from: b.from, to: Math.min(b.to, loop.from) });
+    if (b.to > loop.to) parts.push({ from: Math.max(b.from, loop.to), to: b.to });
+    return parts;
+  });
+  const progress = ready ? 1 : a?.state === "splitting" ? a.progress : 0;
+  return (
+    <>
+      <div className={s.lh} data-lh="" data-sub="" data-aid={AID_OF[id]} data-st={on ? "on" : "dim"} style={{ "--c": other.color } as CSSProperties}>
+        <div className={s.lhTop}>
+          <Tip text={AID_TIPS[id]}><span className={s.lhName}>{name}</span></Tip>
+          <HearControls name={name} only={only} muted={muted} disabled={!ready} onOnly={(add) => onOnly(id, add)} onMute={() => onMute(id)} />
+        </div>
+      </div>
+      <div className={s.lane} data-sub="" data-st={on ? "on" : "dim"} onClick={seekAt}>
+        {loop && <i className={s.loopShade} style={{ left: pct(loop.from), width: w(loop.from, loop.to) }} />}
+        <div className={s.subs}>
+          <div className={s.subRow}>
+            {outside.map((b) => (
+              <span key={b.from} className={s.unsplit} title="Not sorted here yet. Move the loop." style={{ left: pct(b.from), width: w(b.from, b.to) }} />
+            ))}
+            {loop && !a && (
+              <span className={s.unsplit} title={filling ? "Sorted once the loop is in memory." : "Not sorted here yet. Move the loop."} style={{ left: pct(loop.from), width: w(loop.from, loop.to) }} />
+            )}
+            {loop && a && (
+              <span className={s.splitBlock} data-silent={silent ? "" : undefined} data-ready={ready ? "" : undefined}
+                title={ready ? (silent ? `${name}: next to nothing here` : `${name}, bars ${loop.from}–${loop.to - 1} (a listening aid)`) : "Sorting: the loop keeps playing"}
+                style={{ left: pct(loop.from), width: w(loop.from, loop.to), "--c": other.color, "--fill": `${Math.round(progress * 100)}%` } as CSSProperties} />
+            )}
+          </div>
+        </div>
+        {head}
+      </div>
+    </>
+  );
+}
+
 function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOnly, onMute }: {
   id: DrumSub; drums: LabPart; d: DrumSplitState | null; filling: boolean; hear: Hear; loop: { from: number; to: number } | null;
   pct: (b: number) => string; w: (a: number, b: number) => string; seekAt: (e: React.MouseEvent<HTMLElement>) => void; head: ReactNode;

@@ -6,6 +6,7 @@
 // the rows' read notes with the poly synth, at the original's loudness; A/B against the original
 // "other" part with the original drums under both by default (P7). The part is read off the main
 // thread from a copy the worker zeroes (C2). Save saves the open row ("Save chords").
+import { AidMenu, type AView } from "./aid-menu";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { LabTransport, LoopState } from "@/lib/lab/transport";
 import { MakeClient } from "@/lib/make/make-client";
@@ -751,13 +752,14 @@ function MelodyPreset({ m, row }: { m: MelodyModel; row: MelodyRow }) {
 }
 
 /** A/B at the same loudness, the drums under both (P7), the open row's closeness (L233). */
-export function MelodyCheck({ m }: { m: MelodyModel }) {
+export function MelodyCheck({ m, view }: { m: MelodyModel; view: AViewProps }) {
   const off = !!m.read?.d.rows[m.open].doubtful && !m.anyway.includes(m.open);
   return (
     <div className={`${s.checkRow} ${s.drCheck}`} data-sticky-ab="">
       <div className={s.abWrap}>
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
-          <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>A · Original melody</button>
+          {/* Slice 2 (H4): A plays the chosen view of the original, from the menu by it. */}
+          <AidMenu view={view.value} onView={view.set} ready={view.ready} whole="melody & FX" aWhole="A · Original melody" active={m.ab === "a"} onA={() => m.setAb("a")} />
           <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? undefined : "Mine plays once the loop is read"}>B · Mine</button>
         </div>
         {/* M-F3: with every row off there is nothing to hear on B; say why next to it. */}
@@ -786,3 +788,6 @@ export function MelodySaveBar({ m }: { m: MelodyModel }) {
     </div>
   );
 }
+
+/** Slice 2: what A plays on Melody / FX (the whole part or one aid part), shared by both families. */
+export type AViewProps = { value: AView; set: (v: AView) => void; ready: boolean };

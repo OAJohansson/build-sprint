@@ -806,7 +806,6 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
             : <button className={s.ghost} onClick={() => m.suggestNow(row)} disabled={m.suggesting !== null}
               title="Places gold ticks where the knobs come closest to the original, and names a starting sound that gets clearly closer; it never turns a knob">{m.suggesting === row ? "Suggesting…" : `Suggest for ${rowTitle(row)}`}</button>}
           {/* CR2-2: with A/B in the one bottom bar, the original bass under both sits here. */}
-          <button className={s.ghost} aria-pressed={m.wholeKit} onClick={() => m.setWholeKit(!m.wholeKit)} title="A plays all the original drums and B all your rows, instead of just this row on each side">{m.wholeKit ? "Whole kit: on" : "Whole kit: off"}</button>
           <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original bass under both A and B, so you judge the drums in the groove">{m.bed ? "Bass playing: on" : "Bass playing: off"}</button>
         </div>
       )}
@@ -885,15 +884,16 @@ function OriginalButton({ m, row }: { m: DrumsModel; row: Row }) {
   const a = m.wholeKit ? { part: "drums", word: null, tip: "All the original drums: Whole kit is on.", plays: "drums" as const } : originalLabel(row, m.split);
   // U8-9: a brief colour fade when "for now" becomes the row's part (CSS; none under reduced motion).
   const ready = m.split?.state === "ready";
-  const [flash, setFlash] = useState<{ was: boolean; on: boolean }>({ was: ready, on: false });
-  if (flash.was !== ready) setFlash({ was: ready, on: ready && !m.wholeKit });
+  // `n` counts the highlights shown (data-highlights, for graders: the fade itself lasts 1.2 s).
+  const [flash, setFlash] = useState<{ was: boolean; on: boolean; n: number }>({ was: ready, on: false, n: 0 });
+  if (flash.was !== ready) setFlash({ was: ready, on: ready && !m.wholeKit, n: flash.n + (ready && !m.wholeKit ? 1 : 0) });
   useEffect(() => {
     if (!flash.on) return;
     const t = setTimeout(() => setFlash((f) => ({ ...f, on: false })), 1300);
     return () => clearTimeout(t);
   }, [flash.on]);
   return (
-    <button data-original="" className={flash.on ? s.justSplit : undefined} aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>
+    <button data-original="" data-highlights={flash.n} data-highlight={flash.on ? "" : undefined} className={flash.on ? s.justSplit : undefined} aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>
       A · Original {a.part}{a.word && <>{" "}<Tip text={a.tip} place="above" underline inButton>{a.word}</Tip></>}
       {!a.word && <span className={s.srOnly}>. {a.tip}</span>}
     </button>
@@ -912,8 +912,11 @@ export function DrumsSaveBar({ m }: { m: DrumsModel }) {
         <OriginalButton m={m} row={row} />
         <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff}
           title={m.rowMode && m.allOff ? "This row has nothing to play yet: tap its hits in, or turn on Whole kit" : allMuted ? "Every row is muted: unmute a row to hear Mine" : m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.rowMode ? "This row of Mine, at the loudness of the original part" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>
-          B · Mine{m.rowMode ? <span className={s.srOnly}>, {rowName(row).toLowerCase()} only</span> : null}</button>
+          {/* U8-13: B names what it plays, like A. */}
+          {m.rowMode ? `B · My ${rowName(row).toLowerCase()}` : "B · Mine"}</button>
       </div>
+      {/* U8-12: Whole kit sits by A / B, always in sight. */}
+      <button className={s.ghost} aria-pressed={m.wholeKit} onClick={() => m.setWholeKit(!m.wholeKit)} title="A plays all the original drums and B all your rows, instead of just this row on each side">{m.wholeKit ? "Whole kit: on" : "Whole kit: off"}</button>
       <span className={s.drScore} title="How close this row's hit measures to the original's (its sound across its own bands, the kick's note, the hats' width): it rises as you follow this row's gold ticks. Numbers only.">
         {/* N3: an off row isn't in Mine; a row filled by ear has nothing to compare with (CR2-3). */}
         {!m.read?.targets[row] ? <>no closeness score for {EAR_WORDS[row].noun}</> : <>closeness <b>{offRow ? "–" : m.rowCloseness?.[row]?.score ?? "–"}</b> / 100</>}

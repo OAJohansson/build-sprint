@@ -802,3 +802,26 @@
 .ctl { width: 52px; gap: 0; }
 .lh[data-sub] { padding-left: 26px; }
 .lh[data-sub] .lhName { margin-right: 0; }
+/* Phase 8 slice 2 (H3): Melody & FX listening aids. One switch over the lane (design 1.4 / 1.5);
+   every aid's rows the same height (T266). */
+.lane[data-aids] { cursor: default; display: flex; align-items: center; padding-left: 12px; }
+.lh[data-aids] { padding-bottom: 0; }
+.aidSwitch { position: relative; z-index: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 999px; background: var(--bg); }
+.aidSwitch button { font: 400 12px var(--f-mono); height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted) !important; cursor: pointer; white-space: nowrap; }
+.aidSwitch button[aria-checked="true"] { background: #2b2622; color: var(--ink) !important; }
+@media (hover: hover) and (pointer: fine) { .aidSwitch button:hover:not([aria-checked="true"]) { color: var(--ink) !important; } }
+.aidSwitch button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* Slice 2: A's view menu on Melody / FX (design 2.5, T265: one fixed three-column grid). */
+.aidMenuWrap { position: relative; display: inline-flex; align-items: center; }
+.ab .aidCaret { padding: 7px 10px 7px 4px; }
+.aidMenu { position: absolute; left: -2px; bottom: calc(100% + 10px); z-index: 40; width: min(600px, calc(100vw - 420px)); padding: 6px; background: #1f1b18; border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+.aidHead { padding: 10px 12px 6px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 12px; color: var(--faint); }
+.aidHead span { color: var(--faint); }
+.aidGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.ab .aidItem, .aidItem { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font: 400 12.5px var(--f-mono); color: var(--ink) !important; cursor: pointer; white-space: normal; }
+.aidItem small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+.ab .aidItem[data-on], .aidItem[data-on] { background: #2b2622; }
+.aidItem:disabled { color: #6f665b !important; cursor: default; }
+.aidItem:disabled small { color: #6f665b; }
+@media (hover: hover) and (pointer: fine) { .aidItem:hover:not(:disabled) { background: #2b2622; } }
+.aidTick { flex: none; width: 12px; color: var(--gold); }

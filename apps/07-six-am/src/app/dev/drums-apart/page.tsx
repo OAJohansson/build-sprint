@@ -14,7 +14,10 @@ import { DrumsApartDev } from "./dev";
 //   &drums=spike   use the spike's own htdemucs drums (out/<loop>/htdemucs_drums.wav) as the drums
 //                  part, the input of the ONNX-CPU reference (E4); default: the app's htdemucs
 //   &split=rough   the no-WebGPU fallback (E11): bands, and the drum model is never fetched
-//   &quiet=1       no sound out (levels and probe still work)   &mode=make&make=drums   open in Make
+//   &quiet=1       no sound out (levels and probe still work)
+//   &mode=make&make=drums|melody|fx   open in Make on that family (bass: &mode=make alone)
+// Slice 2 (H3): the Melody & FX listening aids are made as soon as the loop is in memory; hooks
+// __sixamLab.aids() and __sixamLab.aidsDo.aid("held"|"stereo"|"bands") / .view("whole"|"held"|…).
 //   &pad=8         8 more bars on the map after the loop (no audio there), to see the sub-lanes'
 //                  "not split here" outline outside the loop; don't seek there (there's no Deck)
 export const metadata: Metadata = { title: "Six AM · Drums apart (test loop)" };

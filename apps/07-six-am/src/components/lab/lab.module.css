@@ -126,7 +126,7 @@
 .soon { flex: 1; display: grid; place-items: center; color: var(--muted); font-size: 12.5px; padding: 24px; text-align: center; line-height: 1.7; }
 .soon h2 { margin: 0 0 6px; font: italic 400 24px var(--f-serif); color: var(--ink); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.empty { position: absolute; left: 200px; right: 0; top: 46px; height: 26px; display: flex; align-items: center; padding-left: 10px; font-size: 10.5px; color: var(--faint); pointer-events: none; }
+.empty { position: absolute; left: 280px; right: 0; top: 46px; height: 26px; display: flex; align-items: center; padding-left: 10px; font-size: 10.5px; color: var(--faint); pointer-events: none; }
 
 /* fix pass LS1 */
 .chord[data-unheard] { color: var(--faint); opacity: .5; }
@@ -730,3 +730,52 @@
 .jumpBars button { min-width: 24px; min-height: 24px; top: -4px; padding: 0 4px; text-align: left; border-radius: 4px; }
 @media (hover: hover) and (pointer: fine) { .jumpBars button:not(:disabled):hover { background: rgba(241, 230, 211, .08); } }
 .drBar .saved { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Phase 8 slice 1, Drums apart (design phase8/round6, T265, T266) */
+.lhTop { width: 100%; min-width: 0; }
+.lhName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lhStatus { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.lh[data-sub] { padding-left: 32px; background: #161311; }
+.lh[data-sub]::before { display: none; }
+.lh[data-sub] .lhName { font-weight: 400; font-size: 12.5px; }
+.lane[data-sub] { background: rgba(0,0,0,.12); }
+.lane[data-sub] .subs { inset: 8px 0; }
+/* Mute and "Only this" (round 6): a faint headphone at rest; on hover or focus of the row (its name
+   or its lane) both show; a lit one stays. Fixed width, so names never shift. */
+.ctl { margin-left: auto; display: flex; align-items: center; gap: 2px; flex: none; }
+.muteBtn, .onlyBtn { font: 500 11.5px var(--f-mono); height: 26px; padding: 0 5px; border: 0; border-radius: 5px; background: none; color: var(--muted) !important; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.muteBtn { display: none; }
+.onlyBtn span { display: none; }
+.onlyBtn { opacity: .45; }
+.lh:hover .muteBtn, .lh:focus-within .muteBtn, .lh:has(+ .lane:hover) .muteBtn, .muteBtn[data-lit] { display: inline-flex; }
+.lh:hover .onlyBtn, .lh:focus-within .onlyBtn, .lh:has(+ .lane:hover) .onlyBtn, .onlyBtn[data-lit] { opacity: 1; }
+.lh:hover .onlyBtn span, .lh:focus-within .onlyBtn span, .lh:has(+ .lane:hover) .onlyBtn span, .onlyBtn[data-lit] span { display: inline; }
+.onlyBtn[data-lit], .muteBtn[data-lit] { color: var(--gold) !important; background: rgba(242,177,52,.12); }
+.muteBtn:disabled, .onlyBtn:disabled { cursor: default; opacity: .3 !important; }
+@media (hover: hover) and (pointer: fine) { .muteBtn:hover:not(:disabled), .onlyBtn:hover:not(:disabled) { background: #2b2622; color: var(--ink) !important; } }
+/* Not split here: a faint dotted outline where the drums play outside the loop (T266). */
+.unsplit { position: absolute; top: 0; bottom: 0; border: 1px dotted rgba(241,230,211,.22); border-radius: 2px; cursor: help; }
+/* The split part inside the loop: fills as the split runs, then solid; unsure dashed (H5); rough striped (H8). */
+.splitBlock { --c: var(--gold); --fill: 0%; position: absolute; top: 0; bottom: 0; border-radius: 2px;
+  border: 1px dashed color-mix(in srgb, var(--c) 45%, var(--bg));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, var(--bg)) var(--fill), transparent var(--fill)); }
+.splitBlock[data-ready] { border-style: solid; border-color: color-mix(in srgb, var(--c) 70%, var(--bg)); background: color-mix(in srgb, var(--c) 40%, var(--bg)); }
+.splitBlock[data-ready][data-unsure] { border: 1px dashed var(--ink); }
+.splitBlock[data-ready][data-silent] { opacity: .35; }
+.splitBlock[data-ready][data-rough] { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, var(--bg)) 0 3px, color-mix(in srgb, var(--c) 22%, var(--bg)) 3px 6px); }
+.lane[data-st="dim"] .splitBlock[data-ready] { background: rgba(241,230,211,.05); border-color: rgba(241,230,211,.14); }
+@media (prefers-reduced-motion: no-preference) { .splitBlock { transition: background 200ms linear; } }
+/* Round 6 tooltip: after 500 ms on hover, at once on keyboard focus; over the lane, beside the row's
+   name (T266: never over the next row's name). */
+.tipWrap { display: inline-flex; min-width: 0; }
+.tipWrap[data-line] { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--faint); cursor: help; }
+.tip { position: absolute; z-index: 30; width: max-content; max-width: 300px; padding: 7px 10px; border-radius: 6px; background: #2b2622; border: 1px solid var(--edge); color: var(--ink); font: 400 12px/1.5 var(--f-mono); white-space: normal; text-align: left; text-decoration: none; pointer-events: none; visibility: hidden; opacity: 0; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+.tipWrap[data-place="lane"] .tip { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); }
+.tipWrap[data-place="below"], .tipWrap[data-place="above"] { position: relative; }
+.tipWrap[data-place="below"] .tip { left: 0; top: calc(100% + 10px); }
+.tipWrap[data-place="above"] .tip { left: 0; bottom: calc(100% + 10px); }
+.tipWrap:hover .tip { visibility: visible; opacity: 1; transition: opacity 125ms ease-out 500ms, visibility 0s 500ms; }
+.tipWrap:focus-visible .tip, button:focus-visible .tip { visibility: visible; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tipWrap:hover .tip { transition: visibility 0s 500ms; } }
+/* T266: the hatched row to fill by ear says what to do in it. */
+.tapHint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--faint); pointer-events: none; z-index: 1; }

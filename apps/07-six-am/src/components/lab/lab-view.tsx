@@ -22,7 +22,9 @@ import { chordFacts, chordFactsPlain } from "@/lib/mentor/chord-facts";
 import { conventionalKey } from "@/lib/synths/theory";
 import { HATS_ROW, KICK_ROW, referenceDb } from "@/lib/lab/activity";
 import { measurePart } from "@/lib/lab/measure";
-import { HearChip, Lanes, heardParts, type Hear } from "./lanes";
+import { HearChip, Lanes, heardDrumParts, heardParts, isDrumSub, partHear, type Hear, type LaneId } from "./lanes";
+import type { DrumSub } from "@/lib/lab/drum-split";
+import { siSdr } from "@/lib/lab/drumsep-dsp";
 import { LabNotes, type LabTurn } from "./lab-notes";
 import { MakeRoom, useMake, type Family, type MakeModel } from "./make-room";
 import { asMakeRow, useDrums, type DrumsModel } from "./make-drums";
@@ -75,6 +77,9 @@ declare global {
     family: () => Family; setFamily: (f: Exclude<Family, "vocals">) => void; drums: () => ReturnType<DrumsModel["debug"]> | null;
     drumsDo: { open: (row: MakeRow | DrumRow) => void; preset: (row: MakeRow | DrumRow, id: DrumSoundId) => void; knob: (row: MakeRow | DrumRow, id: DrumKnobId, v: number) => void; suggest: (row: MakeRow | DrumRow) => void; ab: (x: "a" | "b") => void; bed: (on: boolean) => void; playAnyway: (row: MakeRow | DrumRow) => void; save: (row: MakeRow | DrumRow, name?: string) => Promise<void> };
     compareLevels: (part: number) => ReturnType<LabTransport["compareLevels"]>; captureDrums: () => ReturnType<LabTransport["captureDrums"]>;
+    /** Phase 8 slice 1 graders: the drum split, each drum part's level out (kick, claps, hats, rest), what is heard correlated with each looped part, the lane headers and Make's A as read on screen. */
+    drumSplit: () => TransportState["drums"]; drumLevels: () => number[]; probe: (seconds?: number) => Promise<Record<string, number> | null>; labels: () => string[];
+    drumSum: () => ReturnType<LabTransport["drumSumDb"]>; refCheck?: (refs: Partial<Record<DrumSub, Float32Array[]>>) => Record<string, number | null>;
     /** Slice 2 graders: the melody's state and actions (numbers only); unset while MELODY_ON is off (L247). */
     melody?: () => ReturnType<MelodyModel["debug"]> | null;
     /** Slice 3 graders: the FX state and actions (numbers only). */
@@ -109,6 +114,9 @@ const POS_KEY = (id: string) => `07-six-am:lab-pos:${id}`;
 /** Phase 5: the Make family a focus part belongs to (the switch sets the focus; FX has no part of its own). */
 const familyOf = (p: PartName): Family => (p === "bass" ? "bass" : p === "drums" ? "drums" : p === "other" ? "melody" : "vocals");
 const FAMILY_PART: Record<"bass" | "drums" | "melody", PartName> = { bass: "bass", drums: "drums", melody: "other" };
+/** Phase 8 (H4): which drum part Make's Original plays on each row (kick, claps, hats). */
+const SUB_OF_ROW: Record<MakeRow, DrumSub> = { kick: "kick", clap: "claps", hat: "hats", ohat: "hats", perc: "hats", ride: "hats" };
+const ORIGINAL_OF = Object.fromEntries(MAKE_ROWS.map((r) => [r, (["kick", "claps", "hats"] as const).map((x) => x === SUB_OF_ROW[r])])) as Record<MakeRow, boolean[]>;
 const FIRST_LINE = "To split the parts, Six AM plays the song again from SoundCloud in a small window. It never keeps the audio.";
 
 function problemText(e: unknown): string {
@@ -120,7 +128,13 @@ function problemText(e: unknown): string {
   return `The part splitter couldn't start: ${e instanceof Error ? e.message : String(e)}`;
 }
 
-export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean }) {
+/**
+ * Graders' test loop (Phase 8, /dev/drums-apart): Play loads this local 16-bar mix as the loop in
+ * memory instead of opening the Deck; nothing is saved to the map or the Mentor's store.
+ */
+export type LocalLoop = { load: () => Promise<{ mix: Float32Array[]; drums?: Float32Array[] }> };
+
+export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean; local?: LocalLoop; roughSplit?: boolean }) {
   const parts = useMemo(() => labParts(map), [map]);
   const sections = useMemo(() => labSections(map), [map]);
   const bars = map.bars;
@@ -182,10 +196,11 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
     const saved = { chords: map.chords, partLevels: map.partLevels };
     const save = () => {
       clearTimeout(saveTimer);
+      if (local) return; // a test loop's map is made up: never saved
       saveTimer = setTimeout(() => { mentorApi(code).putMap({ ...map, ...saved }).catch(() => {}); }, 8000);
     };
     const t = new LabTransport({
-      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, quiet, deckPath: "/deck",
+      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, quiet, deckPath: "/deck", roughSplit,
       onChange: setTs,
       onChords: (cells) => { setChords(cells); saved.chords = cells; save(); },
       onLevels: (lv) => { setLevels(lv); saved.partLevels = lv; save(); },
@@ -230,6 +245,18 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
         playAnyway: (row) => drumsRef.current?.playAnyway(asMakeRow(row)), save: async (row, name) => { await drumsRef.current?.save(asMakeRow(row), name); },
       },
       compareLevels: (part: number) => t.compareLevels(part), captureDrums: () => t.captureDrums(),
+      // Phase 8 slice 1 graders (E5, E6, E8, E11, E15): the drum split's state, each drum part's level
+      // out now, what is heard correlated with each looped part, and the labels on screen. Numbers and words only.
+      drumSplit: () => t.state.drums,
+      drumLevels: () => t.drumLevels(),
+      probe: (seconds?: number) => t.probe(seconds),
+      drumSum: () => t.drumSumDb(),
+      // Test loop only (E4): SI-SDR of each split part against reference parts the dev page fetched (sandbox audio, numbers out).
+      ...(local ? { refCheck: (refs: Partial<Record<DrumSub, Float32Array[]>>) => Object.fromEntries(Object.entries(refs).map(([k, ref]) => {
+        const est = t.loopDrumPart(k as DrumSub);
+        return [k, est && ref ? Math.round(siSdr(ref, [est.left, est.right]) * 10) / 10 : null];
+      })) } : {}),
+      labels: () => [...document.querySelectorAll<HTMLElement>("[data-lab-grid] [data-lh], [data-original]")].map((e) => e.innerText.replace(/\s+/g, " ").trim()).filter(Boolean),
       // L247: Melody is off this phase, so its grader hooks are not set.
       ...(MELODY_ON ? {
         melody: () => melodyRef.current?.debug() ?? null,
@@ -324,7 +351,7 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
       shelf: (on) => { drumsRef.current?.setShelf(on); makeRef.current?.setShelf(on); },
     };
     return () => { cancelAnimationFrame(raf); clearTimeout(saveTimer); spike?.stop(); t.dispose(); tr.current = null; };
-  }, [map, bpm, origin, bars, code, quiet]);
+  }, [map, bpm, origin, bars, code, quiet, local, roughSplit]);
 
   // S3 Make: the same transport, the same loop; Make's own state survives the switch (T87).
   const title = analysis?.title || map.title || "Untitled";
@@ -336,7 +363,7 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
   useEffect(() => { makeRef.current = make; });
   const drums = useDrums({
     tr, active: mode === "make" && family === "drums", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
-    keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "",
+    keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "", split: ts?.drums ?? null,
   });
   const loopBarsNow = ts?.loop ? { from: Math.round(msToBar(ts.loop.startMs, bpm, origin)), bars: Math.max(1, Math.round(msToBar(ts.loop.endMs, bpm, origin)) - Math.round(msToBar(ts.loop.startMs, bpm, origin))) } : null;
   const melody = useMelody({
@@ -369,8 +396,11 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
     else if (mode === "make" && family === "fx") t.setParts(PART_NAMES.map((id) => id !== "drums" || fx.bed), mineOn ? Math.pow(10, fx.partsDb / 20) : 1);
     else if (mode === "make") t.setParts(PART_NAMES.map((id) => (!mineOn && id === focus) || (bassOn && make.drums && id === "drums")));
     else t.setParts(heardParts(hear, [...PART_NAMES]));
+    // Phase 8 (H2, H4): inside the drums part, Listen plays the drum parts heard; Make's Original on a
+    // drum row plays that row's own part (the whole drums until they are split, which it says).
+    t.setDrumParts(mode === "listen" ? heardDrumParts(hear) : mode === "make" && family === "drums" ? ORIGINAL_OF[drums.open].map((x) => x) : [true, true, true]);
     t.setMineOn(mineOn);
-  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb]);
+  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open]);
 
   const onPlay = useCallback(() => {
     const t = tr.current;
@@ -379,8 +409,9 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
     if (st.phase === "ready") { if (st.playing) t.pause(); else t.play(); return; }
     if (st.phase === "starting") return;
     setProblem(null);
+    if (local) { void t.listenLocal(local.load); return; }
     t.openDeckAndListen().catch((e) => setProblem(problemText(e)));
-  }, []);
+  }, [local]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -393,14 +424,15 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
     return () => window.removeEventListener("keydown", onKey);
   }, [onPlay]);
 
-  const onOnly = useCallback((id: PartName) => {
+  const onOnly = useCallback((id: LaneId) => {
     const cur = hear.kind === "only" ? hear.parts : [];
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
     setHear(next.length ? { kind: "only", parts: next } : { kind: "all" });
-    if (!cur.includes(id)) { setFocus(id); setFxPicked(false); } // the focus part is the last part heard "only" (T87)
-    if (!cur.includes(id) && id !== focus) { setOpenBar(null); setAsking(null); } // its own dots: close the card
+    const part: PartName = isDrumSub(id) ? "drums" : id; // a drum part's notes are the drums'
+    if (!cur.includes(id)) { setFocus(part); setFxPicked(false); } // the focus part is the last part heard "only" (T87)
+    if (!cur.includes(id) && part !== focus) { setOpenBar(null); setAsking(null); } // its own dots: close the card
   }, [hear, focus]);
-  const onMute = useCallback((id: PartName) => {
+  const onMute = useCallback((id: LaneId) => {
     setHear((h) => {
       const cur = h.kind === "mute" ? h.parts : [];
       const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
@@ -459,7 +491,7 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
     const inMake = mode === "make" && family === "bass" ? make.labMake : null;
     // Phase 5: a question asked in Drums, Melody or FX knows the open row, its preset, knobs and ticks.
     const inRow = mode === "make" ? (family === "drums" ? drums.labRow : MELODY_ON && family === "melody" ? melody.labRow : family === "fx" ? fx.labRow : null) : null;
-    const heardNow: LabAsk["hear"] = mode === "make" ? { kind: "only", parts: [focus] } : hear;
+    const heardNow: LabAsk["hear"] = mode === "make" ? { kind: "only", parts: [focus] } : partHear(hear);
     // K10: with a bar open in Make's Chords, its chord goes with the question (names and MIDI only, C2).
     const lc = mode === "make" && MELODY_ON && family === "melody" ? melody.labChord : null;
     const inChord = lc ? { name: lc.name, ...(lc.notes ? { notes: lc.notes } : {}), prev: lc.prev, next: lc.next } : null;
@@ -535,7 +567,9 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
   const model = ts?.model;
   const loading = starting && !!model && !model.ready;
   const pctLoaded = model && model.total ? Math.floor((model.loaded / model.total) * 100) : 0;
-  const status = loading
+  const status = ts?.localPrep !== null && ts?.localPrep !== undefined
+    ? `Splitting the test loop… ${Math.round(ts.localPrep * 100)}%`
+    : loading
     ? `Getting ready… ${model!.downloading ? `${pctLoaded}%` : ""}${model!.downloading && model!.etaS !== null && model!.etaS > 3 ? ` · first time only, about ${Math.round(model!.etaS)} s` : ""}`
     // LS1-N4: a loop's first passes wait at the wrap while the Deck goes back to its start.
     // U6 (user test 12 Nov): in Make the panel says the countdown; the header only says it's filling.
@@ -573,7 +607,7 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
         <div className={s.actions}>
           <div className={s.transport}>
             <button className={s.play} onClick={onPlay} disabled={starting} aria-label={ts?.playing ? "Pause" : "Play"}>{ts?.playing ? "❚❚" : "▶"}</button>
-            {mode === "listen" && <HearChip hear={hear} parts={parts} onClear={() => setHear({ kind: "all" })} />}
+            {mode === "listen" && <HearChip hear={hear} parts={parts} rough={ts?.drums?.method === "bands"} onClear={() => setHear({ kind: "all" })} />}
             <span className={s.clock}>{clockMs(pos.sec * 1000)}{ts?.loop ? " ·" : here ? ` · in ${here.label}` : ""} <small>bar {pos.bar}</small></span>
             <span className={s.status} aria-live="polite">{status}</span>
             {loop && ts?.loop && (
@@ -601,10 +635,11 @@ export function LabView({ map, analysis, code, quiet }: { map: TrackMap; analysi
           <Lanes bars={bars} sections={sections} parts={parts} chords={chords} levels={levels} hear={hear} focus={focus}
             onOnly={onOnly} onMute={onMute} onSeek={onSeek} bar={pos.bar} loop={loop} onLoop={onLoop}
             catching={!!ts?.catching} dimmed={!ready}
+            drums={ts?.drums ?? null} loopFilling={ts?.loop?.state === "filling"} onOnlySub={onOnly} onMuteSub={onMute}
             overlay={(
               <LabNotes bars={bars} turns={focusTurns} partName={PART_LABEL[focus]} playheadBar={pos.bar}
                 openBar={openBar} setOpenBar={setOpenBar} asking={asking} setAsking={setAsking}
-                knows={(b) => knowsLine(focus, hear, sectionAt(sections, b)?.label ?? null, b)}
+                knows={(b) => knowsLine(focus, partHear(hear), sectionAt(sections, b)?.label ?? null, b)}
                 onAsk={onAsk} onRetry={onRetry} onSeek={onSeek} onMake={() => go("make")}
                 lastLane={parts.at(-1)?.id === focus} busy={focusTurns.some((x) => !x.answer && !x.error)} note={usageNote} />
             )} />

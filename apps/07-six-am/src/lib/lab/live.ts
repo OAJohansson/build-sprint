@@ -205,6 +205,20 @@ export class LiveParts {
     return live;
   }
 
+  /**
+   * Graders' test loops (Phase 8, /dev/drums-apart): the same gains and output with no tab capture
+   * and no Deck. Only a memory loop plays into it (LabTransport.listenLocal). Create it in a click.
+   */
+  static local(muted = false): LiveParts {
+    const ctx = new AudioContext({ sampleRate: RATE, latencyHint: "playback" });
+    const master = ctx.createGain();
+    master.gain.value = muted ? 0 : 1;
+    master.connect(ctx.destination);
+    const gains = PART_NAMES.map(() => { const g = ctx.createGain(); g.connect(master); return g; });
+    const liveIn = gains.map((g) => { const l = ctx.createGain(); l.gain.value = 0; l.connect(g); return l; });
+    return new LiveParts(ctx, gains, liveIn, master, 0, () => { void ctx.close(); });
+  }
+
   /** Which parts are heard (true = on). Short ramps, no clicks. */
   /** `level` (linear, default 1): Make's FX A/B turns the parts down a little under Mine's FX (slice 3). */
   setParts(on: boolean[], level = 1) {

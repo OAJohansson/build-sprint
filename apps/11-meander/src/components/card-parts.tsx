@@ -97,6 +97,55 @@ function StartWith({ school, phone }: { school: School; phone: boolean }) {
   );
 }
 
+/** "One thread away" (L56): the school's neighbours with how each relates, the first three, then "N more"; opening
+ * another school folds them again. The phone's school screen, and the laptop card on the timeline, where a row's
+ * neighbours can be scrolled out of view (slice 2 user test F4). */
+export function NearList({ school, nav, phone = false }: { school: School; nav: Nav; phone?: boolean }) {
+  const { neighbours, nameOf, words } = nav.field;
+  const [moreFor, setMoreFor] = useState<string | null>(null);
+  const all = neighbours(school.id);
+  if (!all.length) return null;
+  const near = moreFor === school.id ? all : all.slice(0, 3);
+  const mark = (id: string) => {
+    const st = nav.states.get(id);
+    return st === "explored" ? "v xp" : st === "started" ? "v" : undefined;
+  };
+  const Wrap = phone ? Fragment : "section";
+  return (
+    <Wrap {...(phone ? {} : { className: "dnear", "aria-label": "One thread away" })}>
+      {!phone && <hr />}
+      <h2 className={phone ? "psec" : "sec"}>One thread away</h2>
+      <ul className={phone ? "near" : "near desk-near"}>
+        {near.map((n) => {
+          const v = mark(n.school.id);
+          return (
+            <li key={n.school.id}>
+              <button type="button" className={v} onClick={() => nav.openSchool(n.school.id)}>
+                <i aria-hidden="true" />
+                <span>
+                  <b>{nameOf(n.school)}</b>
+                  <em>{n.verb}</em>
+                  {/* critic r3: the phone shows name and relation, as the laptop ring does; the short reason read as a
+                      fragment on its own, so it is for screen readers only (the content text is unchanged) */}
+                  {n.reason && <span className="sr-only">: {n.reason}</span>}
+                  {v && <span className="sr-only">, {stateLabel(nav.states.get(n.school.id), words.allSeen)}</span>}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {all.length > 3 && (
+        moreFor === school.id ? (
+          <button type="button" className="nmore" onClick={() => setMoreFor(null)}>Fewer</button>
+        ) : (
+          <button type="button" className="nmore" onClick={() => setMoreFor(school.id)}>{all.length - near.length} more</button>
+        )
+      )}
+    </Wrap>
+  );
+}
+
 /** "Start here" and "Go deeper" as labelled lines, for the card's list and the skeleton's facts. */
 export function ReadingRows({ school }: { school: School }) {
   const [start, ...deeper] = furtherReading(school);
@@ -131,7 +180,7 @@ function FurtherReading({ school, phone }: { school: School; phone: boolean }) {
   );
 }
 
-export function SchoolSections({ school, nav, phone = false, titled = false }: { school: School; nav: Nav; phone?: boolean; titled?: boolean }) {
+export function SchoolSections({ school, nav, phone = false, titled = false, near = false }: { school: School; nav: Nav; phone?: boolean; titled?: boolean; near?: boolean }) {
   const { words, getThinker, metaLine } = nav.field;
   const sec = phone ? "psec" : "sec";
   const sep = phone ? null : <hr />;
@@ -151,6 +200,8 @@ export function SchoolSections({ school, nav, phone = false, titled = false }: {
   const listenEl = <StartWith school={school} phone={phone} />;
   // Desktop: the card's way into the skeleton, under the lede (the phone puts it under its own lede).
   const enterEl = !phone && school.themes.length > 0 ? <StepInside school={school} nav={nav} /> : null;
+  // the laptop card on the timeline lists the neighbours (the globe's ring shows them there)
+  const nearEl = near && !phone ? <NearList school={school} nav={nav} /> : null;
   // F7 (phone): a theme opened near the bottom grows below the fold; bring it into view.
   const themesRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -160,6 +211,7 @@ export function SchoolSections({ school, nav, phone = false, titled = false }: {
     return (
       <>
         {ledeEl}
+        {nearEl}
         <h2 className={phone ? "psec" : "sec first"}>{words.questions}</h2>
         <p className="pending">{words.pending}</p>
         {listenEl}
@@ -171,6 +223,7 @@ export function SchoolSections({ school, nav, phone = false, titled = false }: {
     <>
       {ledeEl}
       {enterEl}
+      {nearEl}
       {school.questions.length > 0 && (
         <>
           <h2 className={phone ? sec : "sec first"}>{words.questions}</h2>

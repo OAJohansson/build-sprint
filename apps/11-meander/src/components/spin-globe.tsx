@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { splitName, type Field } from "@/lib/content";
 import { vec, type Vec3 } from "@/lib/globe";
-import { arcPath, arcPoints, centroid, clampPitch, facingRot, graticule, lerpRot, ortho, placeSpinLabels, pullRing, rotate, type Box, type Rot } from "@/lib/spin";
+import { arcPath, arcPoints, centroid, clampPitch, facingRot, graticule, lerpRot, ortho, layoutRing, placeSpinLabels, ringThread, rotate, type Box, type RingSpot, type Rot } from "@/lib/spin";
 import { stateLabel, type SchoolState } from "@/lib/progress";
 import { timelineRows } from "@/lib/timeline";
 
@@ -195,47 +195,6 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   }, [hoverId, field.links, familyLit]);
 
   const P = Object.fromEntries(field.schools.map((s) => [s.id, ortho(V[s.id], rot, C, R)]));
-  // the ring: each neighbour's direction from the focus once the globe has finished turning, so it never wobbles
-  const ring = useMemo(() => {
-    if (!pullOn || !focus) return {};
-    const to = facingRot(V[focus]);
-    return pullRing([...near.keys()].map((id) => { const [x, y] = rotate(V[id], to); return { id, dx: x, dy: -y }; }), C, R * 0.68, R * 0.62);
-  }, [pullOn, focus, near, V, C[0], C[1], R]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pulled = (id: string) => pullOn && !!ring[id];
-  const kPull = ease(pull);
-  const Q = (id: string) => {
-    const p = P[id];
-    if (!pulled(id)) return p;
-    // a neighbour round the back starts from the rim in its direction
-    const dx = p.x - C[0], dy = p.y - C[1], l = Math.hypot(dx, dy) || 1;
-    const s = p.z > 0 ? p : { x: C[0] + (dx / l) * R, y: C[1] + (dy / l) * R, z: 0 };
-    const g = ring[id];
-    return { x: s.x + (g.x - s.x) * kPull, y: s.y + (g.y - s.y) * kPull, z: p.z > 0 ? 1 : kPull };
-  };
-  // Tab order: the ring first, clockwise from the top; then the rest nearest the centre first (at the last rest).
-  const tabRank = useMemo(() => {
-    const clock = (id: string) => { const [x, y] = ring[id].out; return (Math.atan2(x, -y) + TAU) % TAU; };
-    const ids = field.schools.map((s) => s.id);
-    const z = Object.fromEntries(ids.map((id) => [id, rotate(V[id], rest)[2]]));
-    ids.sort((a, b) => (ring[a] ? 0 : 1) - (ring[b] ? 0 : 1) || (ring[a] && ring[b] ? clock(a) - clock(b) : z[b] - z[a]));
-    return new Map(ids.map((id, i) => [id, i]));
-  }, [field, V, rest, ring]);
-  const front = field.schools
-    .filter((s) => s.id !== focus && (P[s.id].z > 0 || pulled(s.id)))
-    .sort((a, b) => tabRank.get(a.id)! - tabRank.get(b.id)!);
-  const back = field.schools.filter((s) => s.id !== focus && P[s.id].z <= 0 && !pulled(s.id));
-  // hover (owner, 28 Nov): every school linked to the hovered one gets its name, wherever it sits on the front
-  const hoverNb = hoverId && !familyLit && lit ? lit : null;
-  // A thread is drawn only when both its ends are dots you can see on the front (critic r3: no thread fading off to
-  // nowhere). A hovered school counts the links that therefore show no thread, so hover never looks dead.
-  const SEEN = 0.1;
-  const hoverLinks = hoverNb ? [...hoverNb].filter((id) => id !== hoverId) : [];
-  const roundBack = hoverLinks.filter((id) => P[id].z <= SEEN).length;
-  const roundBackText = !roundBack ? "" : roundBack === hoverLinks.length
-    ? `${roundBack === 1 ? "1 thread" : `${roundBack} threads`} round the back`
-    : `and ${roundBack} round the back`;
-  const rOf = (id: string) => (near.has(id) ? 6 : focus ? 2.5 : (compact ? 2.2 : 2.6) + 1.6 * P[id].z);
-
   // Label sizes are measured once per school and look, then reused while the globe turns.
   // A hidden copy of every label (in the look it has now) is measured after fonts load and whenever the focus changes.
   const measure = useRef<HTMLDivElement>(null);
@@ -272,9 +231,59 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
 
   const label = (id: string) => splitName(field.getSchool(id)!.name).short;
   // canvas comment 3: a long name pulled into the ring wraps to two lines, so it fits inside the globe without the title
-  const wrapIt = (id: string) => pulled(id) && label(id).length > 16;
+  const wrapIt = (id: string) => pullOn && near.has(id) && label(id).length > 16;
   const sizeKey = (id: string) => `${id}|${near.has(id) ? 1 : 0}`;
   const sizeOf = (id: string) => sizes.get(sizeKey(id)) ?? { w: label(id).length * (near.has(id) ? 11 : 7.6), h: near.has(id) ? 44 : 19 };
+  // the title (F7: and the thinker under it), padded; a guess until it has been measured
+  const tBox = titleBox?.t ?? { x: C[0] - 175, y: C[1] - 45, w: 350, h: 100 };
+  const pad = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
+  const title: Box[] = focus ? [pad(tBox, 8), ...(titleBox?.sat ? [pad(titleBox.sat, 8)] : [])] : [];
+  // A pulled-in neighbour's thread (critic 5, `ringThread`) starts just outside an oval round the title and thinker.
+  const tb = titleBox?.sat ? { x: Math.min(tBox.x, titleBox.sat.x), y: tBox.y, w: Math.max(tBox.x + tBox.w, titleBox.sat.x + titleBox.sat.w) - Math.min(tBox.x, titleBox.sat.x), h: titleBox.sat.y + titleBox.sat.h - tBox.y } : tBox;
+  // The ring (slice 2 critic gap 1): each neighbour's direction from the focus once the globe has finished turning, so
+  // it never wobbles; its dot, name and thread are laid out together, the name on the outer side of its own dot.
+  const fixedKey = JSON.stringify(fixed), tbKey = JSON.stringify(tb);
+  const ring = useMemo<Record<string, RingSpot>>(() => {
+    if (!pullOn || !focus) return {};
+    const to = facingRot(V[focus]);
+    return layoutRing([...near.keys()].map((id) => { const [x, y] = rotate(V[id], to); return { id, dx: x, dy: -y, ...sizeOf(id), r: 6 }; }),
+      C, R * 0.68, R * 0.62, { R, W, H, title: tb, fixed });
+  }, [pullOn, focus, near, V, C[0], C[1], R, sizes, tbKey, fixedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pulled = (id: string) => pullOn && !!ring[id];
+  const kPull = ease(pull);
+  const Q = (id: string) => {
+    const p = P[id];
+    if (!pulled(id)) return p;
+    // a neighbour round the back starts from the rim in its direction
+    const dx = p.x - C[0], dy = p.y - C[1], l = Math.hypot(dx, dy) || 1;
+    const s = p.z > 0 ? p : { x: C[0] + (dx / l) * R, y: C[1] + (dy / l) * R, z: 0 };
+    const g = ring[id];
+    return { x: s.x + (g.x - s.x) * kPull, y: s.y + (g.y - s.y) * kPull, z: p.z > 0 ? 1 : kPull };
+  };
+  // Tab order: the ring first, clockwise from the top; then the rest nearest the centre first (at the last rest).
+  const tabRank = useMemo(() => {
+    const clock = (id: string) => { const [x, y] = ring[id].out; return (Math.atan2(x, -y) + TAU) % TAU; };
+    const ids = field.schools.map((s) => s.id);
+    const z = Object.fromEntries(ids.map((id) => [id, rotate(V[id], rest)[2]]));
+    ids.sort((a, b) => (ring[a] ? 0 : 1) - (ring[b] ? 0 : 1) || (ring[a] && ring[b] ? clock(a) - clock(b) : z[b] - z[a]));
+    return new Map(ids.map((id, i) => [id, i]));
+  }, [field, V, rest, ring]);
+  const front = field.schools
+    .filter((s) => s.id !== focus && (P[s.id].z > 0 || pulled(s.id)))
+    .sort((a, b) => tabRank.get(a.id)! - tabRank.get(b.id)!);
+  const back = field.schools.filter((s) => s.id !== focus && P[s.id].z <= 0 && !pulled(s.id));
+  // hover (owner, 28 Nov): every school linked to the hovered one gets its name, wherever it sits on the front
+  const hoverNb = hoverId && !familyLit && lit ? lit : null;
+  // A thread is drawn only when both its ends are dots you can see on the front (critic r3: no thread fading off to
+  // nowhere). A hovered school counts the links that therefore show no thread, so hover never looks dead.
+  const SEEN = 0.1;
+  const hoverLinks = hoverNb ? [...hoverNb].filter((id) => id !== hoverId) : [];
+  const roundBack = hoverLinks.filter((id) => P[id].z <= SEEN).length;
+  const roundBackText = !roundBack ? "" : roundBack === hoverLinks.length
+    ? `${roundBack === 1 ? "1 thread" : `${roundBack} threads`} round the back`
+    : `and ${roundBack} round the back`;
+  const rOf = (id: string) => (near.has(id) ? 6 : focus ? 2.5 : (compact ? 2.2 : 2.6) + 1.6 * P[id].z);
+
   // Labels: neighbours (and a hovered school's links) first, then the nearest the front; none for the rim band, where
   // names would squash. A hovered school's link right at the edge (still fading in) is named only if there is room.
   const minZ = compact ? 0.42 : 0.34;
@@ -312,33 +321,19 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     })
     : [];
 
-  // the title (F7: and the thinker under it), padded; a guess until it has been measured
-  const tBox = titleBox?.t ?? { x: C[0] - 175, y: C[1] - 45, w: 350, h: 100 };
-  const pad = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
-  const title: Box[] = focus ? [pad(tBox, 8), ...(titleBox?.sat ? [pad(titleBox.sat, 8)] : [])] : [];
-  // A pulled-in neighbour's thread (critic 5): one unbroken light curve from just outside an oval round the title (and
-  // thinker) to just short of the neighbour's dot. Drawn outside the knock-out mask, so nothing breaks it; the names
-  // are placed off it instead.
-  const tb = titleBox?.sat ? { x: Math.min(tBox.x, titleBox.sat.x), y: tBox.y, w: Math.max(tBox.x + tBox.w, titleBox.sat.x + titleBox.sat.w) - Math.min(tBox.x, titleBox.sat.x), h: titleBox.sat.y + titleBox.sat.h - tBox.y } : tBox;
-  const ringThread = (other: string) => {
-    const o = Q(other), tc = [tb.x + tb.w / 2, tb.y + tb.h / 2], erx = tb.w / 2 + 12, ery = tb.h / 2 + 12;
-    const dx = o.x - tc[0], dy = o.y - tc[1], l0 = Math.hypot(dx, dy) || 1, ux = dx / l0, uy = dy / l0;
-    const k = 1 / Math.hypot(ux / erx, uy / ery);
-    const sx = tc[0] + ux * k, sy = tc[1] + uy * k, len = Math.hypot(o.x - sx, o.y - sy);
-    if (len < 24 || k >= l0) return null;
-    const ex = o.x - ((o.x - sx) / len) * (rOf(other) + 5), ey = o.y - ((o.y - sy) / len) * (rOf(other) + 5);
-    const cx = (sx + ex) / 2 - (ey - sy) * 0.1, cy = (sy + ey) / 2 + (ex - sx) * 0.1;
-    const pts = Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t; return { x: u * u * sx + 2 * u * t * cx + t * t * ex, y: u * u * sy + 2 * u * t * cy + t * t * ey }; });
-    return { d: `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, pts };
-  };
-  const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(id)] as const) : []);
+  const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(tb, Q(id), rOf(id))] as const) : []);
   const wantedIds = new Set(wanted.map((w) => w.id));
   const plain = front.filter((s) => !wantedIds.has(s.id) && !crowd.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
   // A name keeps 10 px off any other school's dot on the laptop (critic r4: "Drum and bass" ran into Techno's dot and
   // read as one line), 12 px on the phone.
-  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []), compact ? { sidesOnly: true, dotPad: 12 } : { dotPad: 10 });
-  // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does.
-  const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - 3 && d.x < b.x + b.w + 3 && d.y > b.y - 3 && d.y < b.y + b.h + 3)).map((d) => d.id));
+  // A ring name (pulled in) keeps the spot the ring layout gave it, beside its own dot, and travels with the dot while it
+  // is pulled in; every other name is placed here.
+  const placed = placeSpinLabels(wanted.filter((w) => !pulled(w.id)), [...fixed, ...title, ...rim.map((r) => r.box), ...wanted.filter((w) => pulled(w.id)).map((w) => ring[w.id].label.rect)], C, W, H, R, plain, [], compact ? { sidesOnly: true, dotPad: 12 } : { dotPad: 10 });
+  for (const w of wanted) if (pulled(w.id)) { const l = ring[w.id].label; placed[w.id] = { ...l, rect: { ...l.rect, x: w.x + l.left, y: w.y + l.top } }; }
+  // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does; in
+  // an open ring also one just beside a name, so a faint dot never reads as part of it ("Afrobeat •").
+  const px = pullOn ? 14 : 3, py = pullOn ? 6 : 3;
+  const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - px && d.x < b.x + b.w + px && d.y > b.y - py && d.y < b.y + b.h + py)).map((d) => d.id));
 
   const paths = field.links.map((l) => {
     const isF = l.from === focus || l.to === focus;
@@ -476,7 +471,15 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
         <g mask={`url(#${idPrefix}-ko)`}>
           {paths.filter((p) => !p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
         </g>
-        {paths.filter((p) => p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+        {/* slice 2 critic gap 1: a ring thread never runs through a name; where the layout could not route one clear, the
+            name knocks it out (a tight box, so the thread reads as passing behind) */}
+        <mask id={`${idPrefix}-kr`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+          <rect width={W} height={H} fill="#fff" />
+          {Object.values(placed).map((p, i) => <rect key={i} x={r1(p.rect.x - 2)} y={r1(p.rect.y - 1)} width={r1(p.rect.w + 4)} height={r1(p.rect.h + 2)} rx="4" fill="#000" />)}
+        </mask>
+        <g mask={`url(#${idPrefix}-kr)`}>
+          {paths.filter((p) => p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+        </g>
       </svg>
       <main inert={inert}>
         {front.map((s) => {
@@ -575,7 +578,9 @@ export function GlobeIndex({ field, onPick, onTurn, onOpen, onEdge, states }: {
               <span>{g.name}</span>
             </button>
             {open === g.id && (
-              <ul className="gl">
+              // slice 2 user test F6: a long group (music's Electronic, 20) lists in two columns, so all of it fits above the fold
+              // (filled down the first column, then the second, so reading and Tab order agree)
+              <ul className={g.schools.length > 10 ? "gl two" : "gl"} style={g.schools.length > 10 ? { gridTemplateRows: `repeat(${Math.ceil(g.schools.length / 2)}, auto)` } : undefined}>
                 {g.schools.map((s) => (
                   <li key={s.id}>
                     <button type="button" className={states.get(s.id) && states.get(s.id) !== "new" ? "v" : undefined}

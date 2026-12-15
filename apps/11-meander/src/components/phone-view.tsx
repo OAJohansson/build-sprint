@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ledeOf, splitName, traditionOf } from "@/lib/content";
 import { timelineRows } from "@/lib/timeline";
-import { SchoolSections, StepInside, ThinkerSections, ThreadSections } from "./card-parts";
+import { NearList, SchoolSections, StepInside, ThinkerSections, ThreadSections } from "./card-parts";
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
 import { MenuBar } from "./menu-bar";
@@ -19,7 +19,7 @@ import { vec, type Vec3 } from "@/lib/globe";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
-  const { getSchool, getThinker, metaLine, neighbours, schools, shortWhenOf, whenOf, words } = field;
+  const { getSchool, getThinker, metaLine, schools, shortWhenOf, whenOf, words } = field;
   const label = (id: string) => stateLabel(states.get(id), words.allSeen);
   /** "v" for started, "v xp" for explored: a brass ring, or filled brass. */
   const mark = (id: string) => {
@@ -30,8 +30,6 @@ export function PhoneView({ nav }: { nav: Nav }) {
   const thinkerData = focus && thinker ? getThinker(thinker) : undefined;
   const heading = useRef<HTMLHeadingElement>(null);
   const { nameOf } = field;
-  // Phone card (L56): the first three neighbours, then "N more"; opening another school folds them again.
-  const [moreFor, setMoreFor] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -84,8 +82,6 @@ export function PhoneView({ nav }: { nav: Nav }) {
   } else if (school && inside) {
     body = <PhoneSkeleton key={school.id} school={school} nav={nav} headingRef={heading} />;
   } else if (school) {
-    const all = neighbours(school.id);
-    const near = moreFor === school.id ? all : all.slice(0, 3);
     body = (
       <>
         {/* critic r2: no brass dot and no "you are here" on the phone; the screen is the school */}
@@ -93,38 +89,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
         <p className="meta">{metaLine(school)}</p>
         {ledeOf(school) && <p className="plede">{ledeOf(school)}</p>}
         {school.themes.length > 0 && <StepInside school={school} nav={nav} />}
-        {near.length > 0 && (
-          <>
-            <h2 className="psec">One thread away</h2>
-            <ul className="near">
-              {near.map((n) => {
-                const v = mark(n.school.id);
-                return (
-                  <li key={n.school.id}>
-                    <button type="button" className={v} onClick={() => nav.openSchool(n.school.id)}>
-                      <i aria-hidden="true" />
-                      <span>
-                        <b>{nameOf(n.school)}</b>
-                        <em>{n.verb}</em>
-                        {/* critic r3: the phone shows name and relation, as the laptop ring does; the short reason read as a
-                            fragment on its own, so it is for screen readers only (the content text is unchanged) */}
-                        {n.reason && <span className="sr-only">: {n.reason}</span>}
-                        {v && <span className="sr-only">, {label(n.school.id)}</span>}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {all.length > 3 && (
-              moreFor === school.id ? (
-                <button type="button" className="nmore" onClick={() => setMoreFor(null)}>Fewer</button>
-              ) : (
-                <button type="button" className="nmore" onClick={() => setMoreFor(school.id)}>{all.length - near.length} more</button>
-              )
-            )}
-          </>
-        )}
+        <NearList school={school} nav={nav} phone />
         <SchoolSections school={school} nav={nav} phone />
       </>
     );

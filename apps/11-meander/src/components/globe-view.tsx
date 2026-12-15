@@ -218,7 +218,8 @@ export function GlobeView({ nav }: { nav: Nav }) {
           </aside>
         ) : school ? (
           <aside className="card" key={`s-${focus}`} aria-label={school.name} inert={inside} ref={fade}>
-            <SchoolSections school={school} nav={nav} titled={timeline} />
+            {/* slice 2 critic gap 6: the card carries the school's name in both views; on the timeline it lists the neighbours too (F4) */}
+            <SchoolSections school={school} nav={nav} titled near={timeline} />
           </aside>
         ) : null}
       </div>

@@ -258,7 +258,8 @@
       "to": "present"
     },
     "regional-mexican-music": {
-      "from": 1600,
+      "roots": 1600,
+      "from": 1910,
       "to": "present"
     },
     "cumbia": {

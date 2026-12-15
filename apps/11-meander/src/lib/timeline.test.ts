@@ -117,7 +117,7 @@ describe("music timeline from 1600", () => {
     expect(eraOf(1000, MUSIC_ERAS)).toBe(0);
   });
 
-  it("1899 is in the band, 1900 starts Roots, with no jump between them", () => {
+  it("1899 is in the band, 1900 starts the next band, with no jump between them", () => {
     const { scale } = makeScale(0, 1000, undefined, MUSIC_ERAS);
     expect(eraOf(1899, MUSIC_ERAS)).toBe(0);
     expect(eraOf(1900, MUSIC_ERAS)).toBe(1);

@@ -33,8 +33,10 @@ const SHORT_MAX = 30;
 const SHORT_FILE = new URL("short-dates.json", OUT);
 // Years read from a range by hand, where parseSpan reads it wrong: { "<genre-id>": { from, to } }.
 const SPAN_BY_HAND = {
-  // "roots in the 16th–19th centuries – today": the 16th century is before the axis, so it starts at the axis's 1600.
-  "regional-mexican-music": { from: 1600, to: "present" },
+  // "roots in the 16th–19th centuries – today": the roots draw as the faint lead-in from the axis's 1600 (user test F2:
+  // a solid bar from 1600 read as "as old as Baroque"); the solid bar starts in 1910, with the ranchera, "formed during
+  // the Mexican Revolution" (Wikipedia, Regional Mexican music, "16th–20th century: Origins").
+  "regional-mexican-music": { roots: 1600, from: 1910, to: "present" },
   // "colonial times – today"; the description dates the modern form: "from the 1940s orchestras restyled it". The
   // colonial roots draw as the faint lead-in from the axis start.
   cumbia: { roots: 1600, from: 1940, to: "present" },

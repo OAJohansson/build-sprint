@@ -63,3 +63,15 @@ Keep: the laptop open state; the cleaned phone open screen.
 
 Clutter 2/2, hierarchy 2/2, legibility 1/2, feel 2/2, copy 2/2 (+1). Resting globe with no group names "the calmest and most honest version so far"; "and 3 round the back" kept as the product's voice.
 Gaps: ring captions still hard to read; Electronic picked becomes a wire tangle and names collide; phone picked group leaves lit dots unnamed and the list below shows another group; "MODERN" reads as German Idealism's caption; the laptop sub-list pushes groups off screen; balance. One last fix round, then stop (9/10 reached).
+
+## Slice 2, round 1 (15 Dec, 69 genres): 6/10
+
+A new critic (the slice 1 critic could not be resumed); treat this as the baseline for the 69-genre set. Clutter 1/2, hierarchy 1/2, legibility 1/2, feel 2/2, copy 1/2.
+Gaps, in order:
+1. The Jazz ring (18 neighbours) is over capacity: lines run through names, and dots sit far from their names.
+2. The timeline's pre-1900 band reads as broken: ended genres show as dots with no bar, labels zigzag from side to side, and the bar weights and cumbia's dotted root line are not explained.
+3. The overview has nothing leading: 30 names at equal weight over a mesh of lines, plus unlabelled dots.
+4. With a card open, the timeline's link curves strike through names, and dimmed rows drop below comfortable contrast.
+5. The scroll window's two edges disagree (hard clip at the top, fade at the bottom), and at the bottom the left 55% of the screen is empty.
+6. Naming: "Earlier" here but "Before 1900" there; mixed band-name forms; the 60s band misses its tick; no break mark at 1900; the Jazz card has no title.
+Keep: the Classical group view, and the phone timeline.

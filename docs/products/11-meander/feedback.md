@@ -83,7 +83,7 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 | Y23 | Re-test 3 M3 | "moved to Fading" when already there | fixed (ee4b09a) |
 | Y24 | Re-test 3 M4, critic r5 gap 3 | Topic word wraps alone after its dot on phone | fixed (ee4b09a) |
 | Y25 | Critic r5 gap 1 | "Fading" label on the question right above the Fading heading | fixed (ee4b09a) |
-| Y26 | Bank grade 3 (fix A) | 17 questions on Baroque, Classical period, Romantic, 20th-century classical and Regional Mexican drop card titles into sentences ("What grew out of Baroque?") | in progress |
-| Y27 | Bank grade 3 (fix B) | "Trap (with drill)" and "Psychedelic rock (with prog)" who questions use the short name, but the answers include drill and prog artists | in progress |
-| Y28 | Bank grade 3 (content) | Classical period "Bursting the frame" recall line misses the point; Deep house "Deep and jacking both" has no subject when asked alone | in progress |
+| Y26 | Bank grade 3 (fix A) | 17 questions on Baroque, Classical period, Romantic, 20th-century classical and Regional Mexican drop card titles into sentences ("What grew out of Baroque?") | fixed (a0a1698), re-grade pending |
+| Y27 | Bank grade 3 (fix B) | "Trap (with drill)" and "Psychedelic rock (with prog)" who questions use the short name, but the answers include drill and prog artists | fixed (a0a1698), re-grade pending |
+| Y28 | Bank grade 3 (content) | Classical period "Bursting the frame" recall line misses the point; Deep house "Deep and jacking both" has no subject when asked alone | fixed (a0a1698), re-grade pending |
 | Y29 | Critic r6 gap 1 | "partly", "not yet" and "one more tomorrow" rows not in any screenshot | open: capture with the preview |

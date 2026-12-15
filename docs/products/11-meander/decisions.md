@@ -247,3 +247,6 @@ Every decision except ops (decision 0026): L-numbers for learning decisions, T-n
 | T197 | 15 Dec | Partly comes back in half the current step's gap (2, 3, 7, 15 days), at least 2; Got it moves up a step (5, 14, 14, 30) | Claude (Founder) | Last copy round (engineer) | T195 |
 | T198 | 15 Dec | "one more tomorrow" follows the school's forecast for tomorrow, which is exact | Claude (Founder) | Last copy round (engineer) | T196 |
 | T199 | 15 Dec | The fading question's strand runs dotted into it like the rest of the Fading stretch | Claude (Founder) | Last copy round (engineer) | T194 |
+| T200 | 15 Dec | Five genres get a name for inside a sentence ("the Baroque", "regional Mexican music") from a small map in recall-questions.ts; answer chips keep the card names | Claude (Founder) | Bank grade 3 fix A (engineer) | Y26 |
+| T201 | 15 Dec | Who questions for a "(with …)" genre name both ("trap and drill"), for all 10 such genres; link and idea questions keep the short name | Claude (Founder) | Bank grade 3 fix B (engineer) | Y27 |
+| T202 | 15 Dec | Classical family (four periods plus Minimalism) asks for a "composer"; two hallmark texts reworded in full.json and regenerated with `pnpm -F 11-meander music` | Claude (Founder) | Bank grade 3 fix C, D (engineer) | Y28 |

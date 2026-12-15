@@ -989,3 +989,12 @@ loop, output matches the reference (L305). Open: where to host the model file fo
   workbench holds clutter and feel at 1, out of scope, T264). Rounds stopped (T265).
 - Paused for a usage limit (12–15 Dec); resumed on the owner's yes.
 - Canvas sign-off published with 15 final screens: https://claude.ai/artifact/Q91MmFejgvMzNYUyL9D5BA
+
+### 15 Dec: canvas swapped for review in the product (L309)
+
+The owner looked at the canvas and found it too much to judge from pictures: too many "what does
+this do?" questions. Their call: build it on best practice and how other apps do it, then review
+the running app on the preview. Before the build, one last simplification pass: anything that
+describes rather than does goes behind hover / focus or goes, without removing a function; keep it
+intuitive (the controls should explain themselves). Practice: Steve Krug's "Don't make me think"
+and progressive disclosure (Nielsen Norman Group): show the core, reveal detail on demand.

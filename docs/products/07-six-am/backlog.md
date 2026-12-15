@@ -158,3 +158,6 @@ previous gate is passed. Full detail in `kickoff-source.md`.
 - Viability risk (L283): tonejs-instruments' sampled basses are CC BY 3.0 but its README doesn't say where the recordings came from; check before charging, or swap for basses recorded by a known author.
 - Drum reader: clap / snare bodies land on Closed hat (D7-13, 0–83 % of the row per loop); open-vs-closed hats need more than energy gates (D7-12: 44 % / 31 %; try a small classifier on labelled real hits); hat onsets ~18 ms early (D7-15) (27 Nov).
 - "Save drums" for all edited rows at once (U7-16); today Save is per row because each row lands on its own Studio lane (27 Nov).
+
+## For later (Phase 8, 15 Dec)
+- Make's workbench density (knobs, Mentor, mute / solo rows): critic held clutter and feel at 1/2 across rounds 2–5 (T264); a calmer Make is its own phase.

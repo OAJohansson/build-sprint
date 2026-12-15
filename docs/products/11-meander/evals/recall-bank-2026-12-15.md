@@ -178,3 +178,117 @@ $0, no model or paid API calls. Checker under 1 s; the comparison bank took one 
   judged.
 - Unchanged philosophy and music questions outside the scope above: the machine checks ran on them and passed,
   but I didn't reread them by hand this round.
+
+---
+
+## Re-check after fixes A–D (commit `a0a1698`)
+
+Same grader and checks, no paid API, no code or content edited. Bank regenerated from `a0a1698`: 288
+questions, 345 hallmark versions, 1,397 answer items. I ran the checker on the whole bank and diffed it
+against the pre-merge bank (`3910192`) to catch regressions. The two edited hallmarks were checked against the
+phase-5 corpus (`.corpus/phase5/corpus/wp-classical-period-music.txt`, `wp-ludwig-van-beethoven.txt`,
+`wp-deep-house.txt`), read-only.
+
+### Verdict
+
+**Ready to ship.** All 17 fix-A questions, both fix-B questions and both edited hallmarks pass. The 8 other
+"(with …)" artist questions and the composer wording pass too. The checker finds 0 failures across the whole
+bank, and the T4 guardrail still passes.
+
+One unintended change: **two philosophy questions changed** when they shouldn't have (item R1 below). They
+read fine and make no wrong claim, so this doesn't block shipping, but it's a one-line fix.
+
+| Check | Re-checked set (17 + 2 + 8 artist questions, 5 composer questions, 2 hallmarks + their recall versions) | Whole bank (machine) |
+| --- | --- | --- |
+| 1 Traceable | **pass**, 0 failures | 288 / 0; 345 / 0 versions; 1,397 items |
+| 2 Direction | **pass** | 0 failures; 0 fused or `notRoot` links as roots |
+| 3 Answerable and fair | **pass** | 0 link lists over 4 without "Name two" |
+| 4 Reads well | **pass** | 1 regression, 2 questions (R1) |
+| 5 Weak claims | **pass** | |
+| **T4 guardrail** | **pass** | pass |
+
+### 1. Fix A, all 17 pass
+
+Every question and fact now reads as English:
+- "What grew out of the Baroque?"
+- "Where did the Classical period come from?"
+- "What did Romantic music react against?"
+- "Name one of 20th-century classical music's hallmarks."
+- "What did regional Mexican music fuse with?"
+- "Name one of the Baroque's hallmarks."
+- In the hallmark versions, "In the Classical period, what is … about?"
+
+In the fact lines, names are also in sentence form:
+- "The Classical period grew out of the Baroque"
+- "20th-century classical music reacted against Romantic music"
+- "Minimalism grew out of 20th-century classical music"
+- "Cumbia fused with Reggaeton and regional Mexican music"
+
+Answer chips keep the card names ("Romantic", "Baroque"), which work as labels.
+
+### 2. Fix B, both pass
+
+- "Name an artist who shaped trap and drill." includes Chief Keef.
+- "Name an artist who shaped psychedelic rock and prog." includes King Crimson.
+
+Each answer now fits the question's own wording.
+
+### 3. The 8 other "(with …)" artist questions, all pass
+
+| Question | The answer that needed the second style | Pass/fail |
+| --- | --- | --- |
+| reggae and ska | Millie Small (ska) | pass |
+| drum and bass and jungle | Goldie, Shy FX, DJ Rap (jungle era) | pass (see note) |
+| traditional pop and Tin Pan Alley | Irving Berlin | pass |
+| post-punk and new wave | Blondie | pass |
+| son cubano and mambo | Pérez Prado | pass |
+| amapiano and kwaito | Arthur Mafokate, Brenda Fassie | pass |
+| Hi-NRG and Italo disco | Sabrina Salerno | pass |
+| industrial and EBM | Front 242 | pass |
+
+**"Drum and bass and jungle":** clumsy, with two "and"s, but it parses. "Drum and bass" is a fixed name readers
+know, and the question means what it says. Swapping the order ("jungle and drum and bass") doesn't help. If
+the owner wants it smoother, "drum and bass, and jungle" or "jungle or drum and bass" would work. It's a matter
+of taste, not a failure.
+
+Style note (advisory): these eight lowercase the genre ("trap and drill") while the same genres' other
+questions keep the capital the owner chose ("Name one of Trap's hallmarks."). It's consistent with the
+documented rule, but the two styles now sit side by side.
+
+### 4. "Composer" for the classical family: pass
+
+The Baroque, the Classical period, Romantic music, 20th-century classical music and Minimalism all ask "Name a
+composer who shaped …", with facts reading "Composers of …". Every answer's detail calls the person a composer,
+including La Monte Young, Pauline Oliveros and John Cage. No other family changed.
+
+### 5. The two edited hallmarks
+
+| Hallmark | Text vs source | Recall version | Pass/fail |
+| --- | --- | --- | --- |
+| classical-period-music "Bursting the frame" | Sentence 1 is supported: the Classical-period article says "its aggressive use of every part of the Classical style set it apart… in length, ambition, and harmonic resources", and "the forces destined to end the hold of the Classical style gathered strength… particularly Beethoven". Sentence 2 is the same claim as before, reordered ("had given"). The Beethoven article supports "studied composition with Joseph Haydn" | "Beethoven's Third Symphony, the Eroica, stood apart for its length, ambition and harmonic resources, and the forces that ended the Classical style gathered strength in his music." It now answers what bursting the frame is | **pass** |
+| deep-house "Deep and jacking both" | Supported by `wp-deep-house.txt`: "early pioneers of the deep and musical side of Chicago house like Heard and Jefferson themselves were at the same time producing more aggressive, percussive and electronic 'jack tracks' (which provided the blueprints for Chicago's ghetto house, juke and footworking styles)" | "Deep house's Chicago pioneers, such as Larry Heard and Marshall Jefferson, made rougher music too." Its subject is now clear | **pass** |
+
+Advisory on "Bursting the frame" sentence 2: this date predates the edit and wasn't changed, but the sources
+differ. The cited Classical-period section says Beethoven "launched his numbered works in **1794** with a set of
+three piano trios". The Beethoven article's "1792–1802" section, which isn't cited, places Opus 1's publication
+after his March **1795** debut. The card's "1795" matches the uncited section. Either add that section as a
+source or drop the year. It doesn't affect the recall line.
+
+### Regression found
+
+**R1. `philosophy:patristic:who` and `philosophy:critical-theory:who` changed.** They now read "Name a thinker of
+Early Christian Philosophy (Patristic)." and "Name a thinker of Critical Theory (Frankfurt School).", with the
+same change in their facts.
+
+- Cause: the new `whoName()` returns `inSentence()` for non-music schools, and that uses `recallName()`, which
+  gives philosophy its full card name with the aside.
+- Effect: readable and true, but the school is now named differently in its own three questions, and
+  philosophy was meant to stay unchanged.
+- Fix (template, one line): in `whoName`, for `f.id !== "music"`, return
+  `inline(splitName(s.name).short, f.id)` as before.
+
+The other 79 philosophy questions are byte-identical to the pre-merge bank.
+
+### Cost and time
+
+$0, no model or paid API calls. Checker under 1 s; corpus reads by `grep`.

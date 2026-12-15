@@ -221,8 +221,9 @@ export class LiveParts {
 
   /** Which parts are heard (true = on). Short ramps, no clicks. */
   /** `level` (linear, default 1): Make's FX A/B turns the parts down a little under Mine's FX (slice 3). */
-  setParts(on: boolean[], level = 1) {
-    this.gains.forEach((g, i) => g.gain.setTargetAtTime(on[i] ? level : 0, this.ctx.currentTime, 0.01));
+  /** `level` may also be one level per part (Phase 8: the bass ducked under Make's A on the kick and claps rows). */
+  setParts(on: boolean[], level: number | number[] = 1) {
+    this.gains.forEach((g, i) => g.gain.setTargetAtTime(on[i] ? (Array.isArray(level) ? level[i] ?? 1 : level) : 0, this.ctx.currentTime, 0.01));
   }
 
   /** Feed the Deck's reported position (from its BroadcastChannel) as it arrives. */

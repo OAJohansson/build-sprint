@@ -114,6 +114,8 @@ const POS_KEY = (id: string) => `07-six-am:lab-pos:${id}`;
 /** Phase 5: the Make family a focus part belongs to (the switch sets the focus; FX has no part of its own). */
 const familyOf = (p: PartName): Family => (p === "bass" ? "bass" : p === "drums" ? "drums" : p === "other" ? "melody" : "vocals");
 const FAMILY_PART: Record<"bass" | "drums" | "melody", PartName> = { bass: "bass", drums: "drums", melody: "other" };
+/** Make's drums, A on the kick or claps row: the bass playing under it, ~10 dB down. */
+const BASS_DUCK = Math.pow(10, -10 / 20);
 /** Phase 8 (H4): which drum part Make's Original plays on each row (kick, claps, hats). */
 const SUB_OF_ROW: Record<MakeRow, DrumSub> = { kick: "kick", clap: "claps", hat: "hats", ohat: "hats", perc: "hats", ride: "hats" };
 const ORIGINAL_OF = Object.fromEntries(MAKE_ROWS.map((r) => [r, (["kick", "claps", "hats"] as const).map((x) => x === SUB_OF_ROW[r])])) as Record<MakeRow, boolean[]>;
@@ -388,7 +390,10 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
   useEffect(() => {
     const t = tr.current;
     if (!t) return;
-    if (mode === "make" && family === "drums") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "drums") || (drums.bed && id === "bass")));
+    // Phase 8 (re-grade): while A plays a kick or claps row's own part, the bass under it is ducked
+    // ~10 dB so a quiet kick or snare stays on top; B (Mine) is unchanged.
+    if (mode === "make" && family === "drums") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "drums") || (drums.bed && id === "bass")),
+      !mineOn && drums.split?.state === "ready" && (drums.open === "kick" || drums.open === "clap") ? PART_NAMES.map((id) => (id === "bass" ? BASS_DUCK : 1)) : 1);
     // Slice 2 (P7): A the original "other" part, B Mine's rows, the original drums under both.
     else if (MELODY_ON && mode === "make" && family === "melody") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "other") || (melody.bed && id === "drums")));
     // Slice 3 (P7): A the drop as is (its parts, the drums when the bed is on); B the same with Mine's FX
@@ -400,7 +405,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit }: { map
     // drum row plays that row's own part (the whole drums until they are split, which it says).
     t.setDrumParts(mode === "listen" ? heardDrumParts(hear) : mode === "make" && family === "drums" ? ORIGINAL_OF[drums.open].map((x) => x) : [true, true, true]);
     t.setMineOn(mineOn);
-  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open]);
+  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open, drums.split?.state]);
 
   const onPlay = useCallback(() => {
     const t = tr.current;

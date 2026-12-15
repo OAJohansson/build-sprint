@@ -14,8 +14,9 @@ declare global { interface Window { __drumsApart?: { e4: () => Promise<Record<st
 /** E4: the spike's ONNX-CPU fp32 reference parts (out/<loop>/A/mdx23c_ort), grouped as the app groups them. */
 async function refs(loop: string) {
   const one = (p: string) => wav(`${FILE}/out/${loop}/A/mdx23c_ort/${p}.wav`);
-  const [kick, snare, toms, hh, ride, crash] = await Promise.all(["kick", "snare", "toms", "hh", "ride", "crash"].map(one));
-  const hats = [0, 1].map((c) => { const a = new Float32Array(hh[c].length); for (const x of [toms, hh, ride, crash]) for (let i = 0; i < a.length; i++) a[i] += x[c][i]; return a; });
+  // Hats & shakers = hh + ride + crash (toms are in the hidden rest, as in the app).
+  const [kick, snare, hh, ride, crash] = await Promise.all(["kick", "snare", "hh", "ride", "crash"].map(one));
+  const hats = [0, 1].map((c) => { const a = new Float32Array(hh[c].length); for (const x of [hh, ride, crash]) for (let i = 0; i < a.length; i++) a[i] += x[c][i]; return a; });
   return { kick, claps: snare, hats };
 }
 

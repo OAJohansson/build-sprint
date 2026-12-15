@@ -443,7 +443,7 @@ export class LabTransport {
   }
 
   /** Which parts are heard: drums, bass, other, vocals. */
-  setParts(on: boolean[], level = 1) { this.live?.setParts(on, level); }
+  setParts(on: boolean[], level: number | number[] = 1) { this.live?.setParts(on, level); }
 
   /**
    * Loops [startMs, endMs) (at most 16 bars, timing.ts loopBars), or ends the loop with null. The

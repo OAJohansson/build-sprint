@@ -36,6 +36,7 @@ export function LabSettings() {
           <div className={s.creditsTop}><b>Sound credits</b><button className={s.textBtn} onClick={() => setOpen(null)} aria-label="Close the sound credits" autoFocus>✕</button></div>
           <p><span className={s.muted}>Drums:</span> 120 recordings from Freesound and Sonic Pi, all CC0, free to use with no credit needed. Thanks to the people who recorded them.</p>
           <p><span className={s.muted}>Bass:</span> the sampled electric bass and upright bass are from <a href="https://github.com/nbrosowsky/tonejs-instruments" target="_blank" rel="noreferrer">tonejs-instruments</a> by Nicholas Brosowsky, licensed <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>; Six AM trimmed and re-encoded them. The other basses are Six AM&apos;s own synth.</p>
+          <p><span className={s.muted}>Splitting:</span> songs are split in your browser by <a href="https://github.com/facebookresearch/demucs" target="_blank" rel="noreferrer">HT Demucs</a> (Meta, MIT) and the drums by the MDX23C DrumSep model by aufr33 and jarredou (non-commercial use).</p>
           <a className={s.textBtn} href="/kits/LICENSES.md" target="_blank" rel="noreferrer">Every file, its source and licence</a>
         </div>
       )}

@@ -1,6 +1,6 @@
 # Six AM Phase 8 eval report: hear every layer alone (16 Dec)
 
-**PR:** https://github.com/OAJohansson/build-sprint/pull/114 · **Preview:** https://six-cp3xs9vmd-mimirswell.vercel.app (commit 3f20fdf) · Graders: data-evals, user-tester, design-critic (none built what it graded). Detail: `2026-12-15-slice1-grade.md`, `-slice2-grade.md`, `-slice3-grade.md`, `2026-12-16-final-grade.md`, `../user-testing/report-2026-12-1*-p8-*.md`.
+**PR:** https://github.com/OAJohansson/build-sprint/pull/114 · **Preview:** https://six-q1nxelwzp-mimirswell.vercel.app (drum model hosted, T291) · Graders: data-evals, user-tester, design-critic (none built what it graded). Detail: `2026-12-15-slice1-grade.md`, `-slice2-grade.md`, `-slice3-grade.md`, `2026-12-16-final-grade.md`, `../user-testing/report-2026-12-1*-p8-*.md`.
 
 ## Agent-checkable evals (final regression on 28c5951; fixes after it are T290)
 
@@ -32,7 +32,7 @@ Fixed after the regression and not re-graded: a stopped split now frees its part
 
 ## Skipped or not checked
 - A real SoundCloud song end to end (headless can't run the Deck): the split while a streamed song's live Lab plays, and E5 on the streamed path.
-- The drum model on a remote host: it isn't hosted yet (needs your yes for a Vercel Blob store). **Until then the preview uses the rough split for drums**; the listening aids and owned songs work.
+- The hosted drum model in a real browser on the preview: hosted in your Vercel Blob store (T291), file hash and CORS checked, and the preview's build carries its URL; the first download (219 MB) and split on the preview are part of your check 1.
 - Safari / Firefox, short windows below 1280 × 800, a store-bought MP3.
 
 ## For your final review (owner checks)

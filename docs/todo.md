@@ -9,6 +9,7 @@ Details are in the notes at the bottom. Ask Claude "where are we?" for an update
 
 ## Next
 
+- [ ] Six AM Phase 8 (hear every layer alone): final review on the preview, then say yes to merge; also a yes for the free Vercel Blob store for the drum model (PR 114, eval report in `docs/products/07-six-am/evals-runs/2026-12-16-phase8-eval-report.md`) *(me)*
 - [ ] Wont: use it daily on phone and laptop (7am, pouches, reading, writing) *(me)*
 - [ ] Wont: next work from its backlog (comebacks line, "not today", longer history), when I come back to it
 - [ ] Wont: four-week success check on 21 Nov: days logged, comebacks ÷ slips, 7am kept per week, and did a slip ever feel like punishment? *(me)*

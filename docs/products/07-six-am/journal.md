@@ -998,3 +998,13 @@ the running app on the preview. Before the build, one last simplification pass: 
 describes rather than does goes behind hover / focus or goes, without removing a function; keep it
 intuitive (the controls should explain themselves). Practice: Steve Krug's "Don't make me think"
 and progressive disclosure (Nielsen Norman Group): show the core, reveal detail on demand.
+
+### 15–16 Dec: build, grade, test (slices 1–4)
+
+- Simplification round 6 (L309): critic 9/10; Listen words 138 → 71.
+- Slice 1 Drums apart: MDX23C on WebGPU in a worker, hidden rest so parts sum back (L311); fixes from the grade (toms out of hats L314, spectral unsure check L315, bass duck L316) and the user test (exclusive "Only this", Make reads from the split parts L317, B plays the row L318). User test 3 → 4 on Make.
+- Slice 2 listening aids: HPSS, mid/side, bands. E7 failed on Struck / Wide / Low; one time-boxed attempt each found nothing better, so honest words instead (L322, L323).
+- Slice 3 Songs you own: OPFS store, whole-song split, instant reopen, Rebuild with the file as Original (L324–L327). Passed every grade bar and the user test.
+- Slice 4 polish, then the critic scored the build 6/10 (Make's round-6 simplification hadn't been built, T285); two fidelity rounds brought it to 8 and 9 (T287, T289).
+- Final regression: no regressions; stopped split storage and bass masking fixed (T290).
+- Blob store for the drum model blocked by the permission check; asked the owner once. PR 114 (draft), preview, eval report `evals-runs/2026-12-16-phase8-eval-report.md`.

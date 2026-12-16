@@ -119,8 +119,9 @@ export function originalLabel(row: MakeRow, split: DrumSplitState | null | undef
   return { part: SUB_NAMES.model[p].toLowerCase(), word: unsure ? "unsure" : null, tip, plays: p };
 }
 
-/** Whether "Bass playing" starts on for a row (Phase 8, slice 1 grade). */
-const BED_DEFAULT: Record<MakeRow, boolean> = { kick: true, clap: true, hat: false, ohat: false, perc: false, ride: false };
+/** Whether "Bass playing" starts on for a row (Phase 8, slice 1 grade; final regression: off on every
+ *  row, since even ducked the bass masked A's part on 3 / 18 default rows). A changed row keeps its choice. */
+const BED_DEFAULT: Record<MakeRow, boolean> = { kick: false, clap: false, hat: false, ohat: false, perc: false, ride: false };
 
 /** Everything Make's drums keep while you switch family, or to Listen and back. */
 export function useDrums(o: DrumsOpts) {

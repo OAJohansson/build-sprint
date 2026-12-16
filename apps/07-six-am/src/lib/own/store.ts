@@ -111,6 +111,13 @@ export async function removeSongFiles(id: string) {
   try { await (await nsDir(nsOf(id))).removeEntry(dirName(id), { recursive: true }); } catch { /* already gone */ }
 }
 
+/** Deletes a song's parts made so far (and its map), keeping the source copy for "Split again". */
+export async function removePartsOnly(id: string) {
+  const dir = await songDir(id);
+  if (!dir) return;
+  for (const n of ["drums.pcm", "bass.pcm", "other.pcm", "vocals.pcm", "kick.pcm", "claps.pcm", "hats.pcm", "rest.pcm", "song.json"]) await dir.removeEntry(n).catch(() => {});
+}
+
 /** Every file of a song and its size (graders: what is stored where). */
 export async function songFiles(id: string): Promise<{ name: string; bytes: number }[]> {
   const dir = await songDir(id);
@@ -194,8 +201,14 @@ export async function checkSongs(ns: OwnNs, running: string | null) {
   } catch { /* no OPFS: nothing to sweep */ }
   for (const s of readSongs(ns)) {
     if (s.id === running) continue;
-    if (s.state === "splitting") patchSong(ns, s.id, { state: "stopped", bytes: await measureSong(s.id) });
+    // Final regression (storage): a stopped split's finished parts are deleted, as on the failure path,
+    // so the list's size is what this browser holds; songs stopped before this fix are swept too.
+    if (s.state === "splitting" || s.state === "stopped") {
+      await removePartsOnly(s.id);
+      patchSong(ns, s.id, { state: "stopped", bytes: await measureSong(s.id) });
+    }
     else if (s.state === "kept" && !(await openParts(s.id))) patchSong(ns, s.id, { state: "failed", error: "gone", bytes: await measureSong(s.id) });
+    else { const bytes = await measureSong(s.id); if (bytes !== s.bytes) patchSong(ns, s.id, { bytes }); }
   }
 }
 

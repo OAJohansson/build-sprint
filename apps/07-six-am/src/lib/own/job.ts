@@ -22,7 +22,7 @@ import { foregroundBusy } from "./foreground";
 import type { FramesReq, FramesRes } from "./frames.worker";
 import { etaText, formatSize, jobProgress, partBytes, type Stage } from "./size";
 import {
-  dropSong, fileKey, measureSong, nsOf, ownId, patchSong, putSong, readSongs, removeSongFiles, songById, songDir, sourceFile, toPcm16, writeJson, readPart,
+  dropSong, fileKey, measureSong, removePartsOnly, nsOf, ownId, patchSong, putSong, readSongs, removeSongFiles, songById, songDir, sourceFile, toPcm16, writeJson, readPart,
   type OwnNs, type OwnSong, type OwnSongData,
 } from "./store";
 
@@ -151,12 +151,6 @@ async function next() {
     emit();
     void next();
   }
-}
-
-async function removePartsOnly(id: string) {
-  const dir = await songDir(id);
-  if (!dir) return;
-  for (const n of ["drums.pcm", "bass.pcm", "other.pcm", "vocals.pcm", "kick.pcm", "claps.pcm", "hats.pcm", "rest.pcm", "song.json"]) await dir.removeEntry(n).catch(() => {});
 }
 
 /** Appends 16-bit stereo to one part's file; the crossfade between windows happens before. */

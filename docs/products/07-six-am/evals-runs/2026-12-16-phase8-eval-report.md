@@ -1,6 +1,6 @@
 # Six AM Phase 8 eval report: hear every layer alone (16 Dec)
 
-**PR:** https://github.com/OAJohansson/build-sprint/pull/114 · **Preview:** https://six-q1nxelwzp-mimirswell.vercel.app (drum model hosted, T291) · Graders: data-evals, user-tester, design-critic (none built what it graded). Detail: `2026-12-15-slice1-grade.md`, `-slice2-grade.md`, `-slice3-grade.md`, `2026-12-16-final-grade.md`, `../user-testing/report-2026-12-1*-p8-*.md`.
+**PR:** https://github.com/OAJohansson/build-sprint/pull/114 · **Preview:** https://six-h6ph1ka24-mimirswell.vercel.app (drum model hosted, T291) · Graders: data-evals, user-tester, design-critic (none built what it graded). Detail: `2026-12-15-slice1-grade.md`, `-slice2-grade.md`, `-slice3-grade.md`, `2026-12-16-final-grade.md`, `../user-testing/report-2026-12-1*-p8-*.md`.
 
 ## Agent-checkable evals (final regression on 28c5951; fixes after it are T290)
 

@@ -15,7 +15,13 @@ import { analyseLoop, band, closeness, stepEnergy, type Closeness, type LoopRepo
 import { drumsCloseness, drumsReport, type DrumsCloseness } from "@/lib/make/drums-make";
 import { lufs, rmsDb } from "@/lib/make/level";
 import { RecentParts, faded } from "./recent";
-import { Separator } from "./separator-client";
+import { Separator, type Parts } from "./separator-client";
+import { DrumSplitter } from "./drumsplit-client";
+import { AidsSplitter } from "./aids-client";
+import { AID_PARTS, AIDS, PARTS_OF, sumErrorDb, type Aid, type AidPart } from "./aids";
+import { DRUM_SUBS, LOW_CHECK, envelope, lowShare, relDb, unsureParts, type DrumSub, type SplitMethod, type Unsure } from "./drum-split";
+import { setForeground } from "@/lib/own/foreground";
+import { readPart, type OwnSource, type PartFile } from "@/lib/own/store";
 import { gateResume, isCatching, loopFillEtaS, loopPositionMs, msToSamples, playTimeOf, runOffset } from "./timing";
 
 /** Seconds of the track played before a loop's start while it fills, so the Deck's seek settles. */
@@ -23,10 +29,15 @@ const PRE_ROLL_MS = 1000;
 /** Samples past a loop's end kept for the wrap crossfade (10 ms). */
 const TAIL_S = 0.01;
 const POLL_MS = 50;
+/** htdemucs's window (separator.worker.ts WINDOW, 7.8 s at 44.1 kHz); not imported, as that module is the worker itself. */
+const WINDOW = 343980;
 const KEEP_MARKS = 600; // 60 s of Deck reports
 /** How long a seek usually takes to bring new audio (measured ~5.8 s): the length played from
  *  recent parts while the Deck catches up behind it. */
 const CATCH_S = 6.5;
+/** A song you own plays from disk in 2 s pieces, read when less than 3 s is scheduled. */
+const OWN_CHUNK_S = 2;
+const OWN_AHEAD_S = 3;
 
 export type ModelProgress = {
   /** Bytes so far and in all (0 when unknown); `downloading` false when it came from the cache. */
@@ -45,6 +56,46 @@ export type LoopState = {
   etaS: number | null; laps: number;
 };
 
+/**
+ * Drums apart (Phase 8 slice 1, H1): the looped drums part split into Kick, Claps & snares and Hats &
+ * shakers (plus a rest that keeps the sum exact), in the background once the loop is in memory.
+ */
+/** Melody & FX listening aids (Phase 8 slice 2, H3): the looped "other" part sorted three ways. */
+export type AidsState = {
+  state: "splitting" | "ready" | "error";
+  progress: number;
+  /** Graders: each aid part's level against the "other" part (dB), each aid's sum error (dB, −120 = exact), ms from the loop in memory to ready, and the worker's own ms. */
+  levelsDb: Record<AidPart, number> | null;
+  sumDb: Record<Aid, number> | null;
+  readyMs: number | null;
+  ms: number | null;
+  error: string | null;
+};
+
+export type DrumSplitState = {
+  /** model: waiting for the drum model (first time: downloading it); splitting; ready; error. */
+  state: "model" | "splitting" | "ready" | "error";
+  /** "model" (MDX23C on WebGPU) or "bands" (rough, H8); null until the model has loaded or failed. */
+  method: SplitMethod | null;
+  /** Why the split is rough (no WebGPU, the model failed), in words; null otherwise. */
+  why: string | null;
+  /** The first download of the model: bytes so far and in all (null when cached or done). */
+  download: { loaded: number; total: number } | null;
+  /** 0–1 of the split done, and seconds left at the speed so far (null before there is a speed). */
+  progress: number;
+  etaS: number | null;
+  /** H5: per part, why it is unsure (null = sure); null until ready. */
+  unsure: Record<DrumSub, Unsure | null> | null;
+  /** Graders (E5, E6): ms from the loop in memory to the parts playing; the rest's and each part's level against the drums part (dB). */
+  readyMs: number | null;
+  splitMs: number | null;
+  restDb: number | null;
+  levelsDb: Record<DrumSub, number> | null;
+  /** H5's spectral check per part (share of energy below its check frequency). */
+  lowShares: Partial<Record<DrumSub, number>> | null;
+  error: string | null;
+};
+
 export type TransportState = {
   /** A Deck window for this track has reported in the last 2 s. */
   deckOpen: boolean;
@@ -60,6 +111,12 @@ export type TransportState = {
   /** The parts were playing and the Deck went away (window closed, sharing stopped). */
   deckClosed: boolean;
   loop: LoopState | null;
+  /** The looped drums' split (null without a loop in memory). */
+  drums: DrumSplitState | null;
+  /** The looped "other" part's listening aids (null without a loop in memory). */
+  aids: AidsState | null;
+  /** Graders' test loop (listenLocal): share of the loop separated so far, null otherwise. */
+  localPrep: number | null;
   chords: (string | null)[];
   stats: LiveStats | null;
   error: string | null;
@@ -75,6 +132,21 @@ type Loop = {
   t0: number; // memory: ctx time at which the loop was at startMs
   laps: number; // passes that reached the loop's end without all of it
   graceAt?: number; // ctx time a nearly full pass started waiting for its last regions
+  drum?: DrumLoop | null; // memory: the drums part split into finer parts (Phase 8)
+  aids?: AidsLoop | null; // memory: the "other" part's listening aids (Phase 8 slice 2)
+  /** The source playing each part whole (null once its finer parts play instead). */
+  whole?: (AudioBufferSourceNode | null)[];
+};
+type AidsLoop = {
+  job: number | null; state: AidsState["state"]; progress: number; inMemoryAt: number;
+  audio: AudioBuffer[] | null; // memory: held, struck, centre, wide, low, mid, high (stereo each)
+  levelsDb: Record<AidPart, number> | null; sumDb: Record<Aid, number> | null; readyMs: number | null; ms: number | null; error: string | null;
+};
+type DrumLoop = {
+  job: number | null; state: DrumSplitState["state"]; done: number; total: number;
+  inMemoryAt: number; splitAt: number | null; readyMs: number | null; splitMs: number | null;
+  audio: AudioBuffer[] | null; // memory: kick, claps, hats, rest (stereo each)
+  method: SplitMethod | null; unsure: Record<DrumSub, Unsure | null> | null; restDb: number | null; levelsDb: Record<DrumSub, number> | null; lowShares: Partial<Record<DrumSub, number>> | null; error: string | null;
 };
 
 export type TransportOptions = {
@@ -87,6 +159,10 @@ export type TransportOptions = {
   knownChords?: (string | null)[];
   /** Graders' runs: no sound out. */
   quiet?: boolean;
+  /** Graders (E11): split the drums by rough bands, as without WebGPU, and never fetch the drum model. */
+  roughSplit?: boolean;
+  /** Phase 8 slice 3 (H6): a song you own, played from its stored parts; no Deck, no live separation. */
+  own?: OwnSource;
   /** Where the Deck page lives (the dev spike has its own). */
   deckPath?: string;
   hopS?: number;
@@ -101,6 +177,10 @@ export type TransportOptions = {
   knownLevels?: PartLevels | null;
   /** The separated parts' levels per bar changed (numbers only; save them with the map if wanted). */
   onLevels?: (levels: PartLevels) => void;
+  /** U10-5: the drum split's parts (kick, claps, hats) per bar, already known from the saved map. */
+  knownDrumLevels?: (number | null)[][] | null;
+  /** U10-5: a loop's drums were split by the model: kick, claps and hats per bar (numbers only; save with the map). */
+  onDrumLevels?: (levels: (number | null)[][]) => void;
 };
 
 export class LabTransport {
@@ -120,6 +200,9 @@ export class LabTransport {
   private error: string | null = null;
   private chordCells: ChordCells;
   private barLevels: BarLevels;
+  /** U10-5: the split drum parts' levels per bar (rows kick, claps, hats, rest), where a loop was split. */
+  private drumBars: BarLevels;
+  private drumRun = 0;
   private deckStoppedAt: number | null = null;
   private wasCatching = false;
   private lastKey = "";
@@ -137,12 +220,40 @@ export class LabTransport {
   private deckClosed = false;
   private lastOrphanPause = 0;
   private dl = { t: 0, loaded: 0, speed: 0 };
+  // Phase 8 (H1): the drum split worker, its model's state, and one gain per drum part (kick, claps,
+  // hats, rest) into the drums part's gain; which of the three parts are heard.
+  private splitter: DrumSplitter | null = null;
+  private splitModel: { method: SplitMethod | null; why: string | null; download: { loaded: number; total: number } | null } = { method: null, why: null, download: null };
+  private drumGains: { gains: GainNode[]; meters: StereoMeter[] } | null = null;
+  private drumOn: boolean[] = [true, true, true];
+  // Phase 8 slice 2 (H3): the aids worker, one gain per aid part into the "other" part's gain, and
+  // which play (only the chosen aid's parts; all of them sum back to the part).
+  private aidsSp: AidsSplitter | null = null;
+  private aidGains: { gains: GainNode[]; meters: StereoMeter[] } | null = null;
+  private aidOn: boolean[] = AID_PARTS.map((p) => p === "held" || p === "struck");
+  private localPrep: number | null = null;
+  /** Graders' test loop only: the clip's separated parts (8 channels), so its loop can move. */
+  private localParts: Float32Array[] | null = null;
+  /** A song you own (H6): its parts on disk, and what is playing from them outside a loop. */
+  private own: OwnSource | null = null;
+  private stream: { t0: number; startMs: number; next: number; endsAt: number; sources: AudioBufferSourceNode[]; reading: boolean; gen: number } | null = null;
+  private ownGen = 0;
 
   constructor(private o: TransportOptions) {
     this.chordCells = new ChordCells(o.bars, o.bpm, o.originSec, o.knownChords);
     this.barLevels = new BarLevels(o.bars, o.bpm, o.originSec, o.knownLevels);
+    this.drumBars = new BarLevels(o.bars, o.bpm, o.originSec, o.knownDrumLevels);
     this.deck = new DeckRemote(o.url, (s) => this.onDeck(s));
     this.timer = setInterval(() => this.poll(), POLL_MS);
+    if (o.own) {
+      // H6: a song you own is ready at once: its parts are on disk, the audio starts on Play.
+      this.own = o.own;
+      const live = LiveParts.local(o.quiet);
+      this.live = live;
+      this.analysers = live.gains.map((g) => new StereoMeter(live.ctx, g));
+      this.drumGainsOf(live);
+      this.phase = "ready";
+    }
   }
 
   // ── Setup ──────────────────────────────────────────────────────────────────────────────────────
@@ -171,6 +282,17 @@ export class LabTransport {
       (e: Error) => { this.model = { ...this.model!, error: e.message }; this.emit(true); },
     );
     return this.sep;
+  }
+
+  /** Starts the drum model's download / load (cached after the first time). Safe to call more than once. */
+  prepareDrums() {
+    if (this.splitter) return this.splitter;
+    this.splitter = new DrumSplitter({
+      noGpu: this.o.roughSplit,
+      onDownload: (loaded, total) => { this.splitModel = { ...this.splitModel, download: { loaded, total } }; this.emit(); },
+    });
+    this.splitter.loaded.then((m) => { this.splitModel = { method: m.method, why: m.why, download: null }; this.emit(true); });
+    return this.splitter;
   }
 
   /** Opens the Deck window for this track. Call from a click. */
@@ -252,6 +374,87 @@ export class LabTransport {
     this.play();
   }
 
+  /**
+   * Graders' test loop (Phase 8, /dev/drums-apart): plays a local 16-bar mix as the loop in memory,
+   * with no Deck and no SoundCloud. The mix is separated here by the same htdemucs worker, window by
+   * window (7.8 s windows, 1 s guard each side, 30 ms crossfades), then everything after is the app
+   * as shipped: the loop plays from memory and the drums split in the background. `drums`, when
+   * given, replaces the separated drums part (the spike's own htdemucs drums, for E4's reference).
+   * Call from a click (it makes the AudioContext). Dev / sandbox only: the page that calls it is.
+   */
+  async listenLocal(load: () => Promise<{ mix: Float32Array[]; drums?: Float32Array[] }>) {
+    if (this.live) return;
+    const live = LiveParts.local(this.o.quiet);
+    this.live = live;
+    const sep = this.prepare();
+    this.phase = "starting";
+    this.localPrep = 0;
+    this.emit(true);
+    try {
+      // shortcut: the test loop has no wrap crossfade (a click at the wrap is possible), and the map
+      // past the clip (&pad) has no audio; fine for graders, not a product path.
+      const [{ mix, drums }] = await Promise.all([load(), sep.loaded]);
+      const n = mix[0].length, rate = live.rate;
+      const guard = rate, fade = Math.round(0.03 * rate), region = WINDOW - 2 * guard;
+      const out = Array.from({ length: 8 }, () => new Float32Array(n));
+      for (let start = 0; start < n; start += region - fade) {
+        const L = new Float32Array(WINDOW), R = new Float32Array(WINDOW);
+        for (let i = 0; i < WINDOW; i++) { const j = start - guard + i; if (j >= 0 && j < n) { L[i] = mix[0][j]; R[i] = mix[1][j]; } }
+        const r: Parts = await sep.separate(L, R, guard, region);
+        if (this.barLevels.add(r.parts, 0, Math.min(region, n - start), start / rate, rate, 1).length) this.o.onLevels?.(this.levels());
+        for (let c = 0; c < 8; c++) {
+          const a = r.parts[c];
+          for (let i = 0; i < region && start + i < n; i++) {
+            const g = start > 0 && i < fade ? i / fade : 1;
+            out[c][start + i] = out[c][start + i] * (1 - g) + a[i] * g;
+          }
+          a.fill(0);
+        }
+        this.localPrep = Math.min(1, (start + region) / n);
+        this.emit();
+      }
+      if (drums) { out[0].set(drums[0].subarray(0, n)); out[1].set(drums[1].subarray(0, n)); }
+      mix.forEach((a) => a.fill(0));
+      drums?.forEach((a) => a.fill(0));
+      // Sandbox audio (a scratch multitrack, not a stream): kept while the page is open so the loop
+      // can be moved within the clip (T270: a loop moved mid-split restarts the split).
+      this.localParts = out;
+      this.analysers = live.gains.map((g) => new StereoMeter(live.ctx, g));
+      this.localPrep = null;
+      this.phase = "ready";
+      this.playingS = true;
+      this.enterLocalLoop(0, (n / rate) * 1000);
+    } catch (e) {
+      this.error = `The test loop couldn't start: ${e instanceof Error ? e.message : String(e)}`;
+      this.phase = "idle";
+      this.localPrep = null;
+      live.stop();
+      this.live = null;
+      this.emit(true);
+    }
+  }
+
+  /** The test loop: [startMs, endMs) of the clip as the loop in memory, playing, its drums split anew. */
+  private enterLocalLoop(startMs: number, endMs: number) {
+    const live = this.live, parts = this.localParts;
+    if (!live || !parts) return;
+    const rate = live.rate, n = parts[0].length;
+    const a = Math.max(0, Math.min(n - 1, msToSamples(startMs, rate))), b = Math.max(a + 1, Math.min(n, msToSamples(endMs, rate)));
+    const audio = [0, 1, 2, 3].map((p) => {
+      const buf = live.ctx.createBuffer(2, b - a, rate);
+      buf.copyToChannel(parts[p * 2].slice(a, b), 0);
+      buf.copyToChannel(parts[p * 2 + 1].slice(a, b), 1);
+      return buf;
+    });
+    this.dropLoop();
+    this.loopS = { startMs: (a / rate) * 1000, endMs: (b / rate) * 1000, state: "memory", buf: null, audio, sources: [], t0: 0, laps: 0, drum: null };
+    this.pausedMs = this.loopS.startMs;
+    if (this.playingS) this.startLoopSources(this.loopS.startMs);
+    this.startDrumSplit(this.loopS);
+    this.startAids(this.loopS);
+    this.emit(true);
+  }
+
   // ── Transport ──────────────────────────────────────────────────────────────────────────────────
 
   get playing() { return this.playingS; }
@@ -259,7 +462,15 @@ export class LabTransport {
   play() {
     if (!this.live) return;
     const l = this.loopS;
+    if (this.own) void this.live.ctx.resume();
     if (l?.state === "memory") { this.startLoopSources(this.pausedMs); this.playingS = true; this.emit(true); return; }
+    if (this.own) {
+      if (this.pausedMs >= this.o.durationMs - 500) this.pausedMs = 0;
+      this.playingS = true;
+      this.startStream(this.pausedMs);
+      this.emit(true);
+      return;
+    }
     if (this.pausedMs >= this.o.durationMs - 1000) this.pausedMs = 0; // at the end: from the top
     if (!this.startRecent(this.pausedMs)) this.seekLive(this.pausedMs);
   }
@@ -270,6 +481,7 @@ export class LabTransport {
     this.playingS = false;
     this.stopRecent();
     if (this.loopS?.state === "memory") this.stopLoopSources();
+    else if (this.own) this.stopStream();
     else {
       this.deck.pause();
       this.setLive(false);
@@ -283,6 +495,9 @@ export class LabTransport {
   /** Seek to a track position. Inside a memory loop it jumps at once; elsewhere it catches up. */
   seek(ms: number) {
     ms = Math.max(0, Math.min(this.o.durationMs, ms));
+    if (this.own) { this.seekOwn(ms); return; }
+    // The test loop: outside the current loop goes back to the whole clip, then jumps in memory.
+    if (this.localParts && this.loopS && (ms < this.loopS.startMs || ms >= this.loopS.endMs)) this.setLoop(null);
     const l = this.loopS;
     if (l && (ms < l.startMs || ms >= l.endMs)) this.setLoop(null, false);
     else if (l?.state === "memory") {
@@ -296,13 +511,20 @@ export class LabTransport {
   }
 
   /** Which parts are heard: drums, bass, other, vocals. */
-  setParts(on: boolean[], level = 1) { this.live?.setParts(on, level); }
+  setParts(on: boolean[], level: number | number[] = 1) { this.live?.setParts(on, level); }
 
   /**
    * Loops [startMs, endMs) (at most 16 bars, timing.ts loopBars), or ends the loop with null. The
    * first pass plays live and fills the buffer; from then on it replays from memory.
    */
   setLoop(range: { startMs: number; endMs: number } | null, resume = true) {
+    if (this.own) { void this.setOwnLoop(range); return; }
+    // The test loop (no Deck): any loop inside the clip comes from memory at once; none = the whole clip.
+    if (this.localParts && this.live) {
+      const n = this.localParts[0].length, endMs = (n / this.live.rate) * 1000;
+      this.enterLocalLoop(range ? Math.max(0, range.startMs) : 0, range ? Math.min(endMs, range.endMs) : endMs);
+      return;
+    }
     const wasMemory = this.loopS?.state === "memory";
     const at = this.heardMs();
     this.dropLoop();
@@ -352,6 +574,101 @@ export class LabTransport {
     const l = this.loopS;
     const b = l?.state === "memory" ? l.audio?.[p] : null;
     return b && l ? { left: b.getChannelData(0), right: b.getChannelData(1), rate: b.sampleRate, startMs: l.startMs, endMs: l.endMs } : null;
+  }
+
+  /**
+   * Phase 8: one of the looped drums' finer parts (kick, claps, hats, rest), in memory, once split.
+   * Null before. Read it; never store or send it (C2).
+   */
+  loopDrumPart(p: DrumSub | "rest"): { left: Float32Array; right: Float32Array; rate: number } | null {
+    const b = this.loopS?.drum?.audio?.[p === "rest" ? 3 : DRUM_SUBS.indexOf(p)];
+    return b ? { left: b.getChannelData(0), right: b.getChannelData(1), rate: b.sampleRate } : null;
+  }
+
+  /**
+   * Which drum parts are heard (kick, claps, hats), inside the drums part's own gain (setParts).
+   * The rest plays only while all three are on, so the whole kit sounds as before and a part heard
+   * alone is just that part. Before the split is ready the whole drums part plays (it has no parts yet).
+   */
+  setDrumParts(on: boolean[]) {
+    this.drumOn = [0, 1, 2].map((i) => on[i] !== false);
+    this.applyDrumGains();
+  }
+
+  /**
+   * Graders (E6): kick + claps + hats + rest against the looped drums part, the error's level in dB
+   * re the drums part (−120 = exact); and the same without the rest (how much the three parts miss).
+   * Null before the split is ready. Numbers only.
+   */
+  drumSumDb(): { withRest: number; withoutRest: number } | null {
+    const d = this.loopS?.drum?.audio, a = this.loopS?.audio?.[0];
+    if (!d || !a) return null;
+    let e = 0, e3 = 0, r = 0;
+    for (let c = 0; c < 2; c++) {
+      const x = a.getChannelData(c), ps = d.map((b) => b.getChannelData(c));
+      for (let i = 0; i < x.length; i++) {
+        const three = ps[0][i] + ps[1][i] + ps[2][i];
+        const err = x[i] - three - ps[3][i], err3 = x[i] - three;
+        e += err * err; e3 += err3 * err3; r += x[i] * x[i];
+      }
+    }
+    const db = (v: number) => (r > 0 ? Math.max(-120, Math.round(10 * Math.log10(v / r + 1e-12) * 10) / 10) : -120);
+    return { withRest: db(e), withoutRest: db(e3) };
+  }
+
+  /** Graders (E8): what each drum part sends out now, RMS dB (kick, claps, hats, rest; −120 when silent or not split). */
+  drumLevels(): number[] {
+    return [0, 1, 2, 3].map((i) => this.drumGains?.meters[i]?.db() ?? -120);
+  }
+
+  /**
+   * Graders (E8, H4): records `seconds` of what is heard (before the master, so quiet runs work) and
+   * returns its correlation with each looped part at the same loop position: the drums part, its
+   * finer parts, the bass, other, vocals. Numbers only; the recording is dropped (C2).
+   */
+  async probe(seconds = 1.5): Promise<Record<string, number> | null> {
+    const live = this.live, l = this.loopS;
+    if (!live || !l?.audio || l.state !== "memory" || !this.playingS) return null;
+    const ctx = live.ctx;
+    await ctx.audioWorklet.addModule("/lab/stereo-tap.js").catch(() => {});
+    const sum = ctx.createGain();
+    const tap = new AudioWorkletNode(ctx, "stereo-tap");
+    const from: AudioNode[] = [...live.gains, ...(this.mineOut ? [this.mineOut.gain] : [])];
+    from.forEach((g) => g.connect(sum));
+    sum.connect(tap);
+    const blocks: { frame: number; l: Float32Array; r: Float32Array }[] = [];
+    tap.port.onmessage = (e: MessageEvent<{ frame: number; l: Float32Array; r: Float32Array }>) => { blocks.push(e.data); };
+    tap.port.postMessage({ on: true });
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    tap.port.postMessage({ on: false });
+    tap.port.onmessage = null;
+    from.forEach((g) => { try { g.disconnect(sum); } catch { /* gone */ } });
+    sum.disconnect();
+    const lp = this.loopS;
+    if (lp !== l || !l.audio) return null;
+    const dur = l.audio[0].length, rate = l.audio[0].sampleRate;
+    const cands: Record<string, AudioBuffer | undefined> = {
+      drums: l.audio[0], bass: l.audio[1], other: l.audio[2], vocals: l.audio[3],
+      kick: l.drum?.audio?.[0], claps: l.drum?.audio?.[1], hats: l.drum?.audio?.[2], rest: l.drum?.audio?.[3],
+      ...Object.fromEntries(AID_PARTS.map((p, i) => [p, l.aids?.audio?.[i]])),
+    };
+    const out: Record<string, number> = {};
+    for (const [name, b] of Object.entries(cands)) {
+      if (!b) continue;
+      const x0 = b.getChannelData(0), x1 = b.getChannelData(1);
+      let xy = 0, xx = 0, yy = 0;
+      for (const bl of blocks) {
+        for (let i = 0; i < bl.l.length; i++) {
+          const pos = Math.round((((bl.frame + i) / rate - l.t0) * rate) % dur + dur) % dur;
+          // Both channels (slice 2: a side-only part, like Wide, sums to nothing in mono).
+          const a = x0[pos], b = x1[pos], yl = bl.l[i], yr = bl.r[i];
+          xy += a * yl + b * yr; xx += a * a + b * b; yy += yl * yl + yr * yr;
+        }
+      }
+      out[name] = xx > 0 && yy > 0 ? Math.round((xy / Math.sqrt(xx * yy)) * 1000) / 1000 : 0;
+    }
+    blocks.forEach((b) => { b.l.fill(0); b.r.fill(0); });
+    return out;
   }
 
   /**
@@ -481,6 +798,7 @@ export class LabTransport {
     const l = this.loopS;
     if (!this.playingS) return this.pausedMs;
     if (l?.state === "memory") return loopPositionMs(l.startMs, l.endMs, l.t0, now);
+    if (this.own) return this.stream ? Math.min(this.o.durationMs, this.stream.startMs + Math.max(0, now - this.stream.t0) * 1000) : this.pausedMs;
     if (this.mem && now < this.mem.endAt) return this.mem.startMs + Math.max(0, now - this.mem.t0) * 1000;
     if (this.gate) return this.gate.fromMs;
     if (!this.run || (this.unmuteAt !== null && now < this.unmuteAt)) return this.pausedMs;
@@ -524,9 +842,25 @@ export class LabTransport {
       catchLeftS: this.catchLeftS,
       deckClosed: this.deckClosed,
       loop: l ? { startMs: l.startMs, endMs: l.endMs, state: l.state, filled: l.state === "memory" ? 1 : l.buf?.progress ?? 0, etaS: this.fillEta(l), laps: l.laps } : null,
+      drums: l?.state === "memory" && l.drum ? this.drumState(l.drum) : this.own ? this.ownDrumState() : null,
+      aids: l?.state === "memory" && l.aids ? { state: l.aids.state, progress: l.aids.progress, levelsDb: l.aids.levelsDb, sumDb: l.aids.sumDb, readyMs: l.aids.readyMs, ms: l.aids.ms, error: l.aids.error } : null,
+      localPrep: this.localPrep,
       chords: [...this.chordCells.cells],
       stats: this.stats,
       error: this.error,
+    };
+  }
+
+  private drumState(d: DrumLoop): DrumSplitState {
+    const m = this.splitModel;
+    const progress = d.state === "ready" ? 1 : d.total ? d.done / d.total : 0;
+    // Seconds left at the speed so far (after the first chunk, which includes the GPU warm-up).
+    const el = d.splitAt !== null ? (performance.now() - d.splitAt) / 1000 : 0;
+    const etaS = d.state === "splitting" && d.done >= 2 && d.total ? Math.max(1, Math.round((el / d.done) * (d.total - d.done))) : null;
+    return {
+      state: d.state, method: d.method ?? m.method, why: (d.method ?? m.method) === "bands" ? m.why : null,
+      download: d.state === "model" ? m.download : null, progress, etaS, unsure: d.unsure,
+      readyMs: d.readyMs, splitMs: d.splitMs, restDb: d.restDb, levelsDb: d.levelsDb, lowShares: d.lowShares, error: d.error,
     };
   }
 
@@ -548,6 +882,9 @@ export class LabTransport {
   /** Stops everything: sharing, the worker, the loop's memory, the Deck's playback. */
   dispose() {
     clearInterval(this.timer);
+    setForeground(this, false);
+    this.stopStream();
+    this.own = null;
     this.stopRecent();
     this.recent?.clear();
     this.dropLoop();
@@ -556,7 +893,132 @@ export class LabTransport {
     this.live = null;
     this.sep?.stop();
     this.sep = null;
+    this.splitter?.stop();
+    this.splitter = null;
+    this.aidsSp?.stop();
+    this.aidsSp = null;
+    this.localParts?.forEach((a) => a.fill(0));
+    this.localParts = null;
     this.deck.close();
+  }
+
+  // ── A song you own (Phase 8 slice 3, H6) ───────────────────────────────────────────────────────
+
+  /** Outside a loop: the seven stored parts from `ms`, read from disk a few seconds ahead. */
+  private startStream(ms: number) {
+    const live = this.live, own = this.own;
+    if (!live || !own) return;
+    this.stopStream();
+    const gen = ++this.ownGen;
+    const from = Math.max(0, Math.min(own.frames, msToSamples(ms, own.rate)));
+    const t0 = live.ctx.currentTime + 0.06;
+    // Track ms `ms` (sample `from`) plays at t0.
+    this.stream = { t0, startMs: ms, next: from, endsAt: t0, sources: [], reading: false, gen };
+    void this.feedStream();
+  }
+
+  private async feedStream() {
+    const live = this.live, own = this.own, st = this.stream;
+    if (!live || !own || !st || st.reading) return;
+    st.reading = true;
+    const a = st.next, b = Math.min(own.frames, a + Math.round(OWN_CHUNK_S * own.rate));
+    const names: PartFile[] = ["kick", "claps", "hats", "rest", "bass", "other", "vocals"];
+    const chans = await Promise.all(names.map((p) => readPart(own.parts[p], a, b)));
+    if (this.stream !== st || st.gen !== this.ownGen || !this.live) return;
+    const ctx = live.ctx, g = this.drumGainsOf(live);
+    const outs: AudioNode[] = [...g.gains, live.gains[1], live.gains[2], live.gains[3]];
+    const when = st.t0 + (a - msToSamples(st.startMs, own.rate)) / own.rate;
+    const late = Math.max(0, ctx.currentTime + 0.005 - when);
+    chans.forEach(([L, R], i) => {
+      const buf = ctx.createBuffer(2, b - a, own.rate);
+      buf.copyToChannel(L, 0);
+      buf.copyToChannel(R, 1);
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.connect(outs[i]);
+      s.onended = () => { s.disconnect(); if (this.stream === st) st.sources = st.sources.filter((x) => x !== s); };
+      s.start(when + late, late);
+      st.sources.push(s);
+    });
+    st.next = b;
+    st.endsAt = when + (b - a) / own.rate;
+    st.reading = false;
+    // The first read after a seek can be behind: catch up at once rather than waiting for the poll.
+    if (st.next < own.frames && ctx.currentTime > st.endsAt - OWN_AHEAD_S) void this.feedStream();
+  }
+
+  private stopStream() {
+    const st = this.stream;
+    if (!st) return;
+    this.ownGen++;
+    for (const s of st.sources) { try { s.stop(); } catch { /* not started */ } s.disconnect(); }
+    this.stream = null;
+  }
+
+  private seekOwn(ms: number) {
+    const l = this.loopS;
+    if (l?.state === "memory" && ms >= l.startMs && ms < l.endMs) {
+      this.pausedMs = ms;
+      if (this.playingS) this.startLoopSources(ms);
+      this.emit(true);
+      return;
+    }
+    if (l) { this.ownGen++; this.dropLoop(); }
+    if (this.playingS) this.startStream(ms); else this.pausedMs = ms;
+    this.emit(true);
+  }
+
+  /** Any section of a song you own loops at once from its stored parts: no filling, no model run. */
+  private async setOwnLoop(range: { startMs: number; endMs: number } | null) {
+    const live = this.live, own = this.own;
+    if (!live || !own) return;
+    const at = this.heardMs();
+    if (!range) {
+      this.ownGen++;
+      this.dropLoop();
+      if (this.playingS) this.startStream(at); else this.pausedMs = at;
+      this.emit(true);
+      return;
+    }
+    const gen = ++this.ownGen;
+    const rate = own.rate;
+    const a = Math.max(0, Math.min(own.frames - 1, msToSamples(range.startMs, rate))), b = Math.max(a + 1, Math.min(own.frames, msToSamples(range.endMs, rate)));
+    const names: PartFile[] = ["kick", "claps", "hats", "rest", "bass", "other", "vocals"];
+    const ch = await Promise.all(names.map((p) => readPart(own.parts[p], a, b)));
+    if (gen !== this.ownGen || this.live !== live) { ch.forEach((x) => x.forEach((y) => y.fill(0))); return; }
+    const ctx = live.ctx, n = b - a;
+    const buf = (L: Float32Array<ArrayBuffer>, R: Float32Array<ArrayBuffer>) => { const x = ctx.createBuffer(2, n, rate); x.copyToChannel(L, 0); x.copyToChannel(R, 1); return x; };
+    // The drums part is the sum of its four drum parts (it isn't stored twice).
+    const dl = new Float32Array(n), dr = new Float32Array(n);
+    for (let p = 0; p < 4; p++) { const [L, R] = ch[p]; for (let i = 0; i < n; i++) { dl[i] += L[i]; dr[i] += R[i]; } }
+    const drums = [dl, dr];
+    // H5's checks on this loop, as the drum split worker makes them for a streamed loop.
+    // shortcut: on the main thread (~30 ms for 16 bars); move into a worker if it ever shows as a stutter.
+    const groups = ch.slice(0, 3);
+    const levelsDb = Object.fromEntries(DRUM_SUBS.map((p, i) => [p, Math.round(relDb(groups[i], drums) * 10) / 10])) as Record<DrumSub, number>;
+    const shares = Object.fromEntries(DRUM_SUBS.flatMap((p, i) => { const c = LOW_CHECK[p]; return c ? [[p, lowShare(groups[i][0], groups[i][1], rate, c.hz)]] : []; })) as Partial<Record<DrumSub, number>>;
+    const unsure = own.method === "model" ? unsureParts(Object.fromEntries(DRUM_SUBS.map((p, i) => [p, envelope(groups[i][0], groups[i][1])])) as Record<DrumSub, Float32Array>, envelope(dl, dr), shares) : { kick: null, claps: null, hats: null };
+    const restDb = Math.round(relDb(ch[3], drums) * 10) / 10;
+    const audio = [buf(dl, dr), buf(...ch[4]), buf(...ch[5]), buf(...ch[6])];
+    const subs = ch.slice(0, 4).map(([L, R]) => buf(L, R));
+    ch.forEach((x) => x.forEach((y) => y.fill(0)));
+    dl.fill(0); dr.fill(0);
+    const now = performance.now();
+    const drum: DrumLoop = { job: null, state: "ready", done: 1, total: 1, inMemoryAt: now, splitAt: now, readyMs: 0, splitMs: 0, audio: subs, method: own.method, unsure, restDb, levelsDb, lowShares: shares, error: null };
+    this.stopStream();
+    this.dropLoop();
+    const l: Loop = { startMs: (a / rate) * 1000, endMs: (b / rate) * 1000, state: "memory", buf: null, audio, sources: [], t0: 0, laps: 0, drum };
+    this.loopS = l;
+    this.pausedMs = at >= l.startMs && at < l.endMs ? at : l.startMs;
+    if (this.playingS) this.startLoopSources(this.pausedMs);
+    this.startAids(l);
+    this.emit(true);
+  }
+
+  /** Outside a loop, a song you own is split everywhere already (its four drum parts play). */
+  private ownDrumState(): DrumSplitState {
+    const own = this.own!;
+    return { state: "ready", method: own.method, why: own.method === "bands" ? own.why : null, download: null, progress: 1, etaS: null, unsure: null, readyMs: 0, splitMs: 0, restDb: null, levelsDb: null, lowShares: null, error: null };
   }
 
   // ── Internals ──────────────────────────────────────────────────────────────────────────────────
@@ -687,7 +1149,198 @@ export class LabTransport {
     this.run = null;
     this.unmuteAt = null;
     this.deck.pause();
+    this.startDrumSplit(l);
+    this.startAids(l);
     this.emit(true);
+  }
+
+  /**
+   * H1: splits the looped drums part in the worker, off the main thread, while the loop plays. A
+   * copy of the drums part goes to the worker (which zeroes it); the parts come back and replace the
+   * drums part in the loop at the same sample position, so nothing stops or jumps.
+   */
+  private startDrumSplit(l: Loop) {
+    if (!l.audio) return;
+    // The drum model is fetched and its WebGPU session made only now, once htdemucs has done this
+    // loop: the two never load together (slice 1 grade: one 29 ms underrun when they did).
+    const sp = this.prepareDrums();
+    const d: DrumLoop = { job: null, state: "model", done: 0, total: 0, inMemoryAt: performance.now(), splitAt: null, readyMs: null, splitMs: null, audio: null, method: null, unsure: null, restDb: null, levelsDb: null, lowShares: null, error: null };
+    l.drum = d;
+    const alive = () => this.loopS === l && l.drum === d && !!l.audio;
+    sp.loaded.then(() => {
+      if (!alive()) return;
+      const src = l.audio![0];
+      d.state = "splitting";
+      d.splitAt = performance.now();
+      this.emit(true);
+      const job = sp.split(src.getChannelData(0).slice(), src.getChannelData(1).slice(), src.sampleRate, {
+        onProgress: (done, total) => { d.done = done; d.total = total; this.emit(); },
+      });
+      d.job = job.id;
+      return job.promise.then((res) => {
+        if (!res) return;
+        if (!alive() || !this.live) { res.parts.forEach((a) => a.fill(0)); return; }
+        const ctx = this.live.ctx;
+        // U10-5: where the model split the drums, Rebuild's drum hints come from these parts.
+        if (res.method === "model" && this.drumBars.add(res.parts, 0, res.parts[0].length, l.startMs / 1000, src.sampleRate, ++this.drumRun).length) {
+          this.o.onDrumLevels?.(this.drumBars.levels.slice(0, 3).map((a) => [...a]));
+        }
+        d.audio = [0, 1, 2, 3].map((p) => {
+          const b = ctx.createBuffer(2, res.parts[p * 2].length, src.sampleRate);
+          b.copyToChannel(res.parts[p * 2], 0);
+          b.copyToChannel(res.parts[p * 2 + 1], 1);
+          return b;
+        });
+        res.parts.forEach((a) => a.fill(0));
+        Object.assign(d, { state: "ready", job: null, method: res.method, unsure: res.unsure, restDb: res.restDb, levelsDb: res.levelsDb, lowShares: res.lowShares, splitMs: res.ms, readyMs: Math.round(performance.now() - d.inMemoryAt) });
+        if (this.playingS && l.state === "memory") this.swapInDrumParts(l, d);
+        this.emit(true);
+      });
+    }).catch((e: Error) => { if (alive()) { d.state = "error"; d.error = e.message; this.emit(true); } });
+  }
+
+  /** The playing drums part hands over to its finer parts at one scheduled moment (sample-aligned). */
+  private swapInDrumParts(l: Loop, d: DrumLoop) {
+    const live = this.live;
+    const w = l.whole?.[0];
+    if (!live || !l.audio || !d.audio || !w) return;
+    const ctx = live.ctx, g = this.drumGainsOf(live);
+    const t = ctx.currentTime + 0.05;
+    const dur = l.audio[0].duration;
+    const off = (((t - l.t0) % dur) + dur) % dur;
+    try { w.stop(t); } catch { /* not started */ }
+    l.whole![0] = null;
+    const subs = d.audio.map((b, i) => {
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.loop = true;
+      s.loopStart = 0;
+      s.loopEnd = b.duration;
+      s.connect(g.gains[i]);
+      s.start(t, off);
+      return s;
+    });
+    l.sources.push(...subs);
+  }
+
+  /** The drum parts' gains (kick, claps, hats, rest) into the drums part's gain, made once per context. */
+  private drumGainsOf(live: LiveParts) {
+    if (this.drumGains && this.drumGains.gains[0].context === live.ctx) return this.drumGains;
+    const gains = [0, 1, 2, 3].map(() => { const g = live.ctx.createGain(); g.connect(live.gains[0]); return g; });
+    this.drumGains = { gains, meters: gains.map((g) => new StereoMeter(live.ctx, g)) };
+    this.applyDrumGains();
+    return this.drumGains;
+  }
+
+  private applyDrumGains() {
+    const g = this.drumGains;
+    if (!g) return;
+    const on = [...this.drumOn, this.drumOn.every(Boolean)];
+    const now = g.gains[0].context.currentTime;
+    g.gains.forEach((x, i) => x.gain.setTargetAtTime(on[i] ? 1 : 0, now, 0.01));
+  }
+
+  /**
+   * H3: the looped "other" part's listening aids, made in a worker (off the main thread) as soon as
+   * the loop is in memory; they then play in the part's place at one sample-aligned moment.
+   */
+  // shortcut: all seven aid parts are kept as AudioBuffers (~80 MB for a 32 s loop at 44.1 kHz) so switching aids is instant; keep only the chosen aid's parts if memory bites on long loops.
+  private startAids(l: Loop) {
+    if (!l.audio) return;
+    this.aidsSp ??= new AidsSplitter();
+    const a: AidsLoop = { job: null, state: "splitting", progress: 0, inMemoryAt: performance.now(), audio: null, levelsDb: null, sumDb: null, readyMs: null, ms: null, error: null };
+    l.aids = a;
+    const alive = () => this.loopS === l && l.aids === a && !!l.audio;
+    const src = l.audio[2];
+    const job = this.aidsSp.split(src.getChannelData(0).slice(), src.getChannelData(1).slice(), src.sampleRate, (x) => { a.progress = x; this.emit(); });
+    a.job = job.id;
+    job.promise.then(async (res) => {
+      if (!res) return;
+      if (!alive() || !this.live) { res.parts.forEach((x) => x.fill(0)); return; }
+      const ctx = this.live.ctx;
+      // One buffer per task, so copying seven stereo parts never blocks the page in one go (slice 2: a 55 ms long task).
+      const bufs: AudioBuffer[] = [];
+      for (let i = 0; i < AID_PARTS.length; i++) {
+        const b = ctx.createBuffer(2, res.parts[i * 2].length, src.sampleRate);
+        b.copyToChannel(res.parts[i * 2], 0);
+        b.copyToChannel(res.parts[i * 2 + 1], 1);
+        res.parts[i * 2].fill(0); res.parts[i * 2 + 1].fill(0);
+        bufs.push(b);
+        await new Promise((r) => setTimeout(r, 0));
+        if (!alive()) { bufs.forEach((x) => { x.getChannelData(0).fill(0); x.getChannelData(1).fill(0); }); res.parts.forEach((x) => x.fill(0)); return; }
+      }
+      a.audio = bufs;
+      Object.assign(a, { state: "ready", job: null, progress: 1, levelsDb: res.levelsDb, sumDb: res.sumDb, ms: res.ms, readyMs: Math.round(performance.now() - a.inMemoryAt) });
+      if (this.playingS && l.state === "memory") this.swapInAidParts(l, a);
+      this.emit(true);
+    }, (e: Error) => { if (alive()) { a.state = "error"; a.error = e.message; this.emit(true); } });
+  }
+
+  private swapInAidParts(l: Loop, a: AidsLoop) {
+    const live = this.live;
+    const w = l.whole?.[2];
+    if (!live || !l.audio || !a.audio || !w) return;
+    const ctx = live.ctx, g = this.aidGainsOf(live);
+    const t = ctx.currentTime + 0.05;
+    const dur = l.audio[2].duration;
+    const off = (((t - l.t0) % dur) + dur) % dur;
+    try { w.stop(t); } catch { /* not started */ }
+    l.whole![2] = null;
+    l.sources.push(...a.audio.map((b, i) => {
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.loop = true;
+      s.loopStart = 0;
+      s.loopEnd = b.duration;
+      s.connect(g.gains[i]);
+      s.start(t, off);
+      return s;
+    }));
+  }
+
+  private aidGainsOf(live: LiveParts) {
+    if (this.aidGains && this.aidGains.gains[0].context === live.ctx) return this.aidGains;
+    const gains = AID_PARTS.map(() => { const g = live.ctx.createGain(); g.connect(live.gains[2]); return g; });
+    this.aidGains = { gains, meters: gains.map((g) => new StereoMeter(live.ctx, g)) };
+    this.applyAidGains();
+    return this.aidGains;
+  }
+
+  private applyAidGains() {
+    const g = this.aidGains;
+    if (!g) return;
+    const now = g.gains[0].context.currentTime;
+    g.gains.forEach((x, i) => x.gain.setTargetAtTime(this.aidOn[i] ? 1 : 0, now, 0.01));
+  }
+
+  /**
+   * Which aid parts play inside the "other" part's gain (AID_PARTS order). Only the chosen aid's
+   * parts are ever on, so with all of them on they sum to the part; before the aids are ready the
+   * whole part plays.
+   */
+  setAidParts(on: boolean[]) {
+    this.aidOn = AID_PARTS.map((_, i) => on[i] === true);
+    this.applyAidGains();
+  }
+
+  /** Graders (H3): what each aid part sends out now, RMS dB (AID_PARTS order; −120 when silent or not ready). */
+  aidLevels(): Record<AidPart, number> {
+    return Object.fromEntries(AID_PARTS.map((p, i) => [p, this.aidGains?.meters[i]?.db() ?? -120])) as Record<AidPart, number>;
+  }
+
+  /** Graders (H3, E6-style): each aid's parts summed against the looped "other" part as it plays here (dB re the part; −120 = exact). */
+  aidSumDb(): Record<Aid, number> | null {
+    const a = this.loopS?.aids?.audio, o = this.loopS?.audio?.[2];
+    if (!a || !o) return null;
+    const part = [o.getChannelData(0), o.getChannelData(1)];
+    const ch = (p: AidPart) => { const b = a[AID_PARTS.indexOf(p)]; return [b.getChannelData(0), b.getChannelData(1)]; };
+    return Object.fromEntries(AIDS.map((x) => [x, Math.round(sumErrorDb(part, PARTS_OF[x].map(ch)) * 10) / 10])) as Record<Aid, number>;
+  }
+
+  /** One aid part of the loop, in memory, once ready (Make's A on Melody / FX plays it through setAidParts). */
+  loopAidPart(p: AidPart): { left: Float32Array; right: Float32Array; rate: number } | null {
+    const b = this.loopS?.aids?.audio?.[AID_PARTS.indexOf(p)];
+    return b ? { left: b.getChannelData(0), right: b.getChannelData(1), rate: b.sampleRate } : null;
   }
 
   private startLoopSources(posMs: number, when?: number) {
@@ -698,14 +1351,26 @@ export class LabTransport {
     const t = when ?? ctx.currentTime + 0.02;
     const lenS = (l.endMs - l.startMs) / 1000;
     const offset = Math.max(0, Math.min(lenS - 1e-3, (posMs - l.startMs) / 1000));
-    l.sources = l.audio.map((b, p) => {
+    // Phase 8: once the drums are split, their parts play in the drums part's place (same sum).
+    const split = l.drum?.audio ?? null;
+    const g = split ? this.drumGainsOf(live) : null;
+    // Phase 8 slice 2: once the aids are ready, they play in the "other" part's place (same sum).
+    const aids = l.aids?.audio ?? null;
+    const ga = aids ? this.aidGainsOf(live) : null;
+    const plays: [AudioBuffer, AudioNode, number | null][] = l.audio.flatMap((b, p): [AudioBuffer, AudioNode, number | null][] =>
+      p === 0 && split && g ? split.map((x, i): [AudioBuffer, AudioNode, null] => [x, g.gains[i], null])
+        : p === 2 && aids && ga ? aids.map((x, i): [AudioBuffer, AudioNode, null] => [x, ga.gains[i], null])
+          : [[b, live.gains[p], p]]);
+    l.whole = [null, null, null, null];
+    l.sources = plays.map(([b, out, whole]) => {
       const s = ctx.createBufferSource();
       s.buffer = b;
       s.loop = true;
       s.loopStart = 0;
       s.loopEnd = b.duration;
-      s.connect(live.gains[p]);
+      s.connect(out);
       s.start(t, offset);
+      if (whole !== null) l.whole![whole] = s;
       return s;
     });
     l.t0 = t - offset;
@@ -717,6 +1382,7 @@ export class LabTransport {
     if (!l) return;
     for (const s of l.sources) { try { s.stop(); } catch { /* not started */ } s.disconnect(); }
     l.sources = [];
+    l.whole = [null, null, null, null];
     this.stopMine();
   }
 
@@ -767,6 +1433,18 @@ export class LabTransport {
     if (!l) return;
     this.stopLoopSources();
     this.mine = null; // Mine belongs to this loop's reading
+    if (l.drum) {
+      if (l.drum.job !== null) this.splitter?.cancel(l.drum.job);
+      l.drum.audio?.forEach((b) => { for (let c = 0; c < b.numberOfChannels; c++) b.getChannelData(c).fill(0); });
+      l.drum.audio = null;
+      l.drum = null;
+    }
+    if (l.aids) {
+      if (l.aids.job !== null) this.aidsSp?.cancel(l.aids.job);
+      l.aids.audio?.forEach((b) => { for (let c = 0; c < b.numberOfChannels; c++) b.getChannelData(c).fill(0); });
+      l.aids.audio = null;
+      l.aids = null;
+    }
     l.buf?.drop();
     l.audio?.forEach((b) => { for (let c = 0; c < b.numberOfChannels; c++) b.getChannelData(c).fill(0); });
     l.audio = null;
@@ -793,7 +1471,11 @@ export class LabTransport {
 
   private poll() {
     const live = this.live;
-    if (live && this.playingS) {
+    if (live && this.playingS && this.own && this.stream) {
+      if (!this.stream.reading && this.stream.next < this.own.frames && live.ctx.currentTime > this.stream.endsAt - OWN_AHEAD_S) void this.feedStream();
+      if (this.stream.next >= this.own.frames && live.ctx.currentTime >= this.stream.endsAt) { this.stopStream(); this.playingS = false; this.pausedMs = this.o.durationMs; this.emit(true); }
+    }
+    if (live && this.playingS && !this.own) {
       const now = live.ctx.currentTime;
       const l = this.loopS, run = this.run;
       // A pass reached the loop's end without all of it: go back to its start and fill it in one
@@ -822,9 +1504,13 @@ export class LabTransport {
 
   /** Calls onChange when something discrete changed (or always, with force). */
   private emit(force = false) {
+    // H6: the background split of a song you own gives way while this Lab separates live.
+    setForeground(this, !!this.live && this.playingS && !this.own && !this.localParts);
     if (!this.o.onChange) return;
     const s = this.state;
-    const key = JSON.stringify([s.deckOpen, s.phase, s.playing, s.catching, s.catchLeftS, s.loop?.state, s.loop?.startMs, Math.round((s.loop?.filled ?? 0) * 20), s.loop?.etaS, s.loop?.laps, s.error, s.model?.ready]);
+    const key = JSON.stringify([s.deckOpen, s.phase, s.playing, s.catching, s.catchLeftS, s.loop?.state, s.loop?.startMs, Math.round((s.loop?.filled ?? 0) * 20), s.loop?.etaS, s.loop?.laps, s.error, s.model?.ready,
+      s.drums?.state, s.drums?.method, Math.round((s.drums?.progress ?? 0) * 20), s.drums?.etaS, s.drums?.download ? Math.round((s.drums.download.loaded / (s.drums.download.total || 1)) * 50) : null, s.localPrep === null ? null : Math.round(s.localPrep * 20),
+      s.aids?.state, Math.round((s.aids?.progress ?? 0) * 10)]);
     if (!force && key === this.lastKey) return;
     this.lastKey = key;
     this.o.onChange(s);

@@ -776,3 +776,281 @@ pack.
 The owner-only checks (by ear: recognisably the same; breadth feels broad; the song feels mine);
 reading Shaker and Ride; own sample packs; arranging and exporting an own track; phone layout; the
 design critic's score (W15, run separately); a live Mentor answer (carried owner check, after 1 Dec).
+
+## Phase 8: hear every layer alone (15 Dec)
+
+Persona: the owner, Phase 7 update in [`persona.md`](persona.md) (no theory, ear first, reads
+almost nothing; empty or unsure must explain itself). There is no Phase 8 persona update; what is
+new comes from the pack: remaking a layer by ear while hearing the whole song, or the whole drum
+part, is "really not easy" (L300, OR7-1). They want to hear one drum sound of the original alone
+(kick, then clap, then hats), match it in Make, then move to the next. After round 5 they called the
+screens busy (L309), so round 6 moved every "how / why" sentence behind hover and keyboard focus.
+Only labels, live status and the honest words ("unsure", "rough", "for now") stay on screen.
+
+Bars are copied from the Phase 8 part of [`../evals.md`](../evals.md): **E13** user test ≥ 4 / 5
+for each of its four jobs (*hear the kick alone*, *hear a part in Make*, *add an owned song*,
+*come back to it*), and **E15** honest labels (the tester never reads "Hats & shakers" as the
+hi-hat alone; an unsure part says so). Where a scenario has no E13 job, the tester reports the
+1–5 score without a pass/fail. The measured bars (E1–E12) belong to data-evals. Scenarios name the
+ones they touch, but a tester's observation never replaces them. Requirements are H1–H11 in the
+kickoff pack.
+
+### How to run the app for testing
+
+- **Sandbox only, never the owner's real tracks, files or SoundCloud.** Slices 1–2:
+  `http://localhost:3007/dev/drums-apart?loop=tgheer1`. This is the real Lab (Listen and Make) on a
+  local 16-bar Cambridge-MT test loop, with no SoundCloud, no Deck, no access code and nothing saved
+  to the owner's data. Other loops: `tgheer2`, `riesling1`, `riesling2`, `chardonnay1`. Add
+  `&mode=make&make=drums` to open Make on Drums, `&split=rough` for the no-WebGPU fallback, and
+  `&pad=8` to see the sub-lanes outside the loop (don't seek there). The PM confirms which `make=`
+  value opens Melody / FX and Bass for slice 2.
+- **Slice 3 (songs you own) needs more than this page** (gap 2 below). Before slice 3 the PM names
+  the route and the sandbox store (as in Phase 7: empty Supabase env, `ACCESS_CODE=test-code`), and
+  the test files. Use a full-length mix from the scratch multitracks, not a file of the owner's,
+  one per type: about 6 min WAV (E9), one MP3, one AIFF. Use a fresh Chrome profile, so this
+  origin's browser storage (OPFS) holds only test data.
+- Desktop Chrome on the Mac (WebGPU on), 1440 × 900, plus one pass at 1280 × 800 and one short
+  window (≤ 820 px high). Phone is out of scope.
+- **The agent can't hear.** It reads what plays from the page and the dev hooks: which part is
+  soloed or muted, which part A plays, the split's status, the play position. Whether a part
+  *sounds* like the kick alone is the owner's final review. Whether it measurably is the kick is
+  E1–E3 and E8 (data-evals).
+- **Cold first, then hover.** Do each task first **without hovering on purpose** (pointer moves
+  only to click). Record whether the screen alone was enough. Then repeat with hover and Tab
+  allowed, and record which tooltips opened, which one gave the missing piece, and whether the
+  dotted underline told you there was more behind a word. A hint from the PM ends the "without a
+  hint" count for that task.
+- **Busy check on every screen:** name anything that competes for attention, anything said twice,
+  and anything the tester would remove. Count the visible words where round 6 gave a number
+  (Listen nothing soloed: 71; Make Kick row: 119) and report any growth.
+- Network log kept in every scenario (C2 and H7; E10 is data-evals' measured bar).
+
+### Numbers to report in every scenario
+
+| Number | How |
+| --- | --- |
+| Taps | every click from the scenario's start to its success state |
+| Time to the part alone | from the loop playing (or the file opening) to the asked-for part playing alone, seconds (E5 / E9 are data-evals' measured bars) |
+| Understood cold | yes / no per task without hover, with the stuck points |
+| Tooltips needed | which tips were opened, and which ones gave the missing piece |
+| Busy | anything named as noise, repeated or removable |
+| Job score | 1–5 per job (E13: ≥ 4 where it names the job) |
+
+### Scenarios (one block per slice)
+
+#### Slice 1 · Drums apart
+
+##### P8-S1 · Hear the kick alone (Listen; E13 job "hear the kick alone")
+- **Moment:** an evening with headphones, a loop of a loved track's drop playing in Listen; they
+  want the kick on its own before they remake it.
+- **Task (persona's words):** "Play the drop, and let me hear just the kick. Then just the clap,
+  then just the hats. Now everything except the kick." Start the moment the page opens, while the
+  drums are still splitting. Say what the app is doing before the split is ready. Then
+  `tgheer2` and `riesling1`.
+- **Success:** while it splits, Drums says so in plain words with time left ("splitting, 6 s
+  left"), visible without hover, and the loop keeps playing. The tester can say it never stopped;
+  the dropout count is E5's. The sub-lanes fill. Once the split is ready, Kick, Claps & snares and
+  Hats & shakers each play alone from "Only this" and go quiet with Mute (H2). Kick, Claps and Hats
+  together with the rest give back the whole Drums part (E6 is data-evals'). The tester finds "Only
+  this" and Mute on the row or lane under the pointer without a hint. Report taps and seconds per
+  part, and whether the controls were found cold. Job score ≥ 4 / 5 (E13).
+- **Watch for:** do they know the sub-lanes belong to Drums now that the coloured rule is gone? Do
+  they try to click the greyed buttons while it splits, and does the screen show why without the
+  removed "Waiting for the split…"? Is "Only this" read as solo? Does the hover-only Mute feel
+  hidden? With `&pad=8`, the sub-lanes are empty outside the loop and the explanation is on hover
+  on "Drums": do they understand why?
+- **Rating question:** "From 1 to 5, how easy was it to hear the kick on its own? (1 = I couldn't,
+  5 = I didn't have to think.)"
+
+##### P8-S2 · What's in each part, and how sure is it? (Listen; E15)
+- **Moment:** straight after P8-S1, on a loop where the claps are quiet. The PM picks the loop
+  that shows "unsure", from the spike's results (E2: quiet snares fail).
+- **Task:** "What's in Hats & shakers? Is it just the hi-hat?" Then: "Is Six AM sure about every
+  part? Which one should I trust less, and why?"
+- **Success:** the tester says Hats & shakers is all the high sounds together (hats, shakers,
+  rides), never "the hi-hat" (**E15**, H5). The unsure part shows "unsure" with a dashed block,
+  visible cold (**E15**). Its reason ("the claps are quiet here and the hats leak in") is one hover
+  or Tab away. Report whether "unsure" was noticed cold, and whether its reason was found.
+- **Watch for:** does "unsure" read as broken or as honest? Does the dotted underline invite a
+  hover? At 1280 with worst-case names, is "Claps & snares" cut off next to the status? (Round 6
+  fixed this with a second line.)
+- **Rating question:** "From 1 to 5, how well did the screen tell you what each part holds and how
+  much to trust it?" (no E13 job: report only)
+
+##### P8-S3 · No WebGPU (rough fallback; H8)
+- **Task:** open `?loop=tgheer1&split=rough`. "Can I still hear the kick alone here?"
+- **Success:** Drums says "rough", visible without hover. The bands (Low / Mid / High band) are
+  striped, and each still plays alone and mutes. The tester says these are rough pitch bands, not
+  the real drums split, and finds why on hover. The network log shows the drum model file was never
+  fetched. E11's measured bar is data-evals'. Report whether "rough" was understood cold.
+- **Watch for:** do they think the band called "mostly the kick" *is* the kick? Does the page
+  look broken or just rougher?
+- **Rating question:** "From 1 to 5, how clear was it that these parts are rough?" (report only)
+
+##### P8-S4 · Hear a drum in Make (Make; E13 job "hear a part in Make")
+- **Moment:** remaking the drop's drums in Make, one row at a time (OR7-1).
+- **Task:** `&mode=make&make=drums`, opened straight away, before the split is ready. "Play the
+  original, then mine, on the Kick row. Now the claps row, now the closed hat row. Which part of the
+  original am I hearing each time?" Then: "Mute the hats and solo the kick in my version. Leave the
+  Ride row empty."
+- **Success:** before the split is ready, A reads "A · Original drums for now" and plays the whole
+  drums part, saying so (H4). The "for now" tip gives the timing. Once ready, A on the Kick row reads
+  "A · Original kick", on Claps & snares "A · Original claps & snares", and on Closed hat "A ·
+  Original hats & shakers", never "hi-hat" (H4, H5, **E15**). The dev hook shows A playing that
+  row's part (E8's 5 / 5 is data-evals'). Mute / Solo answer on the row under the pointer. "Leave
+  empty" sits on the empty Ride row, and "1 row to fill by ear" still says what is open, with its
+  reason on hover. Report taps per row switch and whether the tester could say what A plays at a
+  glance. Job score ≥ 4 / 5 (E13).
+- **Watch for:** Do they notice the moment "for now" changes to the row's own part, or does it switch
+  without them noticing? Without "Six AM heard these" and "Your turn…", is it still clear which rows
+  Make filled and which are theirs? Does "B · Mine" alone say which sound is theirs? Rows with no
+  part of their own (Open hat, Shaker, Ride): what A plays there, and whether that is clear (gap 6).
+- **Rating question:** "From 1 to 5, how easy was it to hear just that drum of the original next
+  to yours?"
+
+#### Slice 2 · Melody & FX listening aids
+
+##### P8-S5 · Hear the chords, lead and pads apart (Listen; H3)
+- **Moment:** the drums are done; the top of the track is a blur of chords, lead and pads.
+- **Task:** "I want to hear the long pad sounds without the stabs. Now what's in the middle, then
+  what's wide. Now just the high stuff." Try it on two loops with different tops (the PM picks
+  them).
+- **Success:** "Listening aids" is visible as the control's label. Held / Struck, Centre / Wide and
+  Low / Mid / High each switch the Melody & FX sub-lanes, and each lane plays alone and mutes while
+  the loop plays (H2, H3). The tester describes the aids as ways to listen ("long sounds", "the
+  middle"), not as "the lead" or "the pad" (H3), and finds "a guide for your ears, not the real
+  tracks" on hover. E7's energy bars are data-evals'. Report taps per view and whether the aid
+  names were understood cold.
+- **Watch for:** do Held / Struck and Centre / Wide mean anything without their tips (round 6
+  removed the "long sounds…" lines from the lanes)? Do they expect a "Lead" lane and feel let down?
+  Is "Listening aids" read as a control or as a heading? Does a third row of switches make Listen
+  feel busy?
+- **Rating question:** "From 1 to 5, how much did these make the chords, lead or pads easier to pick
+  out, judging only from what the screen showed you?" No E13 job, so report only; the by-ear answer
+  is the owner's (riskiest assumption 2).
+
+##### P8-S6 · Hear a part of the top in Make (Make; E13 job "hear a part in Make")
+- **Task:** in Make on Melody: "Play the original's held sounds next to my chords. Now the struck
+  ones, now the wide part." Then on FX the same once, and on Bass: "Play the original bass."
+- **Success:** A reads "A · Original held sounds ▾", and its menu (Whole melody & FX first, then
+  "Listening aids" over the three aids) changes what A plays in two taps or fewer. The menu closes
+  with Esc. On Bass, A plays the bass part (H4). The dev hook shows A playing the chosen view (E8
+  is data-evals'). The choice is kept when switching rows or tabs, or the tester reports it if it
+  isn't. Report taps per change. Job score ≥ 4 / 5 (E13).
+- **Watch for:** do they find the ▾ cold? Does the menu's grid line up with the main column at 1280?
+  Does "Original held sounds" read as "the chords"?
+- **Rating question:** "From 1 to 5, how easy was it to choose which part of the original A plays?"
+
+#### Slice 3 · Songs you own
+
+##### P8-S7 · Add a song I own (E13 job "add an owned song")
+- **Moment:** they bought a track worth remaking; the file is in Downloads.
+- **Task:** "Put this song in Six AM." First drag the 6-min WAV anywhere on All tracks. Then cancel
+  its split halfway, and add it again with "Choose a file". While it splits, open another track's
+  Listen and come back. Then add the MP3 and the AIFF.
+- **Success:** with "Songs you own" empty, the drop zone reads "Drop an MP3, WAV or AIFF here" and
+  "Kept on this computer, never uploaded." without hover (H7). On drag-over the whole page is the
+  target. Tempo, key and sections appear as for a streamed song. The split shows a bar, time left
+  and Cancel on the row and in the app bar while elsewhere in the app. Cancel stops it, leaves
+  nothing half-kept, and the tester can start it again (H6). When done, the song is listed with its
+  size, and the heading's total goes up. All three file types work, or the failure says so in plain
+  words (gap 4). The network log shows no audio in any request (E10 is data-evals'). Report taps from
+  file to "kept", and the minutes to split. Job score ≥ 4 / 5 (E13).
+- **Watch for:** do they trust "never uploaded"? Does the app bar job feel calm or alarming? Do they
+  know they can keep working while it splits? A wrong file (a `.txt`, a 2-second clip): what does it
+  say?
+- **Rating question:** "From 1 to 5, how easy was it to add a song you own and know it's safe on
+  your computer?"
+
+##### P8-S8 · Come back to it, and loop any section (E13 job "come back to it")
+- **Moment:** another evening; the split happened last time.
+- **Task:** reload the page, then close the tab and open the app again (and quit and reopen Chrome
+  once). "Open my song, hear the kick alone in the second drop, then loop the breakdown instead."
+  Open the same song in Make and in Rebuild.
+- **Success:** the song is in Songs you own with the same size. It opens in Listen with "Your
+  file", no Deck, and every part ready, with no new split. The dev hook shows 0 model runs; E9's
+  ≤ 3 s is data-evals'. Any section on the ruler lights and says "Loop" under the pointer, and a
+  click loops it (H6). The loop chip's × clears it, also from the keyboard. Make and Rebuild open
+  on it without asking for the Deck. Report taps from opening the app to the kick alone, and
+  whether a section loop was found cold. Job score ≥ 4 / 5 (E13). No date or time logic in this
+  phase, so this is a reload-and-reopen check, not a "time passes" scenario.
+- **Watch for:** with "Click a section to loop it" removed, do they find the section loop? Is the
+  missing Deck read as "something's wrong"? In Rebuild, how does Mine / Original work with no Deck
+  (gap 3)?
+- **Rating question:** "From 1 to 5, how easy was it to pick up your own song where you left it?"
+
+##### P8-S9 · Remove a song, then undo
+- **Task:** "This one takes too much space: remove it. Oops, undo. Now remove it for real." Then
+  remove the second song too.
+- **Success:** Remove is on the hovered row (H6 asks for a remove button on the list; gap 5). It
+  asks in place ("Remove this song's parts? Frees {size}. Your file stays where it is.") with Keep /
+  Remove. After Remove, "Removed {song} · Undo" shows, and the heading's total is already smaller.
+  Undo brings it back, ready, with no re-split. After the real remove, the song is gone after a
+  reload too (E9's freed storage is data-evals'). Report taps per step and whether Remove was found
+  cold.
+- **Watch for:** is a hover-only Remove findable? Do they worry their own file is deleted? How long
+  does Undo stay?
+- **Rating question:** "From 1 to 5, how sure were you about what Remove would delete?" (report
+  only)
+
+#### Slice 4 · Folded-in checks and polish
+
+##### P8-S10 · The whole evening, on the preview
+- **Moment:** one 30–60 minute evening as the persona: a song they own, the drums one at a time,
+  then the top.
+- **Task:** on the preview deploy, with the PM's test data: open the owned song (P8-S8). Hear the
+  kick, clap and hats alone in Listen. In Make, fill the kick by A / B, then try one listening aid
+  on Melody. Open Rebuild on it and read the hints for one section. Repeat the four E13 jobs once at
+  1280 × 800 and once in the short window.
+- **Success:** all four E13 jobs still ≥ 4 / 5 on the preview, at every window size. The first
+  taps on the preview get a sound without a wait the tester would call a stall; report the seconds
+  (D7-8; W12 / E5 timings are data-evals'). Rebuild's gold hints appear on this real map. The tester
+  reports whether each section's hint matches the parts heard alone in Listen (D7-18; the owner's
+  ear has the last word). Old work opens unchanged: a Phase 5 / 6 / 7 sound, a rebuild and a
+  streamed track's map in the Phase 7 sandbox (H10; E12 is data-evals'). Report the visible word
+  counts against round 6's (71 and 119).
+- **Watch for:** across the whole evening, which explanation they reached for most, and whether it
+  should come back on screen. Anything that got busier during the build than in the round-6
+  design. Hover and Tab: a tip opens after about 500 ms the first time and then at once, and Esc
+  closes it before the menu or hear-only.
+- **Rating question:** "From 1 to 5, how close did this evening come to hearing each layer on its
+  own, as far as the screen can show it?"
+
+### Edge passes (inside the scenarios)
+
+- Move the loop while the drums split, and set a loop outside the split part (P8-S1): what Drums
+  says, and that the playing loop never stutters.
+- Solo two parts at once, then mute the parent Drums (P8-S1): what plays matches what's lit.
+- All five loops in Make (P8-S4): A's label always matches the row.
+- `&data=worst`-like names at 1280 (P8-S2, P8-S7): nothing important cut off; full names on hover.
+- Keyboard only (P8-S1, P8-S6, P8-S9): Tab reaches "Only this", Mute, the loop chip's ×, the A
+  menu, Remove and Undo, and focus opens each tip.
+- Clear the site's data in Chrome between visits (P8-S8): what Songs you own says (gap 7).
+- Two owned songs, one splitting while the other is opened (P8-S7, P8-S8).
+
+### Value questions
+
+- **Riskiest assumption 1 (drum split on house loops):** after P8-S1 and P8-S4, could a beginner
+  get to one drum alone, in Listen and in Make, fast enough to remake it by ear? The agent tests the
+  path, the labels and the timings. Whether the parts are clear enough is E1–E3 plus the owner's ear.
+- **This phase's design bet (L309):** with every explanation behind hover, was each screen still
+  understood cold? Which tooltip was needed most often? Did anything still feel busy?
+- Did "unsure", "rough" and "for now" read as honest or as broken?
+- Did the owned-song path feel like the streamed one, minus the Deck (L307)?
+
+### Trust checks
+
+- Network and storage: no streamed audio stored, uploaded or sent (C2). Owned audio and its parts
+  only in this browser's storage (OPFS), never in a request (H7; E10 measures it).
+- The drum model file is fetched once and then served from the cache on reload (H9). Its host is
+  one the owner controls (the PM confirms which).
+- Remove deletes the kept parts only, never the original file on disk.
+- Ask afterwards: "Did anything make you think Six AM uploaded your song or kept a copy of a
+  SoundCloud track?"
+
+### Out of scope
+
+The owner's by-ear checks at the final review (named in the pack; not used as bars here); Wobble on
+the three presets, W5b, Mine / Original by ear and a live Mentor answer (H11, owner checks);
+splitting vocals or Melody & FX with a model (L301); a big text-prompted model; phone layout; the
+design critic's score (E14, run separately).

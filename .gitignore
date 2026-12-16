@@ -7,3 +7,10 @@ next-env.d.ts
 .vercel
 .DS_Store
 .notebook/
+
+# Owner-supplied test music (Phase 8 spike, L302): never commit
+apps/07-six-am/Music files/
+
+# DrumSep WebGPU gate (L304): model files are never committed (served dev-only from ~/sixam-spike)
+apps/07-six-am/public/models/drumsep/
+*.onnx

@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DECK_CHANNEL, DECK_GONE_MS, DeckRemote, type DeckState } from "@/lib/lab/deck-protocol";
 import { mentorApi } from "@/lib/mentor/client";
+import { OwnOriginal } from "@/lib/own/original";
+import { isOwnId } from "@/lib/own/store";
 import { originalMsAt, rebuildBarAt, type Grid, type Rebuild } from "@/lib/rebuild";
 import type { Timeline } from "./use-timeline";
 
@@ -60,7 +62,8 @@ export function useCompare(t: Timeline, rb: Rebuild | undefined, code: string): 
     return () => { live = false; };
   }, [mapId, rb?.grid, code]);
 
-  const remote = useRef<DeckRemote | null>(null);
+  // Phase 8 slice 3 (H6): a song you own has no Deck; its Original is the file itself, played here.
+  const remote = useRef<DeckRemote | OwnOriginal | null>(null);
   const [state, setState] = useState<DeckState | null>(null);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<CompareMode>("mine");
@@ -91,7 +94,7 @@ export function useCompare(t: Timeline, rb: Rebuild | undefined, code: string): 
   useEffect(() => {
     if (!mapId) return;
     // Reports from a Deck playing another song are ignored (DeckRemote filters by url).
-    const r = new DeckRemote(mapId, (s) => {
+    const onState = (s: DeckState) => {
       // Re-render on a report only while it matters (on Original, or a switch landing), not 10×/s on Mine.
       lastRef.current = s;
       if (modeRef.current === "orig" || pendingSwitch.current) setState(s);
@@ -111,7 +114,8 @@ export function useCompare(t: Timeline, rb: Rebuild | undefined, code: string): 
         pendingSwitch.current = done.errMs === null ? done : null;
         setLastSwitch(done);
       }
-    });
+    };
+    const r = isOwnId(mapId) ? new OwnOriginal(mapId, onState) : new DeckRemote(mapId, onState);
     remote.current = r;
     const h = setInterval(() => setOpen(r.open), CHECK_MS);
     return () => { clearInterval(h); r.close(); remote.current = null; };
@@ -186,7 +190,7 @@ export function useCompare(t: Timeline, rb: Rebuild | undefined, code: string): 
     else sendSeek(d && grid ? rebuildBarAt(d.pos, grid, bars) : t.playhead);
   }, [mode, grid, bars, t.playhead, sendSeek]);
 
-  const openDeck = useCallback(() => { if (mapId) remote.current?.openWindow(mapId); }, [mapId]);
+  const openDeck = useCallback(() => { if (mapId && !isOwnId(mapId)) remote.current?.openWindow(mapId); }, [mapId]);
 
   if (!mapId) return { on: false };
   return {

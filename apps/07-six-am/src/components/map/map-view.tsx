@@ -14,7 +14,9 @@ import { keyLabel } from "@/lib/ears/labels";
 import type { EarsAnalysis } from "@/lib/ears/results";
 import { Player, widgetSrc } from "@/lib/ears/widget";
 import { ApiError, mentorApi, useAccessCode } from "@/lib/mentor/client";
-import { LabView } from "@/components/lab/lab-view";
+import { LabView, type LabStart } from "@/components/lab/lab-view";
+import { OwnLab } from "@/components/own/own-lab";
+import { isOwnId } from "@/lib/own/store";
 import { listenWholeTrack, type MapRun } from "@/lib/map/listen";
 import type { TrackMap } from "@/lib/map/types";
 import { clock, rulerStep, viewLayers, viewSections, type Block } from "@/lib/map/view";
@@ -34,7 +36,13 @@ type Live = { map: TrackMap | null; heardSec: number; durationSec: number };
 const RULER_PX = 1290; // the ruler's width at the 1440 px laptop layout
 const report = (extra: Partial<NonNullable<Window["__sixamMap"]>>) => { window.__sixamMap = { status: "idle", ...window.__sixamMap, ...extra }; };
 
-export function MapView({ id, auto, quiet = false }: { id: string; auto: boolean; quiet?: boolean }) {
+export function MapView({ id, auto, quiet = false, start }: { id: string; auto: boolean; quiet?: boolean; start?: LabStart }) {
+  // Phase 8 slice 3 (H6, H7): a song you own lives in this browser, not on the server.
+  if (isOwnId(id)) return <OwnLab id={id} quiet={quiet} start={start} />;
+  return <StreamedMap id={id} auto={auto} quiet={quiet} start={start} />;
+}
+
+function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boolean; quiet?: boolean; start?: LabStart }) {
   const [code, setCode, ready] = useAccessCode();
   const [phase, setPhase] = useState<Phase>({ is: "loading" });
   const [analysis, setAnalysis] = useState<EarsAnalysis | null>(null);
@@ -125,7 +133,7 @@ export function MapView({ id, auto, quiet = false }: { id: string; auto: boolean
   if (phase.is === "loading") return <Notice text="Loading the map…" />;
 
   // A saved map opens in the Lab (S1); the hidden player below is only for the first listen.
-  if (map && !live) return <LabView map={map} analysis={analysis} code={code} quiet={quiet} />;
+  if (map && !live) return <LabView map={map} analysis={analysis} code={code} quiet={quiet} start={start} />;
 
   return (
     <>

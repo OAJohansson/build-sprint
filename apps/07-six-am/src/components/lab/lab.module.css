@@ -126,7 +126,7 @@
 .soon { flex: 1; display: grid; place-items: center; color: var(--muted); font-size: 12.5px; padding: 24px; text-align: center; line-height: 1.7; }
 .soon h2 { margin: 0 0 6px; font: italic 400 24px var(--f-serif); color: var(--ink); }
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.empty { position: absolute; left: 200px; right: 0; top: 46px; height: 26px; display: flex; align-items: center; padding-left: 10px; font-size: 10.5px; color: var(--faint); pointer-events: none; }
+.empty { position: absolute; left: 280px; right: 0; top: 46px; height: 26px; display: flex; align-items: center; padding-left: 10px; font-size: 10.5px; color: var(--faint); pointer-events: none; }
 
 /* fix pass LS1 */
 .chord[data-unheard] { color: var(--faint); opacity: .5; }
@@ -730,3 +730,250 @@
 .jumpBars button { min-width: 24px; min-height: 24px; top: -4px; padding: 0 4px; text-align: left; border-radius: 4px; }
 @media (hover: hover) and (pointer: fine) { .jumpBars button:not(:disabled):hover { background: rgba(241, 230, 211, .08); } }
 .drBar .saved { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Phase 8 slice 1, Drums apart (design phase8/round6, T265, T266) */
+.lhTop { width: 100%; min-width: 0; }
+.lhName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lhStatus { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.lh[data-sub] { padding-left: 32px; background: #161311; }
+.lh[data-sub]::before { display: none; }
+.lh[data-sub] .lhName { font-weight: 400; font-size: 12.5px; }
+.lane[data-sub] { background: rgba(0,0,0,.12); }
+.lane[data-sub] .subs { inset: 8px 0; }
+/* Mute and "Only this" (round 6; the rest state is set in the U8 block below): a faint headphone at rest; on hover or focus of the row (its name
+   or its lane) both show; a lit one stays. Fixed width, so names never shift. */
+.ctl { margin-left: auto; display: flex; align-items: center; gap: 2px; flex: none; }
+.muteBtn, .onlyBtn { font: 500 11.5px var(--f-mono); height: 26px; padding: 0 5px; border: 0; border-radius: 5px; background: none; color: var(--muted) !important; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.onlyBtn[data-lit], .muteBtn[data-lit] { color: var(--gold) !important; background: rgba(242,177,52,.12); }
+.muteBtn:disabled, .onlyBtn:disabled { cursor: default; opacity: .3 !important; }
+@media (hover: hover) and (pointer: fine) { .muteBtn:hover:not(:disabled), .onlyBtn:hover:not(:disabled) { background: #2b2622; color: var(--ink) !important; } }
+/* Not split here: a faint dotted outline where the drums play outside the loop (T266). */
+.unsplit { position: absolute; top: 0; bottom: 0; border: 1px dotted rgba(241,230,211,.22); border-radius: 2px; cursor: help; }
+/* The split part inside the loop: fills as the split runs, then solid; unsure dashed (H5); rough striped (H8). */
+.splitBlock { --c: var(--gold); --fill: 0%; position: absolute; top: 0; bottom: 0; border-radius: 2px;
+  border: 1px dashed color-mix(in srgb, var(--c) 45%, var(--bg));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 30%, var(--bg)) var(--fill), transparent var(--fill)); }
+.splitBlock[data-ready] { border-style: solid; border-color: color-mix(in srgb, var(--c) 70%, var(--bg)); background: color-mix(in srgb, var(--c) 40%, var(--bg)); }
+.splitBlock[data-ready][data-unsure] { border: 1px dashed var(--ink); }
+.splitBlock[data-ready][data-silent] { opacity: .35; }
+.splitBlock[data-ready][data-rough] { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, var(--bg)) 0 3px, color-mix(in srgb, var(--c) 22%, var(--bg)) 3px 6px); }
+.lane[data-st="dim"] .splitBlock[data-ready] { background: rgba(241,230,211,.05); border-color: rgba(241,230,211,.14); }
+@media (prefers-reduced-motion: no-preference) { .splitBlock { transition: background 200ms linear; } }
+/* Round 6 tooltip: after 500 ms on hover, at once on keyboard focus; over the lane, beside the row's
+   name (T266: never over the next row's name). */
+.tipWrap { display: inline-flex; min-width: 0; }
+.tipWrap[data-line] { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--faint); cursor: help; }
+.tip { position: absolute; z-index: 30; width: max-content; max-width: 300px; padding: 7px 10px; border-radius: 6px; background: #2b2622; border: 1px solid var(--edge); color: var(--ink); font: 400 12px/1.5 var(--f-mono); white-space: normal; text-align: left; text-decoration: none; pointer-events: none; visibility: hidden; opacity: 0; box-shadow: 0 8px 20px rgba(0,0,0,.4); }
+.tipWrap[data-place="lane"] .tip { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); }
+.tipWrap[data-place="below"], .tipWrap[data-place="above"] { position: relative; }
+.tipWrap[data-place="below"] .tip { left: 0; top: calc(100% + 10px); }
+.tipWrap[data-place="above"] .tip { left: 0; bottom: calc(100% + 10px); }
+.tipWrap:hover .tip { visibility: visible; opacity: 1; transition: opacity 125ms ease-out 500ms, visibility 0s 500ms; }
+.tipWrap:focus-visible .tip, button:focus-visible .tip { visibility: visible; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tipWrap:hover .tip { transition: visibility 0s 500ms; } }
+/* T266: the hatched row to fill by ear says what to do in it. */
+.tapHint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--faint); pointer-events: none; z-index: 1; }
+
+/* Phase 8 slice 1 user test (U8-5, U8-6, U8-8, U8-9). Icons only in a fixed width (names never cut);
+   the headphone at rest is ≥ 3:1 on the row; Mute stays in the Tab order (hidden by opacity, not display). */
+.ctl { width: 56px; justify-content: flex-end; }
+.muteBtn, .onlyBtn { width: 26px; padding: 0; justify-content: center; }
+.muteBtn { display: inline-flex; opacity: 0; }
+.onlyBtn { opacity: 1; color: #7a7064 !important; }
+.lh:hover .muteBtn, .lh:focus-within .muteBtn, .lh:has(+ .lane:hover) .muteBtn, .muteBtn[data-lit] { opacity: 1; }
+.lh:hover .onlyBtn, .lh:focus-within .onlyBtn, .lh:has(+ .lane:hover) .onlyBtn { color: var(--muted) !important; }
+.lh .ctl .onlyBtn[data-lit], .lh .ctl .muteBtn[data-lit] { color: var(--gold) !important; }
+.muteBtn:focus-visible, .onlyBtn:focus-visible { opacity: 1; outline: 2px solid var(--gold); outline-offset: 1px; }
+.muteBtn .tipWrap, .onlyBtn .tipWrap { position: relative; }
+.muteBtn .tip, .onlyBtn .tip { left: calc(100% + 10px); top: 50%; transform: translateY(-50%); }
+/* U8-6: "unsure" sits clear of the row's bottom line. */
+.lh[data-sub] { gap: 2px; padding-bottom: 4px; }
+.lh[data-sub] .lhStatus { line-height: 14px; }
+/* U8-9: a brief colour fade on A's label when "for now" becomes the row's part; none under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .justSplit { animation: justSplit 1200ms ease-out; }
+  @keyframes justSplit { from { background: rgba(242,177,52,.28); } to { background: transparent; } }
+}
+/* U8-10: Make's rows say "Only this" like Listen; one line, so the column is wider. */
+.dr2 { grid-template-columns: 164px minmax(0, 1fr) 124px; }
+.mbtn { white-space: nowrap; }
+.justSplit { border-radius: 6px; }
+/* U8-7, U8-8: room for "Mid band · mostly claps" beside the two icons at 280 px. */
+.ctl { width: 52px; gap: 0; }
+.lh[data-sub] { padding-left: 26px; }
+.lh[data-sub] .lhName { margin-right: 0; }
+/* Phase 8 slice 2 (H3): Melody & FX listening aids. One switch over the lane (design 1.4 / 1.5);
+   every aid's rows the same height (T266). */
+.lane[data-aids] { cursor: default; display: flex; align-items: center; padding-left: 12px; }
+.lh[data-aids] { padding-bottom: 0; }
+.aidSwitch { position: relative; z-index: 2; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 999px; background: var(--bg); }
+.aidSwitch button { font: 400 12px var(--f-mono); height: 26px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted) !important; cursor: pointer; white-space: nowrap; }
+.aidSwitch button[aria-checked="true"] { background: #2b2622; color: var(--ink) !important; }
+@media (hover: hover) and (pointer: fine) { .aidSwitch button:hover:not([aria-checked="true"]) { color: var(--ink) !important; } }
+.aidSwitch button:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+/* Slice 2: A's view menu on Melody / FX (design 2.5, T265: one fixed three-column grid). */
+.aidMenuWrap { position: relative; display: inline-flex; align-items: center; }
+.ab .aidCaret { padding: 7px 10px 7px 4px; }
+.aidMenu { position: absolute; left: -2px; bottom: calc(100% + 10px); z-index: 40; width: min(600px, calc(100vw - 420px)); padding: 6px; background: #1f1b18; border: 1px solid var(--edge); border-radius: 10px; box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+.aidHead { padding: 10px 12px 6px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 12px; color: var(--faint); }
+.aidHead span { color: var(--faint); }
+.aidGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.ab .aidItem, .aidItem { display: flex; align-items: flex-start; gap: 6px; width: 100%; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font: 400 12.5px var(--f-mono); color: var(--ink) !important; cursor: pointer; white-space: normal; }
+.aidItem small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+.ab .aidItem[data-on], .aidItem[data-on] { background: #2b2622; }
+.aidItem:disabled { color: #6f665b !important; cursor: default; }
+.aidItem:disabled small { color: #6f665b; }
+@media (hover: hover) and (pointer: fine) { .aidItem:hover:not(:disabled) { background: #2b2622; } }
+.aidTick { flex: none; width: 12px; color: var(--gold); }
+/* Slice 2 fix round: the aid lanes' second line (U9-1); empty pad rows keep three rows (T266); a wider ▾ (U9-3). */
+.lhLine { font-size: 11px; line-height: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lh[data-pad], .lane[data-pad] { cursor: default; }
+.ab .aidCaret { min-width: 36px; padding: 7px 12px; margin-left: 2px; border-left: 1px solid var(--edge) !important; border-radius: 0 99px 99px 0; color: var(--ink) !important; }
+
+/* Phase 8 slice 3 (H6, T266): an owned song's section names play from their start; "Loop" is its own
+   small button at the section's right end, shown on hover or focus and while looped. */
+.secLoop { position: absolute; top: 4px; height: 18px; padding: 0 7px; font: 500 10.5px/18px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity 120ms ease-out; z-index: 2; }
+.sec[data-own]:hover + .secLoop, .secLoop:hover, .secLoop:focus-visible, .secLoop[aria-pressed="true"] { opacity: 1; }
+.secLoop[aria-pressed="true"] { color: var(--gold); border-color: rgba(242,177,52,.5); }
+.secLoop:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .secLoop { transition: none; } }
+/* U10-8: aid rows are 46 px (descenders of the second line fit at 1280); the empty third row under a
+   two-part aid is quiet: the page's own background, no column rule. */
+.lh[data-pad] { background: var(--bg); border-right-color: transparent; }
+.lane[data-pad] { background: none; }
+/* U10-4: a cut section's full name, on the ruler's lower line while it is pointed at or focused. */
+.secPeek { position: absolute; bottom: 2px; z-index: 3; padding: 0 6px; font: 400 11px/16px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; white-space: nowrap; pointer-events: none; }
+
+/* ── Fidelity round (design round 6, T285) ─────────────────────────────────────────────────── */
+/* Head: the clock is "0:12 bar 7"; a fixed slot for "Only … ×" (Listen) and for A / B (Make). */
+.clock { min-width: 92px; }
+.hearSlot { display: inline-flex; width: 184px; flex: none; min-width: 0; }
+.hearSlot > * { min-width: 0; max-width: 100%; }
+.abSlot { display: inline-flex; flex: none; min-width: 0; }
+.abSlot:empty { display: none; }
+.transport[data-mode="make"] { width: min(680px, 52vw); }
+.abSlot .ab button { padding: 6px 14px; }
+/* In the head, the A menu opens downward from A. */
+.abSlot .aidMenu { top: calc(100% + 10px); bottom: auto; left: -2px; width: min(600px, calc(100vw - 480px)); }
+/* App bar: Rebuild as a quiet link; the Deck's state only when it isn't on. */
+.rebuildLink { font: 400 12.5px var(--f-mono); color: var(--muted) !important; text-decoration: none; padding: 4px 2px; border-radius: 4px; }
+.rebuildLink:hover { color: var(--ink) !important; }
+.rebuildLink:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.appRight .deck { min-width: 0; }
+/* The ⚙ menu (Settings, Sound credits). */
+.setBox { position: relative; display: flex; }
+.setBtn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--muted) !important; cursor: pointer; }
+.setBtn:hover, .setBtn[aria-expanded="true"] { color: var(--ink) !important; background: rgba(241, 230, 211, .06); }
+.setBtn:focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
+.setMenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; min-width: 180px; padding: 6px; display: flex; flex-direction: column; background: #221d1a; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+.setItem { display: block; padding: 8px 10px; border: 0; border-radius: 6px; background: none; text-align: left; font: 400 12.5px var(--f-mono); color: var(--ink) !important; text-decoration: none; cursor: pointer; }
+.setItem:hover, .setItem:focus-visible { background: #2b2622; outline: none; }
+.setCredits { width: 420px; padding: 14px; font-size: 12px; line-height: 1.6; }
+.setCredits p { margin: 0 0 10px; }
+.setCredits a { color: var(--ink); }
+
+/* Make, Drums: Mute / Only this on the open row, the row under the pointer or focus, and lit ones. */
+.ms { opacity: 0; transition: opacity 120ms ease-out; }
+.ms[data-show], .ms:focus-within { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ms { transition: none; } }
+/* Amber only for Save and what's live: the by-ear divider, its count and the hatching are neutral. */
+.divide { border-top-color: var(--edge); }
+.count { color: var(--ink); }
+.count::before { background: var(--faint); }
+.stCell[data-open] { background-image: repeating-linear-gradient(135deg, rgba(241, 230, 211, .045) 0 6px, transparent 6px 12px); }
+/* "Tap in the ride" and "Leave empty", inside the hatched lane (no extra line of height). */
+.laneSay { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; font-size: 12px; color: var(--faint); pointer-events: none; white-space: nowrap; }
+.laneSay > span:first-child { margin-right: auto; margin-left: auto; }
+.laneBtn { pointer-events: auto; min-height: 24px; padding: 0 8px; border: 1px solid transparent; border-radius: 4px; background: var(--bg); font: 12px var(--f-mono); color: var(--muted) !important; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #5a4f45; }
+.laneBtn:hover { color: var(--ink) !important; border-color: var(--edge); }
+.laneBtn:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+/* Copy bar N to every bar, by the bar pager. */
+.pgCopy { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 4px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--muted) !important; cursor: pointer; }
+.pgCopy:hover { color: var(--ink) !important; border-color: var(--edge); }
+.pgCopy:focus-visible { outline: 1px solid var(--ink); outline-offset: 1px; }
+.shelfNow .tipWrap { display: inline-flex; }
+.fam .askMentor { margin-left: auto; }
+.laneBtn { background: none; }
+.abSlot .aidMenu { width: min(660px, calc(100vw - 420px)); }
+/* Listen: the Mentor's chip and dots float over the focused lane; the lane's blocks keep their size (no layout space for them). */
+.lane[data-focus] .subs { inset: 10px 0; }
+.lh[data-focus] .lhSubs { top: 10px; bottom: 10px; }
+.askBtn { bottom: 4px; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+/* U10-8 / item 9: the empty third aid row keeps its height but shows no band at all. */
+.lh[data-pad], .lane[data-pad] { background: transparent; border-color: transparent; }
+.lane[data-pad] { border-bottom-color: transparent; }
+.transport[data-mode="listen"] { width: min(600px, 47vw); }
+.hearChip { max-width: 100%; min-width: 0; }
+.hearText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* break-ui: the longest A / B ("A · Original claps & snares" / "B · My claps & snares") at 1280 kept on
+   one line: the head never wraps in Make; the loop chip gives way first (its full words in its title). */
+.transport[data-mode="make"] { width: min(720px, 56vw); flex-wrap: nowrap; }
+.transport[data-mode="make"] .loopChip { flex: 0 1 auto; min-width: 72px; }
+.transport[data-mode="make"] .status:empty { display: none; }
+.laneSay > span:first-child { margin: 0; }
+.laneSay { gap: 10px; }
+
+/* ── U12 round and critic (a)–(g) ──────────────────────────────────────────────────────────── */
+/* U12-2: an icon's tip opens at once (no 500 ms wait), as its visible label. */
+.tipWrap[data-now]:hover .tip { transition: none; }
+/* (a) the loop is lit: dim fill outside it, a lighter veil with no loop. */
+.outShade { position: absolute; top: 0; bottom: 0; z-index: 1; background: rgba(19, 17, 16, .62); pointer-events: none; }
+.outShade[data-mid] { background: rgba(19, 17, 16, .3); }
+.lane[data-pad] .outShade { display: none; }
+/* (c) the Mentor's chip: only on hover or focus of its lane. */
+.lane .askBtn { opacity: 0; pointer-events: none; }
+.lane:hover .askBtn, .askBtn:focus-visible { opacity: 1; pointer-events: auto; }
+/* (d) the looped section keeps its name in normal colour with an amber underline; "Loop" only on
+   hover or focus; the playhead's marker stays below the names. */
+.sec[aria-pressed="true"], .sec[data-looped] { color: var(--ink) !important; box-shadow: inset 0 -2px 0 var(--gold); }
+.secLoop[aria-pressed="true"] { opacity: 0; }
+.sec[data-own]:hover + .secLoop[aria-pressed="true"], .secLoop[aria-pressed="true"]:hover, .secLoop[aria-pressed="true"]:focus-visible { opacity: 1; }
+.playheadTop { top: 28px; }
+/* (e) small type at 12 px, one step lighter. */
+.lhLine, .lhStatus { font-size: 12px; }
+.lhChord { font-size: 12px; }
+.lhChord small { font-size: 11px; color: var(--muted); }
+.clock small { font-size: 12px; color: var(--muted); }
+/* Final: the empty third aid row is always reserved (no shift on hover), fully transparent. */
+.grid { --padRow: 46px; }
+/* The aid switch sits above the playhead line, so its words are never crossed. */
+.lane[data-aids] { z-index: 3; }
+.lane[data-aids] .aidSwitch { z-index: 4; }
+.lh[data-pad], .lane[data-pad] { overflow: hidden; min-height: 0; border: 0; }
+/* U12-5 / (b): Melody's and FX's A / B row is no longer stuck over the knobs; it follows them. */
+.drCheck { position: static; margin-bottom: 0; padding-bottom: 0; }
+/* U12-4: in Make the song's title keeps priority; the loop chip shortens first (its words in its title). */
+.head:has(.transport[data-mode="make"]) .title { min-width: 280px; }
+.head:has(.transport[data-mode="make"]) .actions { flex: 0 1 auto; min-width: 0; }
+.transport[data-mode="make"] { width: auto; flex: 0 1 auto; min-width: 0; }
+.transport[data-mode="make"] .abSlot, .transport[data-mode="make"] .play, .transport[data-mode="make"] .clock { flex: none; }
+.transport[data-mode="make"] .loopChip { flex: 0 1 auto; min-width: 64px; }
+/* (g) at 1280 × 800, Make Drums keeps the Mentor line and "Bass playing" above the bottom bar. */
+@media (max-height: 860px) { .dr2[data-fill] { --rowH: 40px; row-gap: 6px; } }
+.head:has(.transport[data-mode="make"]) .title { min-width: 250px; }
+.transport[data-mode="make"] .loopChip { min-width: 104px; }
+/* U12-2: a tip near the right edge opens leftward from its control. */
+.tipWrap[data-place="belowEnd"] { position: relative; }
+.tipWrap[data-place="belowEnd"] .tip { right: -6px; left: auto; top: calc(100% + 10px); }
+
+/* Phase 8 final3 (tester 2): the part tabs and "Ask the Mentor" stay in view while the room scrolls;
+   the Melody rows stick under them. */
+.synth { --padT: clamp(10px, 1.8vh, 20px); --famStick: calc(52px - var(--padT)); padding-top: var(--padT); }
+.fam { position: sticky; top: calc(-1 * var(--padT)); z-index: 6; background: var(--bg); }
+/* Phase 8 final3 (tester 3): the Vocals blocks are the palest colour, so the shade outside the loop
+   is deeper there to read as dimmed like the other lanes. */
+.lane[data-part="vocals"] .outShade { background: rgba(19, 17, 16, .82); }
+.lane[data-part="vocals"] .outShade[data-mid] { background: rgba(19, 17, 16, .45); }
+/* Phase 8 final3 (critic b): the amber loop line sits on the section row's bottom edge in every case,
+   drawn by the loop band, never through the section's name. */
+.sec[aria-pressed="true"], .sec[data-looped] { box-shadow: none; }
+.loopBand { box-shadow: inset 0 -2px 0 var(--gold); }
+/* Phase 8 final3 (critic d): the reserved band above Vocals is tinted like the aid rows it stands in
+   for (label #161311, lane rgba(0,0,0,.12) over the page), with no rule on top (a 1px shadow covers
+   the row above's bottom line). */
+.lh[data-pad] { background: #161311; border-right: 1px solid var(--line); box-shadow: 0 -1px 0 #161311; }
+.lane[data-pad] { background: rgba(0,0,0,.12); box-shadow: 0 -1px 0 #110f0e; }
+/* Phase 8 final3 (critic e): the copy icon's label shows on hover anywhere on its 24 px button, at once,
+   above the rows that follow. */
+.pgCopy { position: relative; z-index: 6; }
+.pgCopy:hover .tip, .pgCopy:focus-visible .tip { visibility: visible; opacity: 1; transition: none; }

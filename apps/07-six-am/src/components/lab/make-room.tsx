@@ -25,15 +25,16 @@ import { isBassSound, saveAction, soundId, suggestName, suggestTags, type BassSo
 import { BASS_FAMILIES, MACRO_IDS, MAKE_PRESETS, MAKE_PRESET_IDS, type MacroId, type Macros, type MakePresetId } from "@/lib/make/presets";
 import { hasKitSample } from "@/lib/make/kit-samples";
 import { bassSampleIds, loadSamples, previewBass } from "@/lib/make/kit-load";
-import { SoundCredits } from "./sound-credits";
+import { InHead } from "./ab-slot";
+import { Tip } from "./lanes";
 import { ShelfGroups } from "./shelf-groups";
 import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { noteName, partNoun, type LabMake } from "@/lib/mentor/lab";
 import type { Scale } from "@/lib/synths/theory";
 import { Composer, Turn, useEdgeFades, type ThreadTurn } from "./mentor-thread";
 import { Knob } from "@/components/ui/knob";
-import { DrumsLegend, DrumsMiddle, DrumsSaveBar, useShort, type DrumsModel } from "./make-drums";
-import { MelodyCheck, MelodyMiddle, MelodySaveBar, type MelodyModel } from "./make-melody";
+import { DrumsMiddle, DrumsSaveBar, useShort, type DrumsModel } from "./make-drums";
+import { MelodyCheck, MelodyMiddle, MelodySaveBar, type AViewProps, type MelodyModel } from "./make-melody";
 import { prettyChord } from "@/lib/make/chords-mine";
 import { MELODY_ON } from "@/lib/make/melody-reader";
 import { FxCheck, FxMiddle, FxSaveBar, type FxModel } from "./make-fx";
@@ -97,7 +98,7 @@ export function useMake(o: MakeOpts) {
   const renderMs = useRef<number | null>(null);
   // Phase 7: bumped when a sampled bass's recordings arrive; the shelf's state; the last tap (W12, dev hook).
   const [samplesV, setSamplesV] = useState(0);
-  const [shelf, setShelf] = useState(true);
+  const [shelf, setShelf] = useState(false); // fidelity round: folded, as in Drums
   const [tap, setTap] = useState<{ id: MakePresetId; at: number; heardMs: number | null } | null>(null);
   const wordsBuf = useRef<{ left: Float32Array; right: Float32Array; rate: number } | null>(null);
   const isBass = o.focus === "bass";
@@ -256,6 +257,8 @@ export function useMake(o: MakeOpts) {
   const nameNow = nameField.trim() || suggested;
   const action = saveAction({ sound, name: nameNow }, last);
   const savedAs = last && last.sound === sound ? last.name : null;
+  /** U12-1: notes are saved in a key; without one Save rests and says why (never a silent no-op). */
+  const keyOk = !!scale && !!o.keyName;
   const save = async () => {
     if (!reading || !scale || words || action.kind === "none") return;
     setSaveState({ state: "saving" });
@@ -282,7 +285,7 @@ export function useMake(o: MakeOpts) {
   const loopNotes = useMemo(() => (reading ? gateNotes(notesForLoop(reading.r.pattern, reading.r.loopSteps).map((n, i, all) => ({ ...n, dur: Math.min(n.dur, reading.r.pattern.notes.find((x) => x.step === n.step % (reading.r.pattern.bars * 16))?.dur ?? n.dur, (all[i + 1]?.step ?? reading.r.loopSteps) - n.step) })), reading.active) : null), [reading]);
 
   return {
-    isBass, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
+    keyOk, isBass, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
     suggestAgain: () => { if (reading) void suggest(reading, preset, macros, ticks); },
     /** The ticks were worked out from exactly these knobs: nothing new to suggest (S3-2). */
     suggestedNow: !!ticks && ticksFor === sound, moved,
@@ -297,6 +300,8 @@ export function useMake(o: MakeOpts) {
 export type MakeModel = ReturnType<typeof useMake>;
 
 type RoomProps = {
+  /** Slice 2 (H4): what A plays on Melody / FX. */
+  view: AViewProps;
   m: MakeModel;
   drums: DrumsModel;
   melody: MelodyModel;
@@ -346,22 +351,24 @@ export function MakeRoom(p: RoomProps) {
   const later = family === "vocals" || (family === "melody" && !MELODY_ON); // L247: Melody comes next phase
   // L290 (polish round): in Drums the Mentor rail folds to an "Ask the Mentor" button so the steps get
   // its width, shelf open or not; one tap opens it, and it folds again when you come back to Drums.
+  // Fidelity round (T285): any tab whose Mentor thread is still empty folds the same way.
   const [rail, setRail] = useState({ family, open: false });
   if (rail.family !== family) setRail({ family, open: false });
-  const railFolded = family === "drums" && !rail.open;
+  const railFolded = (family === "drums" || p.turns.length === 0) && !rail.open;
   return (
     <div className={s.room} data-rail={railFolded ? "folded" : undefined}>
       <section className={s.synth} aria-label={`Make ${family === "bass" ? `a ${name}` : family === "drums" ? "drums" : family}`}>
-        <div className={s.fam} role="tablist" aria-label="What to make">
+        <div className={s.fam} data-sticky-fam="" role="tablist" aria-label="What to make">
           {FAMILIES.map((f) => (
             <button key={f.id} role="tab" aria-selected={family === f.id} className={s.famTab} onClick={() => p.onFamily(f.id)}>
               <i style={{ background: f.color }} aria-hidden />{f.name}{f.id === "melody" && !MELODY_ON && <em>next</em>}
             </button>
           ))}
-          <span className={s.famTab} data-off="" aria-disabled="true" title="Vocals come later">Vocals<em>not yet</em></span>
-          {/* Slice 2 (T239): in Drums, the hit legend sits on the tab line once the rows are read; the caption stays in the tooltip. */}
+          {/* Fidelity round (round 6): Vocals greyed, "Not yet" in its tip only. */}
+          <span className={s.famTab} data-off="" role="tab" aria-selected={false} aria-disabled="true" aria-label="Vocals, not yet"><Tip text="Not yet" place="below">Vocals</Tip></span>
+          {/* The legend left this line (it's in "N rows to fill by ear"'s tip); the loop's words are in the head's chip, so the caption is for screen readers only. */}
+          {!later && <span className={s.srOnly} aria-live="polite">{caption}</span>}
           {railFolded && <button type="button" className={`${s.ghost} ${s.askMentor}`} onClick={() => setRail({ family, open: true })}>Ask the Mentor</button>}
-          {!later && (family === "drums" && p.drums.readState === "ready" ? <span className={s.famCap} title={caption}><DrumsLegend /></span> : <span className={s.famCap} aria-live="polite" title={caption}>{caption}</span>)}
         </div>
         {later ? <LaterFamily family={family} onBass={() => p.onFamily("bass")} /> : family === "fx" ? (
           <>
@@ -369,7 +376,7 @@ export function MakeRoom(p: RoomProps) {
               ? <FxMiddle m={p.fx} loop={loop} from={from} playing={p.playing} heardMs={p.heardMs} onJump={p.onJump} />
               : <div className={s.makeEmpty}><p>Make times FX to a loop of the song, held in memory while it plays.</p><button className={s.ghost} onClick={p.onLoopHere}>Loop this section</button></div>}
             <div className={s.grow} />
-            <FxCheck m={p.fx} />
+            <FxCheck m={p.fx} view={p.view} />
           </>
         ) : family === "melody" ? (
           <>
@@ -377,7 +384,7 @@ export function MakeRoom(p: RoomProps) {
               ? <MelodyMiddle m={p.melody} loop={loop} playing={p.playing} heardMs={p.heardMs} from={from} onAsk={p.onAsk} onJump={p.onJump} />
               : <div className={s.makeEmpty}><p>Make works on a loop of the part, held in memory while it plays.</p><button className={s.ghost} onClick={p.onLoopHere}>Loop this section</button></div>}
             <div className={s.grow} />
-            <MelodyCheck m={p.melody} />
+            <MelodyCheck m={p.melody} view={p.view} />
           </>
         ) : family === "drums" ? (
           <>
@@ -498,13 +505,13 @@ function SynthControls({ m, part, loop, ready, playing }: { m: MakeModel; part: 
         <button className={s.ghost} onClick={m.suggestAgain} disabled={off || m.suggesting || m.suggestedNow} aria-describedby="suggest-hint">{m.suggesting ? "Suggesting…" : m.suggestedNow ? "Suggested" : "Suggest settings"}</button>
         <span id="suggest-hint" hidden>Places gold ticks where the knobs come closest to the original; it never turns a knob</span>
         {/* Polish round: A/B is in the one bottom bar (as Drums); the original drums under both sits here. */}
-        {!blind && <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums under both: on" : "Drums under both: off"}</button>}
+        {!blind && <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums playing: on" : "Drums playing: off"}</button>}
       </div>
       {/* The owner's blind A/B test (?blind=1) keeps its own row; the plain A/B is in the bottom bar. */}
       {blind && (
         <div className={`${s.checkRow} ${s.bassCheck}`}>
           <BlindAB m={m} partName={part.name.toLowerCase()} />
-          <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums under both: on" : "Drums under both: off"}</button>
+          <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums playing: on" : "Drums playing: off"}</button>
         </div>
       )}
     </>
@@ -591,8 +598,8 @@ function BassShelf({ m, playing, partName }: { m: MakeModel; playing: boolean; p
     <section className={s.shelf} aria-label="Bass sounds">
       <div className={s.shelfHead}>
         <div className={s.shelfWhere}>
+          {/* Sound credits are in the settings menu (⚙), fidelity round. */}
           <span className={s.lbl}>Bass · {MAKE_PRESET_IDS.length} sounds</span>
-          <SoundCredits />
         </div>
         <div className={s.shelfNow}>
           <PresetHead m={m} partName={partName} meta={!m.words && <span className={s.lbl}>{cap1(p.family)} · {p.feel}</span>} />
@@ -690,15 +697,17 @@ function LoopStrip({ part, from, to, chords, loopChords, levels, heardMs, bpm, o
 /** Polish round: the bass's one bottom bar, as Drums': A/B at the same loudness, the name, Save ("Saved" once saved). */
 function SaveBar({ m, partName }: { m: MakeModel; partName: string }) {
   // Saved once: the button rests until the sound changes (a change is a new sound to save).
-  const can = m.readState === "ready" && !m.words && m.saved.state !== "saving" && m.saved.action !== "none";
+  const can = m.keyOk && m.readState === "ready" && !m.words && m.saved.state !== "saving" && m.saved.action !== "none";
   const done = !!m.saved.savedAs && m.saved.action === "none";
-  const why = m.saved.state === "error" ? m.saved.text : m.words ? "A loop from words can't be saved yet" : m.readState !== "ready" ? "nothing to save until the loop is read" : "";
+  const why = m.saved.state === "error" ? m.saved.text : !m.keyOk ? "can't save: Six AM found no key in this song, and a saved bass needs one to play in a track's key" : m.words ? "A loop from words can't be saved yet" : m.readState !== "ready" ? "nothing to save until the loop is read" : "";
   return (
     <div className={`${s.saveBar} ${s.drBar}`}>
-      <div className={s.ab} role="group" aria-label="Compare at the same loudness">
-        <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")} title="The original, at the same loudness as Mine">A · Original {partName}</button>
-        <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineReady} title={m.mineReady ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>B · Mine</button>
-      </div>
+      <InHead>
+        <div className={s.ab} role="group" aria-label="Compare at the same loudness">
+          <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")} title="The original, at the same loudness as Mine">A · Original {partName}</button>
+          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineReady} title={m.mineReady ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>B · Mine</button>
+        </div>
+      </InHead>
       <input id="save-name" name="sound-name" aria-label="Name for the saved sound" autoComplete="off" className={s.input} value={m.name} maxLength={60} onChange={(e) => m.setName(e.target.value)} disabled={!!m.words} title={m.tags.join(" · ")} />
       {why && <span className={s.saved} role="status">{why}</span>}
       <button className={s.gold} onClick={() => void m.save()} disabled={!can}>{m.saved.state === "saving" ? "Saving…" : done ? "Saved" : "Save to library"}</button>

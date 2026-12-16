@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#131110">
+<title>Six AM · Phase 8 · Listen, every layer apart · ten directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=block" rel="stylesheet">
+<style>
+/* Phase 8, design round 1 (Discover, decision 0028): ten rough directions for Listen with every layer apart.
+   URL: ?v=1..10 direction · &s=ready|splitting|unsure|owned state · &data=worst long names · &shot=1 hides the harness chrome.
+   Nothing plays. Taps change what's on screen (solo, mute, Melody & FX view). All copy is draft. */
+:root { color-scheme: dark; --bg:#131110; --panel:#1a1715; --panel2:#201c19; --line:#2b2622; --line2:#3a322c; --ink:#f1e6d3; --mute:#aa9c88; --dim:#958a7a; --gold:#f2b134; --goldDim:rgba(242,177,52,.12); --goldLine:rgba(242,177,52,.5); --bass:#ef5b37; --drums:#f2b134; --teal:#23b3a5; --vox:#e08fae; --mono:"IBM Plex Mono", ui-monospace, Menlo, monospace; --serif:"Instrument Serif", Georgia, serif; --ease-out:cubic-bezier(.23,1,.32,1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 13px/1.45 var(--mono); -webkit-font-smoothing: antialiased; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; text-align: inherit; }
+button:focus-visible { outline: 2px solid rgba(241,230,211,.6); outline-offset: 2px; }
+.serif { font-family: var(--serif); }
+.d { color: var(--dim); } .m { color: var(--mute); }
+.num { font-variant-numeric: tabular-nums; }
+.app { display: grid; grid-template-rows: 52px auto minmax(0,1fr); height: 100vh; }
+/* app bar and track head: today's Lab */
+.bar { display: flex; align-items: center; gap: 24px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.logo { display: flex; align-items: center; gap: 10px; padding-right: 22px; border-right: 1px solid var(--line); height: 100%; }
+.logo i { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 50% 60%, #f2b134 0 30%, #ef5b37 31% 52%, #23b3a5 53% 70%, #221d1a 71%); }
+.logo b { font: italic 400 26px var(--serif); }
+.nav { display: flex; gap: 20px; }
+.nav a { color: var(--mute); text-decoration: none; padding: 16px 0; }
+.nav a.on { color: var(--ink); box-shadow: inset 0 -2px var(--gold); }
+.gear { margin-left: auto; color: var(--mute); font-size: 16px; }
+.head { display: flex; align-items: center; gap: 20px; padding: 9px 20px; border-bottom: 1px solid var(--line); min-width: 0; }
+.back { color: var(--mute); white-space: nowrap; }
+.title { min-width: 0; flex: 1; }
+.title h1 { margin: 0; font: italic 400 25px/1.1 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title p { margin: 2px 0 0; color: var(--mute); font-size: 12px; white-space: nowrap; }
+.tr { display: flex; align-items: center; gap: 12px; flex: none; }
+.play { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 11px; flex: none; }
+.small { color: var(--mute); font-size: 12px; white-space: nowrap; }
+.chip { border: 1px solid var(--line2); background: var(--panel2); border-radius: 6px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+.loopchip { border: 1px solid #6b5426; color: var(--gold); border-radius: 6px; padding: 3px 10px; font-size: 12px; white-space: nowrap; }
+.lm { display: flex; border: 1px solid var(--line2); border-radius: 999px; padding: 3px; }
+.lm span { padding: 5px 16px; border-radius: 999px; font: italic 19px/1 var(--serif); color: var(--mute); }
+.lm span.on { background: #2f2925; color: var(--ink); }
+.deck { color: var(--mute); white-space: nowrap; } .deck::before { content: "●"; color: #7fbf6a; margin-right: 6px; font-size: 10px; }
+.body { min-height: 0; overflow: hidden; position: relative; }
+/* shared bits */
+.sm { display: inline-flex; gap: 4px; flex: none; }
+.sm button { height: 26px; min-width: 26px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 5px; color: var(--mute); font-size: 12px; }
+.sm button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sm button.mon { background: #3a322c; color: var(--ink); }
+.sm button:disabled { opacity: .35; cursor: default; }
+.st { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.st.split { color: var(--mute); }
+.st.split::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--mute); margin-right: 6px; vertical-align: 1px; }
+.st.uns { color: #d9b77a; }
+.uns-b { border-style: dashed !important; }
+.muted { opacity: .45; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; flex: none; }
+.views { display: inline-flex; border: 1px solid var(--line2); border-radius: 999px; padding: 2px; }
+.views button { padding: 2px 10px; border-radius: 999px; color: var(--mute); font-size: 12px; white-space: nowrap; }
+.views button.on { background: #2f2925; color: var(--ink); }
+.aid { font-size: 12px; color: var(--dim); }
+/* songs you own */
+.own { font-size: 12px; color: var(--mute); }
+.own h3 { margin: 0 0 8px; font: 400 12px var(--mono); color: var(--mute); letter-spacing: .02em; }
+.own .drop { border: 1px dashed var(--line2); border-radius: 6px; padding: 10px 12px; color: var(--dim); margin-bottom: 10px; }
+.own ul { list-style: none; margin: 0; padding: 0; }
+.own li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+.own li .n { flex: 1; min-width: 0; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.own li .x { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
+.own .prog { height: 2px; background: var(--line2); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.own .prog i { display: block; height: 100%; background: var(--gold); }
+.own .job { padding: 8px 0 10px; }
+.own .job .n { color: var(--ink); }
+.own .note { color: var(--dim); margin-top: 8px; }
+.ownline { display: flex; align-items: center; gap: 16px; height: 44px; padding: 0 20px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mute); background: #171412; white-space: nowrap; }
+.ownline .k { color: var(--ink); max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.ownline .x { color: var(--dim); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
+.ownline .bar2 { width: 120px; height: 2px; background: var(--line2); } .ownline .bar2 i { display: block; height: 100%; background: var(--gold); }
+.link { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(241,230,211,.35); }
+
+/* 1 Unfold */
+.uf { display: grid; grid-template-rows: minmax(0,1fr) 44px; height: 100%; }
+.uf .grid { display: grid; grid-template-columns: 360px minmax(0,1fr); overflow: hidden; }
+.uf .lab { border-right: 1px solid var(--line); }
+.uf .row { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 14px 0 18px; border-bottom: 1px solid var(--line); }
+.uf .row.sub { height: 40px; padding-left: 36px; background: #161311; }
+.uf .row .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uf .row.fam { box-shadow: inset 3px 0 var(--c); }
+.uf .row.vw { height: 40px; padding-left: 36px; background: #161311; }
+.uf .tl { position: relative; }
+.uf .secs { height: 46px; display: flex; border-bottom: 1px solid var(--line); }
+.uf .secs div { border-left: 1px solid var(--line); padding: 6px 8px; font-size: 12px; color: var(--mute); }
+.uf .secs div.lp { background: var(--goldDim); color: var(--gold); }
+.uf .lane { height: 52px; border-bottom: 1px solid var(--line); position: relative; }
+.uf .lane.sub, .uf .lane.vw { height: 40px; background: #161311; }
+.uf .blk { position: absolute; top: 7px; bottom: 7px; border-radius: 3px; border: 1px solid var(--line2); background: #1f1b18; }
+.uf .blk.c { background: color-mix(in oklab, var(--c) 24%, #1a1715); border-color: color-mix(in oklab, var(--c) 55%, #1a1715); }
+.uf .hatch { position: absolute; top: 7px; bottom: 7px; border-radius: 3px; background: repeating-linear-gradient(135deg, #2a2420 0 6px, #1b1815 6px 12px); }
+.uf .lanenote { position: absolute; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--dim); white-space: nowrap; }
+.uf .loopbox { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--goldLine); border-right: 1px solid var(--goldLine); background: rgba(242,177,52,.04); pointer-events: none; }
+.uf .ph { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+.uf .chordrow { height: 30px; display: flex; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--mute); }
+
+.uf .views button { padding: 2px 7px; font-size: 11px; }
+.desk .st, .gridv .st, .sl .st, .bu .st { white-space: normal; }
+/* 2 Tree */
+.tree { display: grid; grid-template-columns: minmax(0,1fr) 320px; height: 100%; }
+.tree .main { padding: 28px 40px; overflow: hidden; }
+.tree .side { border-left: 1px solid var(--line); padding: 28px 24px; }
+.tree .t { max-width: 860px; }
+.tree .node { display: flex; align-items: center; gap: 14px; height: 44px; border-bottom: 1px solid var(--line); position: relative; }
+.tree .node .nm { min-width: 0; white-space: nowrap; }
+.tree .node .ds { flex: 1; min-width: 0; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree .node.l0 .nm { font: italic 400 24px var(--serif); }
+.tree .node.l1 { padding-left: 34px; }
+.tree .node.l1::before { content: ""; position: absolute; left: 12px; top: -1px; bottom: 50%; width: 14px; border-left: 1px solid var(--line2); border-bottom: 1px solid var(--line2); }
+.tree .node.l1.mid::after { content: ""; position: absolute; left: 12px; top: 50%; bottom: -1px; border-left: 1px solid var(--line2); }
+.tree .node.root .nm { font: italic 400 30px var(--serif); }
+.tree .node.root { height: 56px; }
+.tree .node.aidrow { padding-left: 34px; height: 40px; border-bottom: 1px solid var(--line); }
+.tree .node.hear { background: linear-gradient(90deg, rgba(241,230,211,.05), transparent 70%); }
+
+/* 3 Desk */
+.desk { display: grid; grid-template-rows: minmax(0,1fr) 44px; height: 100%; }
+.desk .wrap { padding: 24px 28px 20px; display: flex; flex-direction: column; min-height: 0; }
+.desk .groups { display: grid; gap: 10px; margin-bottom: 10px; }
+.desk .g { border-top: 2px solid var(--c); padding-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; justify-content: space-between; align-content: flex-start; min-width: 0; }
+.desk .g b { white-space: nowrap; }
+.desk .g b { font-weight: 500; }
+.desk .cols { display: grid; gap: 10px; flex: 1; min-height: 0; }
+.desk .ch { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); padding: 16px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.desk .ch.on { border-color: var(--ink); }
+.desk .ch h4 { margin: 0; font: italic 400 26px/1.05 var(--serif); }
+.desk .ch .ds { color: var(--dim); font-size: 12px; }
+.desk .ch .sp { flex: 1; }
+.desk .big { height: 64px; border: 1px solid var(--line2); border-radius: 8px; display: grid; place-items: center; color: var(--mute); }
+.desk .big.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.desk .big:disabled { opacity: .35; cursor: default; }
+.desk .mt { height: 34px; border: 1px solid var(--line2); border-radius: 8px; display: grid; place-items: center; color: var(--mute); font-size: 12px; }
+.desk .mt.on { background: #3a322c; color: var(--ink); }
+.desk .mt:disabled { opacity: .35; cursor: default; }
+
+/* 4 Focus */
+.focus { display: grid; grid-template-rows: auto minmax(0,1fr); height: 100%; }
+.focus .strip { display: flex; align-items: center; gap: 18px; padding: 0 28px; height: 50px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.focus .strip .grp { display: flex; gap: 14px; align-items: center; padding-right: 18px; border-right: 1px solid var(--line); }
+.focus .strip .grp:last-of-type { border-right: 0; }
+.focus .strip button { color: var(--mute); padding: 14px 0; }
+.focus .strip button.on { color: var(--ink); box-shadow: inset 0 -2px var(--ink); }
+.focus .strip button.split { color: var(--dim); }
+.focus .strip .own-l { margin-left: auto; color: var(--mute); }
+.focus .stage { display: grid; place-items: center; position: relative; }
+.focus .card { width: min(760px, 90%); text-align: center; }
+.focus .eyebrow { color: var(--mute); }
+.focus .card h2 { margin: 6px 0 4px; font: italic 400 112px/1 var(--serif); }
+.focus .card .ds { color: var(--mute); font-size: 14px; }
+.focus .modes { display: inline-flex; border: 1px solid var(--line2); border-radius: 999px; padding: 4px; margin-top: 34px; }
+.focus .modes button { padding: 12px 24px; border-radius: 999px; color: var(--mute); font-size: 14px; }
+.focus .modes button.on { background: var(--ink); color: var(--bg); }
+.focus .nav2 { display: flex; justify-content: space-between; margin-top: 46px; color: var(--mute); }
+.focus .pop { position: absolute; right: 28px; top: 12px; width: 340px; background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; padding: 16px; box-shadow: 0 12px 32px rgba(0,0,0,.4); }
+
+/* 5 Grid */
+.gridv { display: grid; grid-template-rows: auto minmax(0,1fr); height: 100%; padding: 20px 28px 24px; gap: 12px; }
+.gridv .top { display: flex; align-items: center; gap: 16px; }
+.gridv .tiles { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); grid-template-rows: auto minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); gap: 0 12px; min-height: 0; }
+.gridv .rl { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; color: var(--mute); padding: 10px 0 8px; font-size: 12px; }
+.gridv .tile { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; text-align: left; position: relative; min-width: 0; }
+.gridv .tile.s2 { grid-column: span 2; } .gridv .tile.s3 { grid-column: span 3; }
+.gridv .tile.on { border-color: var(--ink); background: #241f1c; }
+.gridv .tile h4 { margin: 0; font: italic 400 30px/1.05 var(--serif); }
+.gridv .tile .ds { color: var(--dim); font-size: 12px; }
+.gridv .tile .ft { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.gridv .tile.dropt { border-style: dashed; background: transparent; }
+.gridv .tile.dropt .own li { padding: 4px 0; }
+
+/* 6 Room */
+.room { display: grid; grid-template-columns: minmax(0,1fr) 320px; height: 100%; }
+.room .fieldwrap { padding: 22px 28px 26px; display: flex; flex-direction: column; min-height: 0; gap: 10px; }
+.room .field { flex: 1; position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: radial-gradient(ellipse at 50% 100%, #1d1916, #141110 70%); }
+.room .band { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
+.room .bandl { position: absolute; left: 12px; font-size: 11px; color: var(--dim); }
+.room .axis { display: flex; justify-content: space-between; color: var(--dim); font-size: 11px; padding: 0 4px; }
+.room .p { position: absolute; transform: translate(-50%,-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.room .p i { display: block; border-radius: 50%; border: 1px solid var(--c); background: color-mix(in oklab, var(--c) 28%, transparent); }
+.room .p span { font-size: 12px; white-space: nowrap; color: var(--ink); background: rgba(19,17,16,.7); padding: 1px 6px; border-radius: 4px; }
+.room .p.on i { box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--ink); }
+.room .p.split i { border-style: dashed; background: transparent; }
+.room .p.off { opacity: .4; }
+.room .region { position: absolute; border: 1px dashed color-mix(in oklab, var(--teal) 60%, transparent); border-radius: 50%; background: color-mix(in oklab, var(--teal) 10%, transparent); }
+.room .side { border-left: 1px solid var(--line); padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; overflow: hidden; }
+.room .lg { display: flex; flex-direction: column; }
+.room .lg button { display: flex; align-items: center; gap: 8px; padding: 5px 0; color: var(--mute); }
+.room .lg button.on { color: var(--ink); }
+
+/* 7 Sentence */
+.sent { display: grid; grid-template-rows: minmax(0,1fr) auto; height: 100%; }
+.sent .c { max-width: 1000px; margin: 0 auto; padding: 56px 40px 20px; width: 100%; }
+.sent .now { font: italic 400 58px/1.12 var(--serif); margin: 0 0 32px; letter-spacing: -.005em; }
+.sent .now em { font-style: normal; color: var(--gold); }
+.sent .opts { font: 400 30px/1.6 var(--serif); color: var(--mute); margin: 0; }
+.sent .opts button { color: var(--ink); text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1px; text-decoration-color: rgba(241,230,211,.3); }
+.sent .opts button.on { color: var(--gold); text-decoration-color: var(--gold); }
+.sent .opts button.dis { color: var(--dim); text-decoration-style: dotted; cursor: default; }
+.sent .opts .st2 { font: 13px var(--mono); color: var(--dim); }
+.sent .opts .uns2 { font: 13px var(--mono); color: #d9b77a; }
+.sent .how { margin-top: 26px; display: flex; gap: 10px; }
+.sent .how button { border: 1px solid var(--line2); border-radius: 999px; padding: 8px 16px; color: var(--mute); }
+.sent .how button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.sent .ownp { max-width: 1000px; margin: 0 auto; padding: 18px 40px 26px; width: 100%; border-top: 1px solid var(--line); font-size: 13px; color: var(--mute); line-height: 1.7; }
+.sent .ownp b { font-weight: 400; color: var(--ink); }
+
+/* 8 Build-up */
+.bu { display: grid; grid-template-rows: auto auto minmax(0,1fr) 44px; height: 100%; }
+.bu .top { display: flex; align-items: center; gap: 14px; padding: 18px 28px 12px; }
+.bu .top h2 { white-space: nowrap; margin: 0 12px 0 0; font: italic 400 30px var(--serif); }
+.bu .btn { border: 1px solid var(--line2); border-radius: 999px; padding: 7px 14px; color: var(--mute); white-space: nowrap; }
+.bu .btn.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.bu .stack { padding: 6px 28px 18px; display: flex; flex-direction: column-reverse; gap: 6px; min-height: 0; justify-content: flex-start; }
+.bu .layer { display: grid; grid-template-columns: 40px 220px minmax(0,1fr) auto auto; align-items: center; gap: 16px; min-height: 52px; padding: 0 16px 0 0; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); flex: 1; max-height: 74px; }
+.bu .layer .n { font: 13px var(--mono); color: var(--dim); text-align: center; border-right: 1px solid var(--line); align-self: stretch; display: grid; place-items: center; }
+.bu .layer h4 { margin: 0; font: italic 400 26px/1 var(--serif); white-space: nowrap; }
+.bu .layer .ds { color: var(--dim); font-size: 12px; }
+.bu .layer.in { background: color-mix(in oklab, var(--c) 14%, #1a1715); border-color: color-mix(in oklab, var(--c) 45%, #1a1715); }
+.bu .layer.out { opacity: .55; background: transparent; }
+.bu .layer.edge { box-shadow: 0 -10px 0 -8px var(--ink); }
+.bu .cut { display: flex; align-items: center; gap: 10px; color: var(--mute); font-size: 12px; }
+.bu .cut::before, .bu .cut::after { content: ""; flex: 1; border-top: 1px solid var(--ink); opacity: .5; }
+
+/* 9 Sleeve */
+.sl { display: grid; grid-template-columns: minmax(0,1fr) 340px; height: 100%; }
+.sl .front { padding: 34px 48px 24px; overflow: hidden; }
+.sl .front h2 { margin: 0; font: italic 400 46px/1.05 var(--serif); }
+.sl .front .sub { color: var(--mute); margin: 6px 0 30px; }
+.sl .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.sl .side h3 { margin: 0 0 12px; font: 400 12px var(--mono); color: var(--mute); letter-spacing: .12em; text-transform: uppercase; border-bottom: 1px solid var(--line2); padding-bottom: 8px; }
+.sl .trk { display: grid; grid-template-columns: 34px minmax(0,1fr) auto; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.sl .trk .no { color: var(--dim); font-size: 12px; }
+.sl .trk .t { font: 400 24px/1.1 var(--serif); }
+.sl .trk .t small { display: block; font: 12px var(--mono); color: var(--dim); margin-top: 3px; }
+.sl .trk.on .t { color: var(--gold); }
+.sl .trk .acts { display: flex; gap: 12px; font-size: 12px; color: var(--mute); }
+.sl .trk .acts button.on { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.sl .aidline { color: var(--dim); font-size: 12px; margin: 10px 0 4px 44px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sl .crate { border-left: 1px solid var(--line); padding: 34px 24px; background: #161311; }
+.sl .crate .cat { font-size: 11px; color: var(--dim); }
+
+/* 10 Keys */
+.keys { display: grid; grid-template-rows: minmax(0,1fr) auto; height: 100%; }
+.keys .c { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 28px; padding: 20px 28px; }
+.keys .now { font: italic 400 44px/1.1 var(--serif); text-align: center; }
+.keys .now small { display: block; font: 13px var(--mono); color: var(--mute); margin-top: 8px; }
+.keys .kb { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.keys .rowk { display: flex; gap: 10px; }
+.keys .cap { width: 118px; height: 96px; border-radius: 10px; border: 1px solid var(--line2); background: linear-gradient(#221e1b, #1a1715); box-shadow: 0 3px 0 #0d0b0a; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; position: relative; }
+.keys .cap kbd { font: 500 13px var(--mono); color: var(--dim); }
+.keys .cap span { font: italic 400 20px/1.05 var(--serif); }
+.keys .cap.on { background: var(--ink); color: var(--bg); box-shadow: 0 1px 0 #0d0b0a; transform: translateY(2px); }
+.keys .cap.on kbd { color: #5d544b; }
+.keys .cap.mt { opacity: .45; }
+.keys .cap.split span { color: var(--dim); }
+.keys .cap.wide { width: 160px; }
+.keys .cap .fam { position: absolute; top: 10px; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--c); }
+.keys .legend { color: var(--dim); font-size: 12px; text-align: center; }
+.keys .legend kbd { font: 12px var(--mono); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 6px; color: var(--mute); }
+.keys .dropall { margin: 0 28px 20px; border: 1px dashed var(--line2); border-radius: 10px; padding: 12px 16px; display: flex; gap: 20px; align-items: center; font-size: 12px; color: var(--mute); }
+
+/* harness state bar */
+.states { position: fixed; top: 60px; right: 16px; z-index: 50; display: flex; gap: 2px; padding: 3px; border-radius: 999px; background: rgba(10,10,10,.85); box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset; font: 12px -apple-system, BlinkMacSystemFont, sans-serif; }
+.states button { padding: 5px 10px; border-radius: 999px; color: rgba(255,255,255,.55); }
+.states button.on { background: rgba(255,255,255,.12); color: #fff; }
+.shot .states, .shot .proto-picker { display: none; }
+
+/* the picker: PICKER.md verbatim */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); will-change: transform; }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out; }
+.proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker-replay { padding: 0 10px; font-size: 14px; }
+.proto-picker[data-position="top"] { bottom: auto; top: 24px; }
+</style></head>
+<body>
+<div id="stage"></div>
+<nav class="states" aria-label="Prototype states">
+  <button data-s="ready">Ready</button><button data-s="splitting">Splitting</button><button data-s="unsure">Unsure part</button><button data-s="owned">Own song splitting</button>
+</nav>
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item">Unfold</button>
+  <button class="proto-picker-item">Tree</button>
+  <button class="proto-picker-item">Desk</button>
+  <button class="proto-picker-item">Focus</button>
+  <button class="proto-picker-item">Nine</button>
+  <button class="proto-picker-item">Room</button>
+  <button class="proto-picker-item">Sentence</button>
+  <button class="proto-picker-item">Build up</button>
+  <button class="proto-picker-item">Sleeve</button>
+  <button class="proto-picker-item">Keys</button>
+</nav>
+<script>
+const Q = new URLSearchParams(location.search);
+if (Q.get('shot') === '1') document.body.classList.add('shot');
+const WORST = Q.get('data') === 'worst';
+let S = Q.get('s') || 'ready';
+
+const TRACK = WORST
+  ? { t: "Tim Deluxe [Feat.] Sam Obernik – It Just Won't Do (Mason Flint Remix) [Extended Club Edit]", a: 'Mason Flint', bpm: '126.1', key: 'G minor', sec: 'Part A 1' }
+  : { t: 'Nora Vale – Hold On (Club Mix)', a: 'Nora Vale', bpm: '124', key: 'A minor', sec: 'Drop 1' };
+const OWNED = WORST
+  ? [{ n: '2026-11-28 Panorama Bar closing set recording – part 2 of 3 (final master v4).wav', len: '58:12', mb: '1.2 GB' }, { n: 'a.mp3', len: '0:41', mb: '9 MB' }]
+  : [{ n: 'Sunday sketch 3.wav', len: '3:44', mb: '129 MB' }, { n: 'No Way Back (own copy).aiff', len: '6:58', mb: '388 MB' }];
+const JOB = WORST ? { n: 'Gideön – Night Bus (Bandcamp purchase, 24-bit lossless master).aiff', pct: 7, left: 'about 9 min left' } : { n: 'Night Bus.mp3', pct: 41, left: 'about 2 min left' };
+const TOTAL = WORST ? '1.2 GB' : '517 MB';
+
+const P = {
+  song:   { n: 'The whole song', d: 'everything, as mixed' },
+  drums:  { n: 'Drums', c: 'var(--drums)', d: 'the whole kit' },
+  kick:   { n: 'Kick', fam: 'drums', c: 'var(--drums)', d: 'the low thump on each beat' },
+  clap:   { n: 'Claps & snares', fam: 'drums', c: 'var(--drums)', d: 'the hit on 2 and 4' },
+  hats:   { n: 'Hats & shakers', fam: 'drums', c: 'var(--drums)', d: 'the ticks on top, shakers and rides too' },
+  bass:   { n: 'Bass', c: 'var(--bass)', d: 'the low line' },
+  mfx:    { n: 'Melody & FX', c: 'var(--teal)', d: 'chords, leads, pads and effects together' },
+  held:   { n: 'Held', fam: 'mfx', c: 'var(--teal)', d: 'long sounds: pads, chords, risers' },
+  struck: { n: 'Struck', fam: 'mfx', c: 'var(--teal)', d: 'short sounds: stabs, plucks, hits' },
+  centre: { n: 'Centre', fam: 'mfx', c: 'var(--teal)', d: 'what sits in the middle' },
+  wide:   { n: 'Wide', fam: 'mfx', c: 'var(--teal)', d: 'what spreads left and right' },
+  low:    { n: 'Low', fam: 'mfx', c: 'var(--teal)', d: 'under 250 Hz' },
+  mid:    { n: 'Mid', fam: 'mfx', c: 'var(--teal)', d: '250 Hz to 2.5 kHz' },
+  high:   { n: 'High', fam: 'mfx', c: 'var(--teal)', d: 'over 2.5 kHz' },
+  vocals: { n: 'Vocals', c: 'var(--vox)', d: 'singing and chops' },
+};
+const DRUMS = ['kick', 'clap', 'hats'];
+const VIEWS = { hs: ['held', 'struck'], cw: ['centre', 'wide'], lmh: ['low', 'mid', 'high'] };
+const VIEWN = { hs: 'Held / Struck', cw: 'Centre / Wide', lmh: 'Low / Mid / High' };
+const AID = 'Listening aids: sorted by how it sounds, not by instrument.';
+
+let st; // per-mount UI state
+function reset() {
+  st = { solo: { ready: 'kick', splitting: 'drums', unsure: 'clap', owned: 'kick' }[S], muted: new Set(), view: S === 'unsure' ? 'cw' : 'hs', mode: 'alone', upto: 3 };
+  if (current === 7) st.solo = null;
+}
+function status(id) {
+  if (S === 'splitting' && DRUMS.includes(id)) return 'split';
+  if (S === 'unsure' && (id === 'clap' || id === 'wide')) return 'uns';
+  return 'ok';
+}
+const UNS = { clap: 'Not sure: quiet here, the hats leak in', wide: 'Little here: most of it sits in the centre' };
+function stTxt(id, short) {
+  const s = status(id);
+  if (s === 'split') return `<span class="st split">${short ? 'splitting…' : 'Splitting the drums… about 6 s'}</span>`;
+  if (s === 'uns') return `<span class="st uns">${short ? 'not sure' : UNS[id]}</span>`;
+  return '';
+}
+function canHear(id) { return status(id) !== 'split'; }
+function hearingName() {
+  if (current === 7 && !st.solo) return 'Layers 1–' + st.upto;
+  if (!st.solo) return st.muted.size ? 'Everything but ' + [...st.muted].map(m => P[m].n).join(', ') : 'The whole song';
+  return 'Only ' + P[st.solo].n;
+}
+function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+function mid(s, max) { if (s.length <= max) return esc(s); const a = Math.ceil((max - 1) * 0.62), b = max - 1 - a; return esc(s.slice(0, a)) + '…' + esc(s.slice(-b)); }
+function smBtns(id) {
+  const d = canHear(id) ? '' : ' disabled';
+  return `<span class="sm"><button data-solo="${id}" class="${st.solo === id ? 'on' : ''}" aria-label="Solo ${P[id].n}"${d}>S</button><button data-mute="${id}" class="${st.muted.has(id) ? 'mon' : ''}" aria-label="Mute ${P[id].n}"${d}>M</button></span>`;
+}
+function viewSw() {
+  return `<span class="views" role="group" aria-label="Listen to Melody & FX by">${Object.keys(VIEWS).map(k => `<button data-view="${k}" class="${st.view === k ? 'on' : ''}">${VIEWN[k]}</button>`).join('')}</span>`;
+}
+
+function chrome(inner) {
+  const chip = `<span class="chip">${hearingName()} <span class="d">×</span></span>`;
+  return `<div class="app">
+  <header class="bar"><div class="logo"><i></i><b>Six AM</b></div><nav class="nav"><a>Studio</a><a class="on">Analyse</a></nav><span class="gear">⚙</span></header>
+  <div class="head"><span class="back">← All tracks</span>
+    <div class="title"><h1>${esc(TRACK.t)}</h1><p>${TRACK.a} · ${TRACK.bpm} BPM · key ${TRACK.key}</p></div>
+    <div class="tr"><button class="play" aria-label="Pause">❚❚</button>${chip}<span class="small num">bar 37 · in ${TRACK.sec}</span><span class="loopchip">Looping bars 33–48 ×</span></div>
+    <div class="lm"><span class="on">Listen</span><span>Make</span></div><span class="deck">Deck on</span>
+  </div>
+  <main class="body">${inner}</main></div>`;
+}
+
+// Songs you own, three sizes
+function ownPanel(opts = {}) {
+  const max = opts.max || 30;
+  const job = S === 'owned' ? `<div class="job"><div class="n">${mid(JOB.n, max)}</div><div>Splitting the whole song · ${JOB.pct}% · ${JOB.left} · <span class="link">Cancel</span></div><div class="prog"><i style="width:${JOB.pct}%"></i></div></div>` : '';
+  return `<div class="own"><h3>${opts.title || 'Songs you own'}</h3>
+    <div class="drop">Drop an MP3, WAV or AIFF here</div>${job}
+    <ul>${OWNED.map(o => `<li><span class="n" title="${esc(o.n)}">${mid(o.n, max)}</span><span class="num">${o.mb}</span><span class="x">Remove</span></li>`).join('')}</ul>
+    <div class="note">Kept on this computer, never uploaded · ${TOTAL}</div></div>`;
+}
+function ownLine() {
+  const job = S === 'owned' ? `<span class="k">${mid(JOB.n, 28)}</span><span>splitting ${JOB.pct}%</span><span class="bar2"><i style="width:${JOB.pct}%"></i></span><span class="x">Cancel</span><span class="d">·</span>` : '';
+  return `<div class="ownline"><span>Songs you own</span><span class="d">·</span>${job}${OWNED.map(o => `<span class="k" title="${esc(o.n)}">${mid(o.n, 26)}</span><span class="num d">${o.mb}</span><span class="x">Remove</span>`).join('<span class="d">·</span>')}<span style="margin-left:auto" class="d">Drop a file anywhere to add one · kept on this computer</span></div>`;
+}
+
+/* 1 Unfold: today's whole-song lanes; Drums and Melody & FX open into sub-lanes inside the loop */
+function vUnfold() {
+  const secs = [['Intro', 1, 16], ['Build', 17, 32], [TRACK.sec, 33, 64], ['Breakdown', 65, 80], ['Drop 2', 81, 96]];
+  const W = b => (b / 96 * 100) + '%';
+  const L0 = W(32), LW = W(16);
+  const regions = { drums: [[0, 30], [32, 64], [80, 96]], bass: [[16, 30], [32, 64], [80, 96]], mfx: [[0, 96]], vocals: [[8, 16], [36, 44], [52, 60], [64, 80], [84, 92]] };
+  const blocks = (id, rs) => rs.map(([a, b]) => `<div class="blk c" style="--c:${P[id].c};left:${W(a)};width:calc(${W(b - a)} - 3px)"></div>`).join('');
+  const subLane = (id) => {
+    const s = status(id);
+    const inner = s === 'split' ? `<div class="hatch" style="left:${L0};width:${LW}"></div>` : `<div class="blk c ${s === 'uns' ? 'uns-b' : ''}" style="--c:${P[id].c};left:${L0};width:${LW}"></div>`;
+    return `<div class="lane sub ${st.muted.has(id) ? 'muted' : ''}">${inner}</div>`;
+  };
+  const lab = (id, cls = '') => `<div class="row ${cls} ${st.muted.has(id) ? 'muted' : ''}" style="--c:${P[id].c}"><span class="nm">${P[id].n}</span>${cls.includes('sub') || cls.includes('vw') ? stTxt(id, true) : ''}${smBtns(id)}</div>`;
+  const v = VIEWS[st.view];
+  return `<div class="uf"><div class="grid">
+    <div class="lab">
+      <div class="row" style="height:46px"><span class="m">Loop bars 33–48</span></div>
+      <div class="row" style="height:30px"><span class="d" style="font-size:12px">Chords est.</span></div>
+      ${lab('drums', 'fam')}${DRUMS.map(d => lab(d, 'sub')).join('')}
+      ${lab('bass', 'fam')}
+      ${lab('mfx', 'fam')}
+      <div class="row vw" style="gap:6px">${viewSw()}</div>
+      ${v.map(x => lab(x, 'vw')).join('')}
+      ${lab('vocals', 'fam')}
+    </div>
+    <div class="tl">
+      <div class="secs">${secs.map(([n, a, b]) => `<div class="${a === 33 ? 'lp' : ''}" style="width:${W(b - a + 1)}">${n}<br><span class="d">${a}</span></div>`).join('')}</div>
+      <div class="chordrow">${['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'G', 'Am', 'Dm', 'F', 'G'].map(c => `<div style="width:${100 / 12}%;border-left:1px solid var(--line);padding:6px 8px">${c}</div>`).join('')}</div>
+      <div class="lane ${st.muted.has('drums') ? 'muted' : ''}">${blocks('drums', regions.drums)}</div>
+      ${DRUMS.map(subLane).join('')}
+      <div class="lane ${st.muted.has('bass') ? 'muted' : ''}">${blocks('bass', regions.bass)}</div>
+      <div class="lane ${st.muted.has('mfx') ? 'muted' : ''}">${blocks('mfx', regions.mfx)}</div>
+      <div class="lane vw"><span class="lanenote" style="left:calc(${L0} + ${LW} + 12px)">${AID}</span></div>
+      ${v.map(subLane).join('')}
+      <div class="lane ${st.muted.has('vocals') ? 'muted' : ''}">${blocks('vocals', regions.vocals)}</div>
+      <span class="lanenote" style="top:${46 + 30 + 52 + 20}px;left:calc(${L0} + ${LW} + 12px)">${S === 'splitting' ? 'Splitting the drums… about 6 s. The loop keeps playing.' : 'Kick, claps and hats are split in the loop only'}</span>
+      <div class="loopbox" style="left:${L0};width:${LW}"></div>
+      <div class="ph" style="left:${W(36.4)}"></div>
+    </div>
+  </div>${ownLine()}</div>`;
+}
+
+/* 2 Tree: the song as an outline; each branch can be heard alone */
+function vTree() {
+  const node = (id, lvl, last) => `<div class="node l${lvl} ${!last && lvl ? 'mid' : ''} ${st.solo === id ? 'hear' : ''} ${st.muted.has(id) ? 'muted' : ''}">
+      ${lvl === 0 ? `<span class="dot" style="background:${P[id].c}"></span>` : ''}<span class="nm">${P[id].n}</span><span class="ds">${P[id].d}</span>${stTxt(id)}${smBtns(id)}</div>`;
+  const v = VIEWS[st.view];
+  return `<div class="tree"><div class="main"><div class="t">
+    <div class="node root"><span class="nm">${esc(TRACK.t.split('–').pop().trim())}</span><span class="ds">bars 33–48, ${TRACK.sec}</span><span class="sm"><button data-solo="" class="${st.solo ? '' : 'on'}">Everything</button></span></div>
+    ${node('drums', 0)}${DRUMS.map((d, i) => node(d, 1, i === 2)).join('')}
+    ${node('bass', 0)}
+    ${node('mfx', 0)}
+    <div class="node aidrow" style="border-bottom:1px solid var(--line)"><span class="aid">Listen by</span>${viewSw()}</div>
+    ${v.map((d, i) => node(d, 1, i === v.length - 1)).join('')}
+    <div class="node aidrow"><span class="aid">${AID}</span></div>
+    ${node('vocals', 0)}
+  </div></div><aside class="side">${ownPanel({ max: 26 })}</aside></div>`;
+}
+
+/* 3 Desk: a row of channels, family over each; no faders, no meters */
+function vDesk() {
+  const v = VIEWS[st.view];
+  const cols = [...DRUMS, 'bass', ...v, 'vocals'];
+  const tmpl = cols.map(() => 'minmax(0,1fr)').join(' ');
+  const span = { drums: 3, bass: 1, mfx: v.length, vocals: 1 };
+  const ch = id => {
+    const can = canHear(id);
+    return `<div class="ch ${st.solo === id ? 'on' : ''} ${status(id) === 'uns' ? 'uns-b' : ''} ${st.muted.has(id) ? 'muted' : ''}">
+      <h4>${P[id].n}</h4><div class="ds">${P[id].d}</div>${stTxt(id)}<div class="sp"></div>
+      <button class="big ${st.solo === id ? 'on' : ''}" data-solo="${id}" ${can ? '' : 'disabled'}>Alone</button>
+      <button class="mt ${st.muted.has(id) ? 'on' : ''}" data-mute="${id}" ${can ? '' : 'disabled'}>Take out</button></div>`;
+  };
+  const g = (id, extra = '') => `<div class="g" style="--c:${P[id].c};grid-column:span ${span[id]}"><b>${P[id].n}</b>${extra}</div>`;
+  return `<div class="desk"><div class="wrap">
+    <div class="groups" style="grid-template-columns:${tmpl}">${g('drums', `<span class="sm"><button data-solo="drums" class="${st.solo === 'drums' ? 'on' : ''}">All drums</button></span>`)}${g('bass')}${g('mfx', viewSw())}${g('vocals')}</div>
+    <div class="cols" style="grid-template-columns:${tmpl}">${cols.map(ch).join('')}</div>
+    <div class="aid" style="margin-top:10px;display:flex;justify-content:space-between"><span>${S === 'splitting' ? 'Splitting the drums into kick, claps and hats… about 6 s. Drums play whole until then.' : 'Drums split · ready'}</span><span>Melody & FX: ${AID.toLowerCase()}</span></div>
+  </div>${ownLine()}</div>`;
+}
+
+/* 4 Focus: one part big, the rest a strip of names */
+function vFocus() {
+  const id = st.solo || 'kick';
+  const v = VIEWS[st.view];
+  const order = ['drums', ...DRUMS, 'bass', 'mfx', ...v, 'vocals'];
+  const i = order.indexOf(id);
+  const prev = order[(i - 1 + order.length) % order.length], next = order[(i + 1) % order.length];
+  const b = x => `<button data-solo="${x}" class="${x === id ? 'on' : ''} ${canHear(x) ? '' : 'split'}">${P[x].n}${status(x) === 'uns' ? ' <span class="st uns">?</span>' : ''}</button>`;
+  const fam = P[id].fam ? P[P[id].fam].n + ' ›' : 'A whole part';
+  const can = canHear(id);
+  const pop = S === 'owned' ? `<div class="pop">${ownPanel({ max: 34 })}</div>` : '';
+  return `<div class="focus"><div class="strip">
+      <div class="grp">${b('drums')}${DRUMS.map(b).join('')}</div>
+      <div class="grp">${b('bass')}</div>
+      <div class="grp">${b('mfx')}${v.map(b).join('')}</div>
+      <div class="grp">${b('vocals')}</div>
+      <span class="own-l">${S === 'owned' ? `Night Bus splitting ${JOB.pct}% · ` : ''}<span class="link">Songs you own (${OWNED.length})</span></span>
+    </div>
+    <div class="stage">${pop}<div class="card">
+      <div class="eyebrow">${fam}</div><h2>${P[id].n}</h2><div class="ds">${P[id].d}</div>
+      <div style="margin-top:10px;min-height:20px">${stTxt(id) || (P[id].fam === 'mfx' ? `<span class="aid">${AID}</span>` : '')}</div>
+      ${P[id].fam === 'mfx' || id === 'mfx' ? `<div style="margin-top:14px">${viewSw()}</div>` : ''}
+      <div class="modes"><button class="${st.mode === 'alone' ? 'on' : ''}" data-mode="alone" ${can ? '' : 'disabled'}>Alone</button><button class="${st.mode === 'with' ? 'on' : ''}" data-mode="with">With the song</button><button class="${st.mode === 'out' ? 'on' : ''}" data-mode="out" ${can ? '' : 'disabled'}>Song without it</button></div>
+      <div class="nav2"><button data-solo="${prev}">← ${P[prev].n}</button><button data-solo="${next}">${P[next].n} →</button></div>
+    </div></div></div>`;
+}
+
+/* 5 Nine: a grid of tiles by family; the ninth tile is a song you own */
+function vNine() {
+  const v = VIEWS[st.view];
+  const tile = (id, cls = 's2') => `<button class="tile ${cls} ${st.solo === id ? 'on' : ''} ${status(id) === 'uns' ? 'uns-b' : ''} ${st.muted.has(id) ? 'muted' : ''}" data-solo="${id}" ${canHear(id) ? '' : 'disabled'}>
+      <h4 style="${canHear(id) ? '' : 'color:var(--dim)'}">${P[id].n}</h4><span class="ds">${P[id].d}</span>
+      <span class="ft">${stTxt(id) || `<span class="st">${st.solo === id ? 'playing alone' : 'tap to hear alone'}</span>`}<span class="sm"><span role="button" data-mute="${id}" class="${st.muted.has(id) ? 'mon' : ''}" style="height:26px;padding:0 8px;border:1px solid var(--line2);border-radius:5px;display:inline-grid;place-items:center;font-size:12px;color:var(--mute)">Take out</span></span></span></button>`;
+  const ownTile = `<div class="tile dropt s2" style="justify-content:space-between"><div class="own"><h3 style="margin:0 0 6px">A song you own: drop a file here</h3>${S === 'owned' ? `<div class="job" style="padding:0 0 6px"><span style="color:var(--ink)">${mid(JOB.n, 22)}</span> splitting ${JOB.pct}% · <span class="link">Cancel</span><div class="prog"><i style="width:${JOB.pct}%"></i></div></div>` : ''}<ul>${OWNED.map(o => `<li style="padding:4px 0"><span class="n" title="${esc(o.n)}">${mid(o.n, 22)}</span><span class="num">${o.mb}</span><span class="x">Remove</span></li>`).join('')}</ul></div><span class="st">kept on this computer, never uploaded</span></div>`;
+  const mcls = v.length === 3 ? 's2' : 's3';
+  return `<div class="gridv"><div class="top"><span class="m">Tap a tile to hear it alone. Tap again for everything.</span><span style="margin-left:auto" class="aid">${S === 'splitting' ? 'Splitting the drums… about 6 s' : ''}</span></div>
+    <div class="tiles">
+      <div class="rl"><span class="dot" style="background:var(--drums)"></span>Drums <span class="sm"><button data-solo="drums" class="${st.solo === 'drums' ? 'on' : ''}">All drums</button></span></div>
+      ${DRUMS.map(d => tile(d)).join('')}
+      <div class="rl"><span class="dot" style="background:var(--bass)"></span>Bass and vocals</div>
+      ${tile('bass')}${tile('vocals')}${ownTile}
+      <div class="rl"><span class="dot" style="background:var(--teal)"></span>Melody & FX, listen by ${viewSw()}<span class="aid">${AID}</span></div>
+      ${v.map(x => tile(x, mcls)).join('')}
+    </div></div>`;
+}
+
+/* 6 Room: parts placed where they sit, low to high, left to right */
+function vRoom() {
+  const v = VIEWS[st.view];
+  const pos = { kick: [50, 86, 54], bass: [50, 72, 64], clap: [50, 50, 40], hats: [60, 20, 34], vocals: [50, 36, 46], struck: [34, 30, 30], held: [50, 50, 0], centre: [50, 44, 0], wide: [50, 44, 0], low: [50, 82, 0], mid: [50, 50, 0], high: [50, 18, 0] };
+  const pt = id => { const [x, y, r] = pos[id]; return `<button class="p ${st.solo === id ? 'on' : ''} ${canHear(id) ? '' : 'split'} ${st.solo && st.solo !== id ? 'off' : ''}" data-solo="${id}" style="left:${x}%;top:${y}%;--c:${P[id].c}" ${canHear(id) ? '' : 'disabled'}><i style="width:${r}px;height:${r}px;${status(id) === 'uns' ? 'border-style:dashed' : ''}"></i><span>${P[id].n}${status(id) === 'split' ? ' · splitting…' : status(id) === 'uns' ? ' · not sure' : ''}</span></button>`; };
+  let mfx = '';
+  if (st.view === 'hs') mfx = `<div class="region" style="left:14%;top:38%;width:72%;height:24%"></div>` + pt('struck') + `<button class="p ${st.solo === 'held' ? 'on' : ''}" data-solo="held" style="left:80%;top:50%;--c:var(--teal)"><span>Held, spread wide</span></button>`;
+  if (st.view === 'cw') mfx = `<div class="region" style="left:40%;top:30%;width:20%;height:30%"></div><div class="region ${status('wide') === 'uns' ? '' : ''}" style="left:6%;top:34%;width:88%;height:22%;border-style:dotted;background:none"></div>` + `<button class="p" data-solo="centre" style="left:50%;top:28%"><span>Centre</span></button><button class="p" data-solo="wide" style="left:14%;top:45%"><span>Wide${status('wide') === 'uns' ? ' · little here' : ''}</span></button>`;
+  if (st.view === 'lmh') mfx = ['low', 'mid', 'high'].map(b => `<button class="p" data-solo="${b}" style="left:88%;top:${pos[b][1]}%"><span>${P[b].n} band</span></button>`).join('');
+  const lg = id => `<button class="${st.solo === id ? 'on' : ''}" data-solo="${id}" ${canHear(id) ? '' : 'disabled'}><span class="dot" style="background:${P[id].c}"></span>${P[id].n} ${stTxt(id, true)}</button>`;
+  return `<div class="room"><div class="fieldwrap">
+      <div style="display:flex;align-items:center;gap:12px"><span class="m">Melody & FX by</span>${viewSw()}<span class="aid" style="margin-left:auto">Placed by what Six AM measures: pitch up, width across. Rough.</span></div>
+      <div class="field">
+        <div class="band" style="top:33%"></div><div class="band" style="top:66%"></div>
+        <span class="bandl" style="top:12px">high</span><span class="bandl" style="top:calc(33% + 8px)">mid</span><span class="bandl" style="top:calc(66% + 8px)">low</span>
+        <div style="position:absolute;left:50%;top:0;bottom:0;border-left:1px dashed var(--line)"></div>
+        ${mfx}${['kick', 'bass', 'clap', 'hats', 'vocals'].map(pt).join('')}
+      </div>
+      <div class="axis"><span>left</span><span>centre</span><span>right</span></div>
+    </div>
+    <aside class="side"><div class="lg"><div class="m" style="margin-bottom:6px">Tap a part to hear it alone</div>${lg('drums')}${DRUMS.map(lg).join('')}${lg('bass')}${lg('mfx')}${v.map(lg).join('')}${lg('vocals')}<button data-solo="" class="${st.solo ? '' : 'on'}" style="margin-top:6px">Everything</button></div>
+    ${ownPanel({ max: 26 })}</aside></div>`;
+}
+
+/* 7 Sentence: what you hear, written out; the choices are words */
+function vSentence() {
+  const w = (id, label) => {
+    const s = status(id);
+    if (s === 'split') return `<button class="dis" disabled>${label}</button>`;
+    return `<button data-solo="${id}" class="${st.solo === id ? 'on' : ''}">${label}</button>${s === 'uns' ? ` <span class="uns2">(${UNS[id].toLowerCase()})</span>` : ''}`;
+  };
+  const v = VIEWS[st.view];
+  const VW = { hs: 'held or struck', cw: 'centre or wide', lmh: 'low, mid or high' };
+  const vw = k => `<button data-view="${k}" class="${st.view === k ? 'on' : ''}" style="text-decoration-style:dotted">${VW[k]}</button>`;
+  const id = st.solo;
+  const how = { alone: 'alone', with: 'with the rest', out: 'taken out' }[st.mode];
+  const nm = DRUMS.includes(id) || id === 'bass' || id === 'vocals' || id === 'drums' ? 'the ' + P[id].n.toLowerCase() : P[id] && P[id].fam === 'mfx' ? 'the ' + P[id].n.toLowerCase() + ' sounds' : P[id] ? P[id].n.toLowerCase() : '';
+  const now = id ? `You're hearing <em>${nm}</em> ${how}, ${TRACK.sec}, bars 33–48.` : `You're hearing <em>the whole song</em>, ${TRACK.sec}, bars 33–48.`;
+  return `<div class="sent"><div class="c">
+      <p class="now">${now}</p>
+      <p class="opts">Drums: ${w('kick', 'the kick')}, ${w('clap', 'the claps & snares')}, ${w('hats', 'the hats & shakers')}${S === 'splitting' ? ' <span class="st2">splitting… about 6 s</span>' : ''}, or ${w('drums', 'all of them')}.<br>
+      ${w('bass', 'The bass')}. ${w('vocals', 'The vocals')}. ${w('', 'Everything')}.<br>
+      Melody & FX, by ${vw('hs')}, ${vw('cw')}, or ${vw('lmh')}: ${v.map(x => w(x, P[x].n.toLowerCase())).join(', ')}.<br><span class="st2">${AID}</span></p>
+      <div class="how"><button data-mode="alone" class="${st.mode === 'alone' ? 'on' : ''}">Alone</button><button data-mode="with" class="${st.mode === 'with' ? 'on' : ''}">With the rest</button><button data-mode="out" class="${st.mode === 'out' ? 'on' : ''}">Take it out</button></div>
+    </div>
+    <div class="ownp">Or a song you own: drop an MP3, WAV or AIFF anywhere here. ${S === 'owned' ? `<b>${mid(JOB.n, 34)}</b> is being split, ${JOB.pct}%, ${JOB.left} (<span class="link">cancel</span>). ` : ''}Kept on this computer: ${OWNED.map(o => `<b title="${esc(o.n)}">${mid(o.n, 30)}</b> (${o.mb}, <span class="link">remove</span>)`).join(' and ')}.</div></div>`;
+}
+
+/* 8 Build up: the loop as a stack you add to from the kick up, or peel back */
+function vBuild() {
+  const v = VIEWS[st.view];
+  const order = [...DRUMS, 'bass', ...v, 'vocals'];
+  const n = Math.min(st.upto, order.length);
+  const layer = (id, i) => {
+    const inn = i < n && canHear(id);
+    return `${i === n && S !== 'splitting' ? '' : ''}<div class="layer ${inn ? 'in' : 'out'} ${status(id) === 'uns' ? 'uns-b' : ''}" style="--c:${P[id].c}">
+      <span class="n">${i + 1}</span><h4>${P[id].n}</h4><span class="ds">${P[id].d}${P[id].fam === 'mfx' && i === order.indexOf(v[0]) ? ' · listening aid' : ''}</span>${stTxt(id) || '<span></span>'}
+      <span class="sm"><button data-solo="${id}" class="${st.solo === id ? 'on' : ''}" ${canHear(id) ? '' : 'disabled'}>Alone</button><button data-upto="${i + 1}">Up to here</button></span></div>`;
+  };
+  const items = order.map(layer);
+  items.splice(n, 0, `<div class="cut">${n} of ${order.length} layers playing · the rest are out</div>`);
+  const hearing = S === 'splitting' ? 'the whole drums for now; kick, claps and hats are splitting, about 6 s' : order.slice(0, n).map(x => P[x].n).join(' + ');
+  return `<div class="bu"><div class="top"><h2>Build it up</h2><button class="btn pri" data-upto="${n + 1}">Add the next layer</button><button class="btn" data-upto="${Math.max(1, n - 1)}">Take one off</button><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span class="aid" style="white-space:nowrap">Melody & FX by</span>${viewSw()}</span></div><div class="m" style="padding:0 28px 6px;margin-top:-4px">Playing: ${hearing}</div>
+    <div class="stack">${items.join('')}</div>${ownLine()}</div>`;
+}
+
+/* 9 Sleeve: the loop's parts as the back of a record sleeve; songs you own as the crate */
+function vSleeve() {
+  const v = VIEWS[st.view];
+  const trk = (no, id) => `<div class="trk ${st.solo === id ? 'on' : ''} ${st.muted.has(id) ? 'muted' : ''}"><span class="no">${no}</span><span class="t">${P[id].n}<small>${P[id].d}${status(id) !== 'ok' ? ' · ' + stTxt(id) : ''}</small></span>
+    <span class="acts"><button data-solo="${id}" class="${st.solo === id ? 'on' : ''}" ${canHear(id) ? '' : 'disabled'}>alone</button><button data-mute="${id}" class="${st.muted.has(id) ? 'on' : ''}" ${canHear(id) ? '' : 'disabled'}>out</button></span></div>`;
+  return `<div class="sl"><div class="front">
+      <h2>${esc(TRACK.t.split('–').pop().trim())}, apart</h2><div class="sub">${TRACK.sec} · bars 33–48 · ${TRACK.bpm} BPM · ${TRACK.key}</div>
+      <div class="sides">
+        <div class="side"><h3>Side A · Drums</h3>${trk('A1', 'kick')}${trk('A2', 'clap')}${trk('A3', 'hats')}${trk('A4', 'drums')}</div>
+        <div class="side"><h3>Side B · The rest</h3>${trk('B1', 'bass')}${trk('B2', 'mfx')}
+          <div class="aidline">listen by ${viewSw()}</div>
+          ${v.map((x, i) => trk('B2' + 'abc'[i], x)).join('')}
+          <div class="aidline" style="margin-top:4px">${AID}</div>
+          ${trk('B3', 'vocals')}</div>
+      </div></div>
+    <aside class="crate"><div class="cat">FROM YOUR CRATE</div>${ownPanel({ max: 28, title: 'Songs you own' })}</aside></div>`;
+}
+
+/* 10 Keys: every part one key away; the screen is the keyboard */
+function vKeys() {
+  const v = VIEWS[st.view];
+  const cap = (k, id, cls = '') => `<button class="cap ${cls} ${(id === '' ? !st.solo : st.solo === id) ? 'on' : ''} ${id && st.muted.has(id) ? 'mt' : ''} ${id && !canHear(id) ? 'split' : ''} ${id && status(id) === 'uns' ? 'uns-b' : ''}" data-solo="${id}" style="--c:${id ? P[id].c || 'transparent' : 'transparent'}" ${id && !canHear(id) ? 'disabled' : ''}>${id && P[id].c ? '<i class="fam"></i>' : ''}<kbd>${k}</kbd><span>${id ? P[id].n : 'Everything'}${id && status(id) === 'split' ? '<br><small style="font:11px var(--mono)">splitting…</small>' : id && status(id) === 'uns' ? '<br><small style="font:11px var(--mono);color:#d9b77a">not sure</small>' : ''}</span></button>`;
+  const id = st.solo;
+  return `<div class="keys"><div class="c">
+      <div class="now">${id ? P[id].n + ', alone' : 'Everything'}<small>${id ? P[id].d : 'the whole song as mixed'}${id && status(id) === 'uns' ? ' · ' + UNS[id] : ''}</small></div>
+      <div class="kb">
+        <div class="rowk">${cap('0', '', 'wide')}${cap('1', 'drums')}${cap('2', 'kick')}${cap('3', 'clap')}${cap('4', 'hats')}${cap('5', 'bass')}${cap('6', 'vocals')}</div>
+        <div class="rowk">${cap('7', 'mfx', 'wide')}${v.map((x, i) => cap('QWE'[i], x)).join('')}<button class="cap" data-cycle="1" style="width:200px"><kbd>Tab</kbd><span>${VIEWN[st.view]}<br><small style="font:11px var(--mono);color:var(--dim)">switch listening aid</small></span></button></div>
+      </div>
+      <div class="legend">Press a key to hear it alone · <kbd>⇧</kbd> + key takes it out · <kbd>0</kbd> everything${S === 'splitting' ? ' · splitting the drums, about 6 s' : ''}<br>Q W E are listening aids: sorted by how it sounds, not by instrument.</div>
+    </div>
+    <div class="dropall"><span>Songs you own: drop a file anywhere on this page.</span>${S === 'owned' ? `<span style="color:var(--ink)">${mid(JOB.n, 24)}</span><span>splitting ${JOB.pct}% · <span class="link">Cancel</span></span>` : ''}${OWNED.map(o => `<span style="color:var(--ink)" title="${esc(o.n)}">${mid(o.n, 24)}</span><span class="num">${o.mb} · <span class="link">Remove</span></span>`).join('')}<span style="margin-left:auto" class="d">kept on this computer</span></div></div>`;
+}
+
+const variants = [vUnfold, vTree, vDesk, vFocus, vNine, vRoom, vSentence, vBuild, vSleeve, vKeys];
+
+// interactions
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-solo],[data-mute],[data-view],[data-mode],[data-upto],[data-cycle],[data-s]');
+  if (!t || t.disabled) return;
+  if (t.dataset.s) { S = t.dataset.s; const u = new URL(location); u.searchParams.set('s', S); history.replaceState(null, '', u); syncStates(); mount(current); return; }
+  if ('solo' in t.dataset) { const id = t.dataset.solo || null; st.solo = st.solo === id && current !== 3 ? null : id; if (id) st.muted.delete(id); }
+  if (t.dataset.mute) { e.stopPropagation(); const id = t.dataset.mute; st.muted.has(id) ? st.muted.delete(id) : st.muted.add(id); if (st.solo === id) st.solo = null; }
+  if (t.dataset.view) { st.view = t.dataset.view; if (st.solo && P[st.solo].fam === 'mfx') st.solo = VIEWS[st.view][0]; }
+  if (t.dataset.mode) st.mode = t.dataset.mode;
+  if (t.dataset.upto) st.upto = Math.max(1, Math.min(+t.dataset.upto, 9));
+  if (t.dataset.cycle) { const k = Object.keys(VIEWS); st.view = k[(k.indexOf(st.view) + 1) % k.length]; }
+  render();
+}, true);
+function syncStates() { document.querySelectorAll('.states button').forEach(b => b.classList.toggle('on', b.dataset.s === S)); }
+function render() { stage.innerHTML = chrome(variants[current]()); }
+
+// picker wiring: PICKER.md reference, verbatim apart from re-rendering through chrome()
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+let current = 0;
+function moveHighlight() { const el = items[current]; highlight.style.width = el.offsetWidth + 'px'; highlight.style.transform = `translateX(${el.offsetLeft}px)`; }
+function mount(i) { stage.innerHTML = ''; reset(); requestAnimationFrame(() => { render(); }); }
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => { el.toggleAttribute('data-active', j === i); if (j === i) el.setAttribute('aria-current', 'true'); else el.removeAttribute('aria-current'); });
+  moveHighlight();
+  const url = new URL(location); url.searchParams.set('v', i + 1); history.replaceState(null, '', url);
+  mount(i);
+}
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+window.addEventListener('resize', moveHighlight);
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = e.key === '0' ? 10 : parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+});
+syncStates();
+setActive((parseInt(Q.get('v'), 10) || 1) - 1);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body></html>

@@ -1,6 +1,7 @@
 // Main-thread handle on the Lab separator worker (L143): one window of PCM in, four parts out.
 // The window's buffers are transferred, so this side no longer holds them after a call.
 import type { SepRequest, SepResponse } from "./separator.worker";
+import { countRun } from "@/lib/own/foreground";
 
 type Loaded = Extract<SepResponse, { type: "loaded" }>;
 export type Parts = Extract<SepResponse, { type: "parts" }>;
@@ -30,6 +31,7 @@ export class Separator {
 
   separate(left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>, from: number, length: number) {
     const id = this.next++;
+    countRun("separate");
     return new Promise<Parts>((resolve, reject) => {
       this.waits.set(id, { resolve, reject });
       this.worker.postMessage({ type: "separate", id, left, right, from, length } satisfies SepRequest, [left.buffer, right.buffer]);

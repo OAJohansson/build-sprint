@@ -15,7 +15,7 @@ import { MAKE_ROWS, drumsCloseness, drumsFromReading, rowCloseness, splitOpenHat
 import type { DrumMacros, DrumSoundId } from "./drum-synth";
 import { classifyHats } from "./hats-split";
 import { setKitSample, type KitSample } from "./kit-samples";
-import { readDrums } from "./drums-read";
+import { quantise, readDrums, type DrumHit, type DrumRow } from "./drums-read";
 import { readNotes, type NotesReading } from "./notes-read";
 import { readNotesBP } from "./notes-bp";
 import { MELODY_READER } from "./melody-reader";
@@ -38,7 +38,8 @@ export type MakeRequest = (
   | { type: "render"; id: number; reading: PartReading; active?: boolean[] | null; preset: MakePresetId; macros: Macros; bpm: number; rate: number; levelDb: number; lufs?: number | null; samples: number }
   | { type: "suggest"; id: number; reading: PartReading; preset: MakePresetId; bpm: number; start?: Partial<Macros> }
   // Phase 5 drums (P3, P6–P8): read the looped drum part, render Mine's three rows, Suggest per row.
-  | { type: "drums-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; openHats?: boolean }
+  // Phase 8 (L317): with `parts` (the loop's split drum parts, each [left, right]) each row is read from its own part.
+  | { type: "drums-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; openHats?: boolean; parts?: SplitParts; partDb?: Record<SplitPart, number> }
   | { type: "drums-render"; id: number; reading: DrumsReading; sounds: Record<MakeRow, RowSound>; levels: Record<MakeRow, number | null>; report: DrumsReport; bpm: number; rate: number; samples: number; levelDb: number; lufs: number; targets?: Record<MakeRow, RowTarget | null> }
   | { type: "drums-suggest"; id: number; target: RowTarget; preset: DrumSoundId; start?: DrumMacros; candidates?: DrumSoundId[] }
   // Phase 5 slice 2, melody: read the looped "other" part, render Mine's rows, Suggest per row.
@@ -57,7 +58,9 @@ export type MakeResponse =
   | { type: "read"; id: number; reading: PartReading | null; levelDb: number; lufs: number; active: boolean[]; ms: number }
   | { type: "render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; ms: number }
   | { type: "suggest"; id: number; suggestion: Suggestion; ms: number }
-  | { type: "drums-read"; id: number; reading: DrumsReading; targets: Record<MakeRow, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; ms: number }
+  | { type: "drums-read"; id: number; reading: DrumsReading; targets: Record<MakeRow, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; ms: number;
+      /** Phase 8 (L317, L318): read from the split parts, and each part's loudness (for B playing one row against A's part). */
+      fromParts?: boolean; partLevels?: Record<SplitPart, { levelDb: number; lufs: number }> }
   | { type: "drums-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MakeRow, number | null>; closeness: DrumsCloseness; rowCloseness: Record<MakeRow, { score: number; distance: number } | null>; ms: number }
   | { type: "drums-suggest"; id: number; suggestion: DrumSuggestion & { closer: { preset: DrumSoundId; macros: DrumMacros; distance: number } | null }; ms: number }
   | { type: "melody-read"; id: number; reading: MelodyReading; targets: Record<MelodyRow, MelodyTarget | null>; levelDb: number; lufs: number; reader: "dsp" | "basic-pitch"; ms: number }
@@ -225,6 +228,12 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
       for (let i = 0; i < m.samples; i++) { left[i] *= g.gain; right[i] *= g.gain; }
       return { res: { type: "render", id: m.id, left, right, rate: m.rate, gainDb: g.db, ms: ms() }, transfer: [left.buffer, right.buffer] };
     }
+    if (m.type === "drums-read" && m.parts) {
+      const res = readFromParts(m, m.parts, m.partDb);
+      m.left.fill(0); m.right.fill(0);
+      for (const p of SPLIT_PARTS) m.parts[p].forEach((a) => a.fill(0)); // C2: the copies are dropped here
+      return { res: { ...res, id: m.id, ms: ms() }, transfer: [] };
+    }
     if (m.type === "drums-read") {
       const levelDb = rmsDb(m), loud = lufs(m);
       // Phase 7 slice 2 (L268): the hats that ring open move to Open hat (measured on the same in-memory copy).
@@ -291,4 +300,57 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
   } catch (e) {
     return { res: { type: "error", id: m.id, message: e instanceof Error ? e.message : String(e) }, transfer: [] };
   }
+}
+
+// ── Phase 8 (L317): Make's drum rows read from the split drum parts ────────────────────────────────
+
+export const SPLIT_PARTS = ["kick", "claps", "hats"] as const;
+export type SplitPart = (typeof SPLIT_PARTS)[number];
+export type SplitParts = Record<SplitPart, Float32Array[]>;
+/** Which reader row each split part feeds. */
+const PART_ROW: Record<SplitPart, DrumRow> = { kick: "kick", claps: "clap", hats: "hats" };
+/** A part this far under the whole drums part (dB) is "near silent": its row is off in Mine. */
+export const PART_SILENT_DB = -45; // the same "silent" as the Listen sub-lane (lanes.tsx)
+
+/**
+ * Each part read on its own; every hit found in a part belongs to that part's row (the part is the
+ * row, whatever the reader would have called it), one hit per 20 ms per row, its velocity against
+ * the row's biggest. One grid for all rows (quantise over the merged hits), so Mine lines up.
+ * "Off" (doubtful) only when the part is near silent (U8-2); the full mix's bleed rules don't apply
+ * to a part that is already split from the rest. Targets are measured on each row's own part.
+ */
+// shortcut: each part goes through the full-mix reader (its kick/clap/hat gates) and every hit it finds is moved to the part's row; tuned on 5 Cambridge-MT loops only. Re-tune the gates per part if a clean part reads with missing hits.
+function readFromParts(m: { left: Float32Array; right: Float32Array; rate: number; bpm: number; openHats?: boolean }, parts: SplitParts, partDb?: Record<SplitPart, number>) {
+  const sps = 60 / m.bpm / 4, steps = Math.floor(m.left.length / m.rate / sps + 0.01);
+  const hits: DrumHit[] = [];
+  for (const p of SPLIT_PARTS) {
+    const row = PART_ROW[p];
+    const found = readDrums(parts[p][0], parts[p][1], m.rate, m.bpm, 0).hits.sort((a, b) => a.t - b.t);
+    const kept: DrumHit[] = [];
+    for (const h of found) {
+      const size = h.db !== undefined ? Math.pow(10, h.db / 20) : h.vel;
+      const last = kept.at(-1);
+      if (last && h.t - last.t < 0.02) { if (size > (last.db !== undefined ? Math.pow(10, last.db / 20) : last.vel)) kept[kept.length - 1] = { ...h, row }; continue; }
+      kept.push({ ...h, row });
+    }
+    const top = Math.max(1e-9, ...kept.map((h) => (h.db !== undefined ? Math.pow(10, h.db / 20) : h.vel)));
+    hits.push(...kept.map((h) => ({ ...h, vel: Math.min(1, (h.db !== undefined ? Math.pow(10, h.db / 20) : h.vel) / top) })));
+  }
+  hits.sort((a, b) => a.t - b.t);
+  const base = drumsFromReading({ ...quantise(hits, sps, 0, steps), hits }, m.bpm);
+  const rowOf: Partial<Record<MakeRow, SplitPart>> = { kick: "kick", clap: "claps", hat: "hats" };
+  for (const [r, p] of Object.entries(rowOf) as [MakeRow, SplitPart][]) {
+    const silent = (partDb?.[p] ?? 0) < PART_SILENT_DB;
+    const name = p === "claps" ? "claps & snares" : p === "hats" ? "hats & shakers" : "kick";
+    base.rows[r] = { ...base.rows[r], doubtful: silent && base.rows[r].hits.length > 0, why: silent ? `next to nothing in the ${name} part: off in Mine` : null, note: silent ? `Next to nothing in the ${name} part` : null };
+  }
+  const hatsMono = toMono(parts.hats[0], parts.hats[1]);
+  const reading = splitOpenHats(base, classifyHats(hatsMono, m.rate, base.rows.hat.hits.map((h) => h.t)), m.openHats ?? true);
+  const tk = measureRows(parts.kick[0], parts.kick[1], m.rate, reading), tc = measureRows(parts.claps[0], parts.claps[1], m.rate, reading), th = measureRows(parts.hats[0], parts.hats[1], m.rate, reading);
+  const targets = Object.fromEntries(MAKE_ROWS.map((r) => [r, r === "kick" ? tk[r] : r === "clap" ? tc[r] : th[r]])) as Record<MakeRow, RowTarget | null>;
+  const partLevels = Object.fromEntries(SPLIT_PARTS.map((p) => { const x = { left: parts[p][0], right: parts[p][1], rate: m.rate }; return [p, { levelDb: rmsDb(x), lufs: lufs(x) }]; })) as Record<SplitPart, { levelDb: number; lufs: number }>;
+  return {
+    type: "drums-read" as const, reading, targets, report: drumsReport(m.left, m.right, m.rate, m.bpm), levelDb: rmsDb(m), lufs: lufs(m),
+    fromParts: true, partLevels,
+  };
 }

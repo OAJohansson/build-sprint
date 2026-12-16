@@ -953,3 +953,58 @@ split as the next phase.
 Owner: keep SoundCloud streaming ("a lot of the songs are from SoundCloud"), add owned files on
 top, and split *every* layer finely, not just drums. Hand-over for the Phase 8 session is under
 "Start here next time" in `backlog.md`. Taught the term "stem separation" (carry-over below).
+
+### 10 Dec: Phase 8 kickoff (hear every layer alone)
+
+PM session started from the hand-over in `backlog.md`. Re-checked the research (web only, no paid
+calls, `research-split.md`): drum-splitting models exist and one (Timbrica, 60 MB) already runs in
+a browser, but all are trained on acoustic kits, so house claps and hats are the risk; no model
+splits Melody & FX into chords / lead / pads / FX, so listening tools (sustained vs struck, centre
+vs wide, bands) are the likely route there. Kickoff pack drafted in `kickoff.md`; questions to the
+owner one at a time.
+
+### 10 Dec: test songs in
+
+Cambridge-MT's Cloudflare check blocks any browser Claude drives (in-app and Claude in Chrome), so
+the owner downloaded the multitracks by hand into `apps/07-six-am/Music files/` (now in
+`.gitignore`, never committed). Three songs, not four: Riesling comes as two zips of one song
+(drums in part 1, synths and FX in part 2). Riesling (125 bpm: kick, 3 snares, hi-hat, shakers,
+congas, crash, 15 percussion) and Tgheer (kick, 2 claps, 3 snares, hat, shaker, bass, synths, SFX)
+give per-sound drum truth; the Chardonnay remix has kick and snare on one track, so it grades hats,
+percussion and the Melody & FX views (synths, pianos, SFX, vox).
+
+### 10 Dec: drum-split spike, grade and browser gate
+
+Spike on 5 loops of the 3 multitracks (`evals-runs/2026-12-10-drum-split-spike.md`), graded by
+data-evals (`-grade.md`): MDX23C DrumSep is the only candidate passing kick and clap bars anywhere
+(one song each); Timbrica passes none; no method gives the hi-hat alone, so the top part is "Hats &
+shakers"; quiet snares under dense percussion fail everywhere (L304). Browser gate
+(`-drumsep-webgpu-gate.md`): runs on WebGPU in Chrome on this Mac, fp16 219 MB, ~10 s per 30 s
+loop, output matches the reference (L305). Open: where to host the model file for the live app.
+
+### 11–15 Dec: design (Unfold) and canvas
+
+- Designer built 10 directions; the owner picked one, Unfold (L308), so no 3-way round.
+- Rounds 2–5 with one critic: 5 → 7 → 8 → 8/10 (9 on this phase's own screens; Make's existing
+  workbench holds clutter and feel at 1, out of scope, T264). Rounds stopped (T265).
+- Paused for a usage limit (12–15 Dec); resumed on the owner's yes.
+- Canvas sign-off published with 15 final screens: https://claude.ai/artifact/Q91MmFejgvMzNYUyL9D5BA
+
+### 15 Dec: canvas swapped for review in the product (L309)
+
+The owner looked at the canvas and found it too much to judge from pictures: too many "what does
+this do?" questions. Their call: build it on best practice and how other apps do it, then review
+the running app on the preview. Before the build, one last simplification pass: anything that
+describes rather than does goes behind hover / focus or goes, without removing a function; keep it
+intuitive (the controls should explain themselves). Practice: Steve Krug's "Don't make me think"
+and progressive disclosure (Nielsen Norman Group): show the core, reveal detail on demand.
+
+### 15–16 Dec: build, grade, test (slices 1–4)
+
+- Simplification round 6 (L309): critic 9/10; Listen words 138 → 71.
+- Slice 1 Drums apart: MDX23C on WebGPU in a worker, hidden rest so parts sum back (L311); fixes from the grade (toms out of hats L314, spectral unsure check L315, bass duck L316) and the user test (exclusive "Only this", Make reads from the split parts L317, B plays the row L318). User test 3 → 4 on Make.
+- Slice 2 listening aids: HPSS, mid/side, bands. E7 failed on Struck / Wide / Low; one time-boxed attempt each found nothing better, so honest words instead (L322, L323).
+- Slice 3 Songs you own: OPFS store, whole-song split, instant reopen, Rebuild with the file as Original (L324–L327). Passed every grade bar and the user test.
+- Slice 4 polish, then the critic scored the build 6/10 (Make's round-6 simplification hadn't been built, T285); two fidelity rounds brought it to 8 and 9 (T287, T289).
+- Final regression: no regressions; stopped split storage and bass masking fixed (T290).
+- Blob store for the drum model blocked by the permission check; asked the owner once. PR 114 (draft), preview, eval report `evals-runs/2026-12-16-phase8-eval-report.md`.

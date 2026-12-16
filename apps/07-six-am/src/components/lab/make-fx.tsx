@@ -5,6 +5,8 @@
 // written in the strip; the knob block anchored under them. Nothing is read note by note: the rows are
 // timed to the map's sections. Mine is my FX on top of the drop; A/B "The drop as is" against Mine at
 // the same loudness, the original drums under both by default. No closeness score for FX (T120).
+import { AidMenu } from "./aid-menu";
+import type { AViewProps } from "./make-melody";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { LabTransport, LoopState } from "@/lib/lab/transport";
 import { MakeClient } from "@/lib/make/make-client";
@@ -14,6 +16,7 @@ import { isFxSound, saveAction, soundId, suggestFxName, suggestFxTags, type FxSo
 import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { Knob } from "@/components/ui/knob";
 import { JumpBars, Playhead, cap, useShort } from "./make-drums";
+import { InHead } from "./ab-slot";
 import s from "./lab.module.css";
 
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
@@ -133,6 +136,8 @@ export function useFx(o: FxOpts) {
   const tags = scale && o.keyName ? suggestFxTags(cur.preset, o.keyName, scale, o.bpm, o.title, cur.macros) : [];
   const savedRows = perRow((r) => !!last[r] && last[r]!.sound === soundId(sounds[r].preset, sounds[r].macros));
   const canSave = !!read && !!scale && !!o.keyName && saveState.state !== "saving" && action.kind !== "none";
+  /** U12-1: an FX pass is pitched to the key's root; without a key Save rests and says why. */
+  const saveWhy = read && (!scale || !o.keyName) ? "can't save: Six AM found no key in this song, and a saved riser or fall needs one to play in a track's key" : null;
   const save = async (row: FxRow = open, nameOverride?: string) => {
     if (!scale || !o.keyName) return;
     const snd = sounds[row], id = soundId(snd.preset, snd.macros), lr = last[row];
@@ -162,7 +167,7 @@ export function useFx(o: FxOpts) {
     open, setOpen, sounds, setPreset, tryTypical, setKnob, ticks, read, readState, readError: state?.error ?? null, plan,
     measures: read?.measures ?? null, loopBars: o.loopBars,
     ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, partsDb: mine?.partsDb ?? 0,
-    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, savedRows,
+    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, saveWhy, savedRows,
     saved: { state: saveState.state, text: saveState.text, savedAs: lastRow && lastRow.sound === sid ? lastRow.name : null, action: action.kind },
     /** What the Lab Mentor gets with a question asked in FX: the open row and what the original measured there. */
     labRow: { family: "fx" as const, preset: sounds[open].preset as string, knobs: sounds[open].macros as Record<string, number>, ticks: (ticks[open] ?? null) as Record<string, number> | null, note: read?.measures[open].heard ?? null },
@@ -332,17 +337,17 @@ function FxPreset({ m, row }: { m: FxModel; row: FxRow }) {
 }
 
 /** A/B: the drop as is against my FX on it, at the same loudness, the drums under both (P7); no score (T120). */
-export function FxCheck({ m }: { m: FxModel }) {
+export function FxCheck({ m, view }: { m: FxModel; view: AViewProps }) {
   return (
     <div className={`${s.checkRow} ${s.drCheck}`}>
-      <div className={s.abWrap}>
+      <InHead>
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
-          <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>A · The drop as is</button>
-          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? undefined : "Mine plays once the loop is in memory"}>B · Mine</button>
+          {/* Slice 2 (H4): A plays the drop as is, or one listening aid of its melody & FX alone. */}
+          <AidMenu view={view.value} onView={view.set} ready={view.ready} whole="drop as is" aWhole="A · The drop as is" active={m.ab === "a"} onA={() => m.setAb("a")} />
+          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? "Mine, at the same loudness as the drop as is" : "Mine plays once the loop is in memory"}>B · Mine</button>
         </div>
-        <span className={s.faint}>same loudness</span>
-      </div>
-      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B">{m.bed ? "Drums under both: on" : "Drums under both: off"}</button>
+      </InHead>
+      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B">{m.bed ? "Drums playing: on" : "Drums playing: off"}</button>
       <span className={s.drScore}>no closeness score for FX</span>
     </div>
   );
@@ -355,7 +360,7 @@ export function FxSaveBar({ m }: { m: FxModel }) {
       <label className={s.saveLabel} htmlFor="save-name">Name</label>
       <input id="save-name" name="sound-name" autoComplete="off" spellCheck={false} className={`${s.input} ${s.fxName}`} value={m.name} maxLength={60} onChange={(e) => m.setName(e.target.value)} disabled={m.readState !== "ready"} />
       <span className={s.facts} title={m.tags.join(" · ")}>{m.tags.join(" · ")}</span>
-      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : ""}</span>
+      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : m.saveWhy ?? (m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : "")}</span>
       <button className={s.gold} onClick={() => void m.save()} disabled={!m.canSave}>{m.saved.state === "saving" ? "Saving…" : `Save ${FX_NOUN[m.open]}`}</button>
     </div>
   );

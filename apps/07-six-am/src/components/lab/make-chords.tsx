@@ -2,7 +2,7 @@
 
 // Phase 6 slice 1 (K4, design round 5 in /dev/chords-r4, L261, L262): the Chords row as one tile per
 // cell (a bar, or half a bar when the chord changes inside it) with its name, its hits and its bar
-// number, "?" where Make isn't sure; under the rows the listening panel, always open (first on the
+// number, "?" where Six AM isn't sure; under the rows the listening panel, always open (first on the
 // first unsure bar): the Track reference button, cards for Make's guess and its next alternatives
 // (tap = hear it in the loop and put it in Mine), "All N X bars", "More chords" for the key's others.
 // Labels say what things are; no how-to sentences (L262). Slice 2 (K5, K6): "Piano" opens the cell on the
@@ -50,10 +50,10 @@ export function ChordTiles({ v, from, bars, onOpen }: { v: View; from: number | 
         return (
           <button key={x.i} className={c.tile} style={{ gridColumn: `span ${Math.max(1, Math.round(x.steps / 8))}` }} data-unsure={x.unsure ? "" : undefined}
             data-half={half ? "" : undefined} data-edited={x.edited ? "" : undefined} aria-expanded={v.open === x.i} onClick={() => onOpen(x.i)}
-            title={x.edited ? `Your pick (Make heard ${prettyChord(x.guess)})` : undefined}
-            aria-label={`Bar ${barLabel(x, from)}: ${x.name ? prettyChord(x.name) : "no chord"}${x.unsure ? ", Make isn't sure" : ""}${x.edited ? `, your pick (Make heard ${prettyChord(x.guess)})` : ""}. Change chord`}>
+            title={x.edited ? `Your pick (Six AM heard ${prettyChord(x.guess)})` : undefined}
+            aria-label={`Bar ${barLabel(x, from)}: ${x.name ? prettyChord(x.name) : "no chord"}${x.unsure ? ", Six AM isn't sure" : ""}${x.edited ? `, your pick (Six AM heard ${prettyChord(x.guess)})` : ""}. Change chord`}>
             <span className={c.tileName}>{x.name ? (half ? <TileName name={x.name} /> : prettyChord(x.name)) : "–"}</span>
-            {x.unsure && <span className={c.unsure} title="Make isn't sure of this bar" aria-hidden>?</span>}
+            {x.unsure && <span className={c.unsure} title="Six AM isn't sure of this bar" aria-hidden>?</span>}
             {x.edited && <span className={c.edited} title="your pick" aria-hidden />}
             <span className={c.tileFoot}><Hits hits={x.hits} steps={x.steps} beats={!half} /><small>{barLabel(x, from)}</small></span>
           </button>
@@ -72,7 +72,8 @@ export function ChordTiles({ v, from, bars, onOpen }: { v: View; from: number | 
 export function reveal(el: HTMLElement | null) {
   if (!el) return;
   const rows = document.querySelector<HTMLElement>("[data-sticky-rows]"), ab = document.querySelector<HTMLElement>("[data-sticky-ab]");
-  el.style.scrollMarginTop = `${(rows?.offsetHeight ?? 0) + 8}px`;
+  const fam = document.querySelector<HTMLElement>("[data-sticky-fam]");
+  el.style.scrollMarginTop = `${(rows?.offsetHeight ?? 0) + (fam?.offsetHeight ?? 0) + 8}px`;
   el.style.scrollMarginBottom = `${(ab?.offsetHeight ?? 0) + 8}px`;
   el.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
@@ -107,10 +108,10 @@ export function ChordPanel({ m, from, playing, onAsk }: { m: MelodyModel; from: 
     const own = cur === n && v.ownNotes, chosen = cur === n, on = playing && v.hear === n && m.ab === "b", guess = n === cell.guess, p = prettyChord(n);
     return (
       <button key={n} className={c.choice} aria-pressed={chosen} data-playing={on ? "" : undefined} onClick={() => m.tapCard(n, playing)}
-        aria-label={`${p}${own ? ", your notes" : guess ? ", Make's guess" : ""}, ${moodOf(n, parseChord(cell.guess)?.root ?? null, v.key) || "a chord"}${chosen ? ", in Mine" : ""}. ${on ? "Pause" : "Hear it in the loop and use it"}`}>
+        aria-label={`${p}${own ? ", your notes" : guess ? ", Six AM’s guess" : ""}, ${moodOf(n, parseChord(cell.guess)?.root ?? null, v.key) || "a chord"}${chosen ? ", in Mine" : ""}. ${on ? "Pause" : "Hear it in the loop and use it"}`}>
         <span className={c.glyph} aria-hidden>{on ? <Pause size={13} /> : <Play size={13} />}</span>
         <span className={c.choiceText}>
-          <small className={c.guessTag}>{own ? "Your notes" : guess ? "Make's guess" : "\u00a0"}</small>
+          <small className={c.guessTag}>{own ? "Your notes" : guess ? "Six AM’s guess" : "\u00a0"}</small>
           <span className={c.choiceName}>{p}</span>
           <small className={c.mood}>{moodOf(n, parseChord(cell.guess)?.root ?? null, v.key)}</small>
         </span>
@@ -120,8 +121,8 @@ export function ChordPanel({ m, from, playing, onAsk }: { m: MelodyModel; from: 
   };
   const n = v.twins + 1, twinP = v.twinName ? prettyChord(v.twinName) : "";
   const allBox = v.twins > 0 && cur ? (
-    <label className={c.all} title={`Every bar Make heard as ${twinP}, or playing ${prettyChord(cur)} in Mine, changes with this one`}>
-      <input type="checkbox" checked={v.all} onChange={(e) => m.setAll(e.target.checked)} /> {n === 2 ? `Both bars Make heard as ${twinP}` : `All ${n} bars Make heard as ${twinP}`}
+    <label className={c.all} title={`Every bar Six AM heard as ${twinP}, or playing ${prettyChord(cur)} in Mine, changes with this one`}>
+      <input type="checkbox" checked={v.all} onChange={(e) => m.setAll(e.target.checked)} /> {n === 2 ? `Both bars Six AM heard as ${twinP}` : `All ${n} bars Six AM heard as ${twinP}`}
     </label>
   ) : null;
   if (v.keys) return <KeysPanel m={m} v={v} where={where} allBox={allBox} />;
@@ -139,16 +140,17 @@ export function ChordPanel({ m, from, playing, onAsk }: { m: MelodyModel; from: 
           <span>Track</span>
         </button>
         <div className={c.choices} role="group" aria-label="Chords to try">{list.map(card)}</div>
+        {/* Phase 8 (critic): More is a quiet link at the end of the cards, not a third pill. */}
+        {v.keyChords.length > 0 && (
+          <button className={c.moreLink} aria-expanded={v.more} onClick={() => m.setMore(!v.more)} aria-label={v.more ? "Fewer chords" : "More chords that fit this song's key"}>
+            {v.more ? "Fewer" : "More chords"}
+          </button>
+        )}
       </div>
       {/* CS1-6: shown whenever twins exist, before any pick, on by default per bar; CS1-7: the tools stay put, More's cards go under them. */}
       <div className={c.tools}>
         {allBox}
         <span className={c.grow} />
-        {v.keyChords.length > 0 && (
-          <button className={c.chip} aria-expanded={v.more} onClick={() => m.setMore(!v.more)} aria-label={v.more ? "Fewer chords" : "More chords that fit this song's key"}>
-            {v.more ? "Fewer chords" : "More chords"}
-          </button>
-        )}
         <button className={c.chip} onClick={() => m.setPiano(true)} aria-label="Build the chord on a piano"><Piano size={15} aria-hidden /> Piano</button>
         {/* K10: the Mentor explains the open chord (the theory facts come from code, the Mentor writes the words). */}
         {onAsk && cur && m.labChord && (
@@ -273,7 +275,7 @@ function KeysPanel({ m, v, where, allBox }: { m: MelodyModel; v: V; where: strin
         <button className={c.icon} onClick={() => m.setPiano(false)} aria-label="Back to the chords" title="Back"><ArrowLeft size={16} /></button>
         <span className={c.where}>Bar {where}</span>
         <b className={c.title} title={v.ownNotes ? "Your notes; the closest chord name" : undefined}>{cur ? `· ${prettyChord(cur)}${v.ownNotes ? ", your notes" : ""}` : "–"}</b>
-        {v.resetAny && <button className={c.reset} onClick={() => m.resetCell()} aria-label={v.resetCount > 1 ? `Reset all ${v.resetCount} bars to Make's chords and times` : `Reset to Make's ${prettyChord(cell.guess)}`} title={v.resetCount > 1 ? `Back to Make's chords and times in all ${v.resetCount} bars` : `Back to Make's ${prettyChord(cell.guess)}`}><RotateCcw size={14} aria-hidden /> {v.resetCount > 1 ? `Reset ${v.resetCount} bars` : "Reset"}</button>}
+        {v.resetAny && <button className={c.reset} onClick={() => m.resetCell()} aria-label={v.resetCount > 1 ? `Reset all ${v.resetCount} bars to Six AM’s guesses and times` : `Reset to Six AM’s guess, ${prettyChord(cell.guess)}`} title={v.resetCount > 1 ? `Back to Six AM’s guesses and times in all ${v.resetCount} bars` : `Back to Six AM’s guess, ${prettyChord(cell.guess)}`}><RotateCcw size={14} aria-hidden /> {v.resetCount > 1 ? `Reset ${v.resetCount} bars` : "Reset"}</button>}
         <span className={c.grow} />
         {allBox}
       </div>

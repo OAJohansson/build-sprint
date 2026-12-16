@@ -158,3 +158,10 @@ previous gate is passed. Full detail in `kickoff-source.md`.
 - Viability risk (L283): tonejs-instruments' sampled basses are CC BY 3.0 but its README doesn't say where the recordings came from; check before charging, or swap for basses recorded by a known author.
 - Drum reader: clap / snare bodies land on Closed hat (D7-13, 0–83 % of the row per loop); open-vs-closed hats need more than energy gates (D7-12: 44 % / 31 %; try a small classifier on labelled real hits); hat onsets ~18 ms early (D7-15) (27 Nov).
 - "Save drums" for all edited rows at once (U7-16); today Save is per row because each row lands on its own Studio lane (27 Nov).
+
+## For later (Phase 8, 15 Dec)
+- Make's workbench density (knobs, Mentor, mute / solo rows): critic held clutter and feel at 1/2 across rounds 2–5 (T264); a calmer Make is its own phase.
+- Progress dots on Make's Drums tab (kick, clap, hats), each filling when the row passes a closeness bar or is saved: "which drum is next?" (U8 slice 1 test, 15 Dec).
+- "What's left in the top" line in Make's tab bar (chords ✓ · lead – · pads –), filling as rows are saved (U9 slice 2 test, 15 Dec).
+- Owned songs: "carry on in Make" from the row, and a "17 to fill → 9 to fill" cell per song from its rebuild (U10 slice 3 test, 15 Dec).
+- Owned songs' parts as FLAC in a worker (about 40–55 % smaller, lossless) if the ~1.4 MB per second bites (15 Dec).

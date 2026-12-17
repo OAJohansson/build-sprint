@@ -5,6 +5,22 @@ Details are in the notes at the bottom. Ask Claude "where are we?" for an update
 The Command Centre reads this page every morning: keep the table below current whenever a
 session starts, parks or ships a piece of work.
 
+## Status
+
+The same five fields every tracker keeps, for the products area as a whole. Update them at the
+end of any session that changes something.
+
+| Field | Current |
+|---|---|
+| Status | On track |
+| Last session | 17 Dec: to-do refreshed, Products at a glance added |
+| Next step | Run the Wonty framing session (core job, core loop, where AI is core) |
+| Due | 18 Dec |
+| Last updated | 17 Dec |
+
+Status is On track, Behind or Blocked. Last session is a date plus one line on what happened. Next
+step starts with a verb.
+
 ## Products at a glance
 
 | Product | Status | Next step | Due | Last touched |

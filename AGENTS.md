@@ -179,7 +179,8 @@ conflicts with the clean-and-minimal principle (decision 0007), the principle wi
   to-do list every morning to show what's in flight across all his projects, so a stale list
   means a stale overview. Job hunt items still never go in it (see Job hunt).
   Update the **Products at a glance** table too (status, next step, due, last touched) for your
-  product. If your branch won't merge today, also put the to-do change on `main` the same day in
+  product, and the **Status** section at the top (status, last session, next step, due, last
+  updated) for the products area as a whole. If your branch won't merge today, also put the to-do change on `main` the same day in
   its own small PR (docs-only merges deploy nothing, because each app's `ignoreCommand` skips
   unchanged apps): ask the owner in one line and merge on their yes, so the morning overview
   isn't days behind the work.

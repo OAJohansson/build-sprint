@@ -15,13 +15,16 @@ import mLinks from "@/content/music/links.json";
 import mPositions from "@/content/music/positions.json";
 import mPlaces from "@/content/music/places.json";
 import mEras from "@/content/music/eras.json";
+import pShort from "@/content/philosophy/short-dates.json";
+import mShort from "@/content/music/short-dates.json";
 import { ERAS, MUSIC_ERAS, type Era, type RawSpan } from "./timeline";
 
 /** Where a claim comes from: a reference URL and the section that supports it. */
 export type Source = { url: string; section?: string; quote?: string };
 
 /** A landmark recording (L48): a click opens a search for it, nothing is hosted or embedded. */
-export type Recording = { artist?: string; by?: string; title: string; year: number | null; kind: "song" | "album" };
+/** `piece` is a classical work (L69): `artist` is its composer, `by` (if any) the performers of the recording meant. */
+export type Recording = { artist?: string; by?: string; title: string; year: number | null; kind: "song" | "album" | "piece" };
 
 export type Theme = {
   name: string;
@@ -46,7 +49,7 @@ export type School = {
   tradition?: string;
   /** "Indian · Hindu", "Chinese": the tag shown with an Eastern school (F4). */
   traditionTag?: string;
-  /** Music: one of eight families the globe clusters by. */
+  /** Music: one of nine families (genre groups) the globe clusters by. */
   family?: string;
   /** A one-line "what this is" written for the card; when missing, the first sentence of `description`. */
   tagline?: string;
@@ -230,7 +233,7 @@ export type Field = {
   /** Many neighbours per focus (music): labels stay on the nearest rings, threads stop short of the title block, an
    * open artist dims the neighbours (L56). */
   dense: boolean;
-  /** Music: the eight families the phone's list is grouped under (F7), in this order. */
+  /** Music: the nine families (genre groups) the phone's list is grouped under (F7), in this order. */
   families: { id: string; name: string }[];
   /** A school's name wherever it is listed: music uses the short name ("EDM", not "EDM (2010s boom)"); philosophy keeps its full name. */
   nameOf: (s: School) => string;
@@ -248,6 +251,8 @@ export type Field = {
   studyPrompt: (t: Thinker) => string;
   /** When a school happened: the sourced short span ("1843–1949") when there is one, else its dates. */
   whenOf: (s: School) => string;
+  /** A short range for lists ("5th century BCE – today"), hand-kept in short-dates.json; whenOf if it has none. */
+  shortWhenOf: (s: School) => string;
   /** "Indian · 5th century BCE – …": the tradition (Eastern schools only), the name's aside and when. */
   metaLine: (s: School) => string;
   /** The line under a school's title: "Frankfurt School · 1923 – present · you are here". */
@@ -264,7 +269,7 @@ type Raw = {
   id: FieldId; words: Words; eras: Era[]; ticks: number[]; dense?: boolean; livingAfter?: number; shortNames?: boolean;
   families?: { id: string; name: string }[];
   schools: { sample?: boolean; schools: unknown }; thinkers: { sample?: boolean; thinkers: unknown }; links: { sample?: boolean; links: unknown };
-  positions: unknown; places: unknown; spans: { eras: unknown };
+  positions: unknown; places: unknown; spans: { eras: unknown }; short: { short: Record<string, string> };
 };
 
 /** Music (L56): a genre still alive today draws a short solid start and then the faint tail the Eastern traditions
@@ -301,6 +306,7 @@ function makeField(raw: Raw): Field {
     return focus === link.to ? older : newer; // focus is the newer end: the neighbour is the older one
   };
   const whenOf = (s: School) => placesFile[s.id]?.span || s.dates;
+  const shortWhenOf = (s: School) => raw.short.short[s.id] || whenOf(s);
   const metaLine = (s: School) => [traditionOf(s), splitName(s.name).aside, whenOf(s)].filter(Boolean).join(" · ");
   const surnames = (ids: string[]) => ids.map((id) => thinkerMap.get(id)?.short).filter((s): s is string => !!s);
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -334,6 +340,7 @@ function makeField(raw: Raw): Field {
         })),
     studyPrompt: (t) => t.prompt || words.prompt(t, schoolMap.get(t.school)),
     whenOf,
+    shortWhenOf,
     metaLine,
     hereLine: (s) => [metaLine(s), "you are here"].filter(Boolean).join(" · "),
     alsoIn: (t) => thinkers.filter((o) => o.name === t.name && o.id !== t.id),
@@ -359,16 +366,17 @@ function makeField(raw: Raw): Field {
 const FIELDS: Record<FieldId, Field> = {
   philosophy: makeField({
     id: "philosophy", words: PHILOSOPHY_WORDS, eras: ERAS, ticks: [-500, 1, 500, 1000, 1500, 1800, 1900, 2000],
-    schools: pSchools, thinkers: pThinkers, links: pLinks, positions: pPositions, places: pPlaces, spans: pEras,
+    schools: pSchools, thinkers: pThinkers, links: pLinks, positions: pPositions, places: pPlaces, spans: pEras, short: pShort,
   }),
   music: makeField({
     id: "music", words: MUSIC_WORDS, eras: MUSIC_ERAS, dense: true, livingAfter: 10, shortNames: true,
     families: [
-      { id: "roots", name: "Roots" }, { id: "pop", name: "Pop" }, { id: "rock", name: "Rock" }, { id: "soul", name: "Soul, R&B and dance" },
+      // Classical first (L69): the oldest group, so the list reads earliest first like the timeline.
+      { id: "classical", name: "Classical" }, { id: "roots", name: "Roots" }, { id: "pop", name: "Pop" }, { id: "rock", name: "Rock" }, { id: "soul", name: "Soul, R&B and dance" },
       { id: "caribbean-latin", name: "Caribbean and Latin" }, { id: "african", name: "African" }, { id: "hiphop", name: "Hip-hop" },
       { id: "electronic", name: "Electronic" },
-    ], ticks: [1900, 1920, 1940, 1960, 1970, 1980, 1990, 2000, 2010, 2020],
-    schools: mSchools, thinkers: mThinkers, links: mLinks, positions: mPositions, places: mPlaces, spans: mEras,
+    ], ticks: [1600, 1900, 1920, 1940, 1960, 1970, 1980, 1990, 2000, 2010, 2020],
+    schools: mSchools, thinkers: mThinkers, links: mLinks, positions: mPositions, places: mPlaces, spans: mEras, short: mShort,
   }),
 };
 
@@ -411,5 +419,6 @@ export const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.sl
 export const themeSummary = (t: Theme) => firstSentence(t.text);
 
 /** One click to hear a recording (L48): a YouTube search for artist and title, so a removed video never breaks it. */
+/** A piece is searched by its composer (the `artist`), whoever plays it. */
 export const listenUrl = (r: Recording, artist = r.artist ?? "") =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${r.title}`.trim())}`;

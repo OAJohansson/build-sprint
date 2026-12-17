@@ -4,6 +4,8 @@ What happened, what was decided and why. Newest last.
 
 ## To carry over
 
+- Long creative loops need a stop line per step (one output, one decision, "done when"); nine character rounds ran with no exit until the owner asked for a plan (for docs/learnings.md).
+
 For the shared pages (knowledge bank, problems, learnings, process changes), written once at wrap-up (AGENTS.md).
 
 - `docs/learnings.md` (process): a design critic's score is not the owner's taste. Wonty's character went 7 → 8 → 9 on the critic while the owner liked it less each round (L47). For taste work like a mascot, show the owner every round; use the critic for craft gaps only.
@@ -261,3 +263,4 @@ For the shared pages (knowledge bank, problems, learnings, process changes), wri
 - **15 Dec, icon crop picked (L50):** owner picked Snug. Next: Fable draws the expressions (neutral plus the app's key moments) and redraws the climbing-out pose.
 - **15 Dec, round 11, expressions:** Fable drew six beats (neutral, kept a promise, after a miss, riding out an urge, graduation, rest day), changing only lids, mouth and one pose or prop each; redrew the climb head-first over the rim; pulled Snug in for Android's circle mask (face ~8% smaller than v10's Snug). Fable's weak spots: "after a miss" reads shy rather than glad to be back; the urge's strain ticks feel cartoonish; the climb reads as falling; several beats need their copy to read. Shown to the owner.
 - **17 Dec, bowl isn't the default (L51):** owner liked the icon with the bowl but doesn't want every expression in it: he can stand outside like in graduation, and the six beats may not be the right list. Claude drafted 15 moments from the app's screens (`design/moments.md`), each marked in or out of the bowl, with the comeback as climbing back *into* the bowl. Owner to edit the list before Fable draws.
+- **17 Dec, a plan instead of winging it:** owner felt the design work had drifted (design system, then icon, then expressions) and asked for a clear plan to get to screens. Claude wrote `design/plan.md`: close the character with one sheet (expressions drawn only when a screen needs them), three style tiles that also settle the bowl's band colour, the screen list, 4–5 key screens with components drawn out of them, the canvas sign-off, then lock the system. Target: design done about 31 Dec, two weeks before the closed test.

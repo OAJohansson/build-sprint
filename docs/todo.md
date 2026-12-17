@@ -1,34 +1,44 @@
 # To do
 
-Everything in flight, sprint and job hunt, in priority order. *(me)* = only I can do it.
+Everything in flight in the sprint, in priority order. *(me)* = only I can do it.
 Details are in the notes at the bottom. Ask Claude "where are we?" for an update.
+The Command Centre reads this page every morning: keep the table below current whenever a
+session starts, parks or ships a piece of work.
+
+## Products at a glance
+
+| Product | Status | Next step | Due | Last touched |
+|---|---|---|---|---|
+| Wonty (09, was Wont) | **Focus.** v2 design rounds on `claude/09-wonty-v2-ideas` (no PR yet) | Framing (core job, loop, where AI is core), then core screens and build; test with a few users | Users 23 Dec, AI feature week of 28 Dec | 15 Dec |
+| Meander (11) | Parked. Two PRs waiting on me | Review #110 (phase 5, spinning globe), then #113 (Your thread); merge or park both | When Wonty is tested | 15 Dec |
+| Six AM (07) | Parked. PR waiting on me | #114 (Phase 8, every layer apart): say yes or no to the free Vercel Blob store, then merge or park | When Wonty is tested | 16 Dec |
+| Selvedge (08) | Live, no active work | AI style read (see Later) | | 19 Oct |
+| Mallow (04) | Live, no active work | One real user for a week (see Later) | | 12 Oct |
+
+Shipped and done: Scribble (03), Inkling (05), Folio (06), Magpie (10).
 
 ## Now
 
 **Job hunt:** see [Focus](https://claude.ai/artifact/EBNLSbWYvYyf7moz26PCuV#focus) for interviews, deadlines and what's next. Job Coach keeps it current each morning.
 
+- [ ] Wonty: framing session (core job, core loop, where AI is truly core), then sketch the core screens *(me)*
+- [ ] Wonty: build the core screens, then test with a few users *(me)*
+- [ ] Wonty: ship the AI feature
+
 ## Next
 
-- [ ] Wont: use it daily on phone and laptop (7am, pouches, reading, writing) *(me)*
-- [ ] Wont: next work from its backlog (comebacks line, "not today", longer history), when I come back to it
-- [ ] Wont: four-week success check on 21 Nov: days logged, comebacks ÷ slips, 7am kept per week, and did a slip ever feel like punishment? *(me)*
-- [ ] Wont: rewrite the draft copy in my own voice (`apps/09-wont/src/lib/copy.ts`) *(me)*
-- [ ] Wont retro: which of the squad's defaults (decisions.md) would I have made differently? *(me)*
-- [ ] Selvedge: the AI features. First the style read over a board (palette, silhouettes, pieces, style names, brands with search links), tested against the brief's answer key; then the hand-drawn character (decision 0022, proposed)
-- [ ] Selvedge: put it in the Mac Dock (Chrome: the install icon in the address bar; Safari: File → Add to Dock) *(me)*
+- [ ] Meander: review PR #110 (phase 5 globe) and then #113 (Your thread); merge or park *(me)*
+- [ ] Six AM: PR #114 (Phase 8): decide on the Vercel Blob store, then merge or park *(me)*
+- [ ] Inkling: check whether the kids-app pull request with `/demo` was merged *(me)*
 - [ ] Fill in the keyring: paste each key into `.env.secrets.local` in the main folder (the empty lines are there; values from each app's `.env.local`) *(me)*
-- [ ] First Founder session: rebuild Six AM beyond the MVP. Plan it together once the playbook update is merged; then I write the kickoff pack and evals, owner-only checks outside the repo *(me)*
 - [ ] Website (side project): finish the brief (MVP and stop line, requirements), then the design session. Branch `website-discovery`; ask Claude to "continue the website"
-- [ ] Six AM: in the main folder, switch to `main`, pull, copy `.env.local` into `apps/07-six-am/`, then `pnpm ship 07-six-am` *(me)*
-- [ ] Six AM: the skipped checks on the live URL (`break-ui`, guidelines, simulated user test, a second device); see its backlog
-- [ ] Merge the Inkling pull request in kids-app so the new app and `/demo` go live at inkling-journal.vercel.app *(me)*
-- [ ] Rehearse the Inkling demo script (`docs/product/polish-sprint/demo-script.md` in kids-app) before the Enthuse interview *(me)*
-- [ ] Scribble check on 17 Oct: pieces written that week (goal 4) and any abandoned *(me)*
-- [ ] One place to stay on track (#10)
-- [ ] Mallow follow-up: my own 5-minute phone review at mallow-omega.vercel.app, then one real patient (or someone with chronic pain) for a week; log in its feedback *(me)*
 
 ## Later
 
+- [ ] Selvedge: the AI features. First the style read over a board (palette, silhouettes, pieces, style names, brands with search links), tested against the brief's answer key; then the hand-drawn character (decision 0022, proposed)
+- [ ] Mallow: my own 5-minute phone review at mallow-omega.vercel.app, then one real patient (or someone with chronic pain) for a week; log in its feedback *(me)*
+- [ ] Wonty retro: which of the squad's defaults (decisions.md) would I have made differently? *(me)*
+- [ ] Six AM: the skipped checks on the live URL (`break-ui`, guidelines, simulated user test, a second device); see its backlog
 - [ ] Scribble as a Mac app in Swift (#9)
 - [ ] Show a product to one real person (#5)
 - [ ] Rewrite the interview stories in my own words, now including Scribble and Inkling (#6)
@@ -38,6 +48,8 @@ Details are in the notes at the bottom. Ask Claude "where are we?" for an update
 
 ## Done
 
+- [x] One place to stay on track (#10): the Command Centre board reads this page every morning (17 Dec)
+- [x] Cleared on 17 Dec as out of date: Wont daily use and its 21 Nov four-week check, Wont copy rewrite (superseded by Wonty v2), Selvedge in the Dock, the first Six AM Founder session and its `pnpm ship` step (phases 3 to 8 since), Scribble check on 17 Oct, Inkling demo rehearsal for Enthuse
 - [x] Wont shipped as product 09: wont-peach.vercel.app (25 Oct); v1.1 sync between phone and laptop live (26 Oct)
 - [x] Operating modes rolled out (decision 0026): playbook step 0, AGENTS.md, `pnpm new --mode`, `pnpm ship --preview`, shared docs at wrap-up (23 Oct)
 - [x] Folio shipped as product 06 (wrap-up on main)

@@ -34,6 +34,12 @@ Being sorted on the Miro board. Already agreed: habits to build and habits to qu
 - Someone mentions Wonty's personality without being asked.
 - Nobody reports guilt or nagging.
 
+## How people find it
+Plan to be agreed during design. Starting point: short, educational posts on Instagram, the same audience for testers and launch, and a store listing built on the words people search for.
+
+## Pricing
+Free at launch. How it could make money later is agreed before launch, using what testers say.
+
 ## Biggest risk
 That a cartoon wonton feels like decoration, not someone in your corner.
 

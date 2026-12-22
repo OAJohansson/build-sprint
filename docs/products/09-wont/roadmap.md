@@ -34,6 +34,8 @@ Done when: A few people have tried a clickable prototype and Andreas has approve
 - [ ] Try a clickable prototype with 3 to 5 people | Andreas |
 - [ ] Approve the screens on the design canvas | Andreas |
 - [ ] Lock the colours, type and components | Claude |
+- [ ] Agree a one-page plan for finding users: who, where and what to post | Both |
+- [ ] Open Wonty's Instagram account and share the first posts | Andreas |
 
 ## 3. Build the MVP
 When: set after the feature cut
@@ -42,22 +44,26 @@ Done when: The MVP works from start to finish on an Android phone.
 - [ ] Build sign-in, sync, export and account deletion | Claude |
 - [ ] Build the MVP features, one job at a time | Claude |
 - [ ] Rewrite Wonty's lines in your own voice | Andreas |
-- [ ] Put the privacy policy live on wonty.app | Both |
+- [ ] Put a simple wonty.app page live: what it is, tester sign-up and privacy policy | Both |
+- [ ] Keep posting, and invite followers to test | Andreas |
 - [ ] Use it daily on your own phone | Andreas |
 
 ## 4. Closed test
 When: set after the feature cut; allow about 3 weeks
 Done when: At least 12 testers have been opted in for 14 days in a row.
 - [ ] Find at least 12 testers, starting during design | Andreas |
-- [ ] Write the store listing and test instructions | Both |
+- [ ] Write the store listing, using the words people search for | Both |
+- [ ] Write the test instructions | Both |
 - [ ] Send the first build to Google (review can take 7 days or more) | Both |
 - [ ] Run the test for 14 days | Andreas |
+- [ ] Ask testers what they'd miss most, and what they'd pay for | Andreas |
 
 ## 5. Fix
 When: during and after the test; allow about 1 week
 Done when: Every must-fix is done or knowingly cut, and Google has granted production access.
 - [ ] Sort tester feedback into must-fix and later | Both |
 - [ ] Fix the must-fixes | Claude |
+- [ ] Agree the pricing approach: what stays free and what could be paid later | Both |
 - [ ] Apply for production access (review usually takes 7 days or less) | Andreas |
 
 ## 6. Launch
@@ -65,6 +71,7 @@ When: early February (target)
 Done when: Wonty is live on Google Play.
 - [ ] Finish the store images and logo | Both |
 - [ ] Send the public release to Google (review can take 7 days or more) | Andreas |
+- [ ] Agree the launch-week plan: where to share it and when | Both |
 - [ ] Publish and share it | Andreas |
 
 ## How we stay on track

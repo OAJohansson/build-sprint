@@ -42,10 +42,10 @@ const ms = (s: number) => (s >= 1 ? `${(Math.round(s * 10) / 10).toFixed(1)} s` 
 const hz = (f: number) => (f >= 1000 ? `${(Math.round(f / 100) / 10).toFixed(1)} kHz` : `${Math.round(f)} Hz`);
 
 export const KIT_KNOB_SPECS: Record<KitKnobId, { name: string; explain: string }> = {
-  pitch: { name: "Pitch", explain: "Plays the recording faster (higher and shorter) or slower (lower and longer), up to an octave each way." },
-  length: { name: "Length", explain: "How long each hit rings: down fades it out sooner (short and tight), up lifts its tail so it rings longer; the middle mark is the hit as recorded." },
-  tone: { name: "Tone", explain: "Under the middle takes the top off (darker); over the middle takes the bottom off (thinner, brighter)." },
-  drive: { name: "Drive", explain: "Soft clipping: warmer and louder, then gritty and crushed." },
+  pitch: { name: "Pitch", explain: "Higher or lower. Up sounds smaller and tighter, down sounds bigger and deeper." },
+  length: { name: "Length", explain: "How long the hit rings. Down is short and tight, up lets it ring on." },
+  tone: { name: "Tone", explain: "Darker or brighter. Down muffles it, as if under water; up makes it thin and crisp." },
+  drive: { name: "Drive", explain: "Dirt. A little adds warmth and weight, a lot sounds rough and distorted." },
 };
 
 /** The word under a sampled drum's knob (U7-3): what it does now, in plain words only. */

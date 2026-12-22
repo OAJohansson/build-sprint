@@ -977,3 +977,16 @@
    above the rows that follow. */
 .pgCopy { position: relative; z-index: 6; }
 .pgCopy:hover .tip, .pgCopy:focus-visible .tip { visibility: visible; opacity: 1; transition: none; }
+
+/* 22 Dec (OR8-2): the whole song over Make, the looped part lit. */
+.songStrip { position: relative; width: 100%; height: 30px; flex: none; border-radius: 6px; background: var(--line); overflow: hidden; }
+.songStrip button { position: absolute; top: 0; bottom: 0; padding: 0 8px; border: 0; border-right: 1px solid var(--bg); background: transparent; color: var(--muted) !important; font: 11.5px var(--f-mono); text-align: left; cursor: pointer; overflow: hidden; }
+.songStrip button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.songStrip button[aria-pressed="true"] { color: var(--ink) !important; cursor: default; }
+.songStrip button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .songStrip button:hover { background: rgba(241, 230, 211, .07); color: var(--ink) !important; } }
+.songLoop { position: absolute; top: 0; bottom: 0; background: rgba(242, 177, 52, .22); border-bottom: 2px solid var(--gold); pointer-events: none; }
+.songHead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); pointer-events: none; }
+@media (max-height: 760px) { .songStrip { height: 24px; } }
+/* OR8-3: an extra, not a task: no status dot. */
+.divide .count::before { display: none; }

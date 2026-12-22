@@ -614,6 +614,11 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     const r = loopBars({ from: x.from, to: x.to }, msToBar(t.heardMs(), bpm, origin));
     t.setLoop({ startMs: barToMs(r.from, bpm, origin), endMs: barToMs(r.to, bpm, origin) });
   }, [sections, bpm, origin]);
+  /** OR8-5: a finer part can only play alone inside a loop: without one, loop this section first. */
+  const onOnlySub = useCallback((id: LaneId, add = false) => {
+    if (!owned && !tr.current?.state.loop) loopHere();
+    onOnly(id, add);
+  }, [owned, loopHere, onOnly]);
   // Entering Make on the bass or the drums needs the loop in memory: set one on the current section if none.
   useEffect(() => {
     if (mode === "make" && (fxPicked || focus === "bass" || focus === "drums" || focus === "other") && tr.current && !tr.current.state.loop) loopHere();
@@ -723,7 +728,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
           <Lanes bars={bars} sections={sections} parts={parts} chords={chords} levels={levels} hear={hear} focus={focus}
             onOnly={onOnly} onMute={onMute} onSeek={onSeek} bar={pos.bar} loop={loop} onLoop={onLoop}
             catching={!!ts?.catching} dimmed={!ready}
-            drums={ts?.drums ?? null} loopFilling={ts?.loop?.state === "filling"} onOnlySub={onOnly} onMuteSub={onMute}
+            drums={ts?.drums ?? null} loopFilling={ts?.loop?.state === "filling"} onOnlySub={onOnlySub} onMuteSub={onMute}
             aids={ts?.aids ?? null} aid={aid} onAid={onAid} owned={owned ? { subLevels: owned.subLevels } : null}
             overlay={(
               <LabNotes bars={bars} turns={focusTurns} partName={PART_LABEL[focus]} playheadBar={pos.bar}
@@ -735,7 +740,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
         </div>
       ) : (
         <AbSlot.Provider value={abSlot}>
-        <MakeRoom view={{ value: aView, set: pickView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
+        <MakeRoom song={{ sections, bars, onLoop: (x) => { const t = tr.current; if (!t) return; const r = loopBars({ from: x.from, to: x.to }, x.from); t.setLoop({ startMs: barToMs(r.from, bpm, origin), endMs: barToMs(r.to, bpm, origin) }); } }} view={{ value: aView, set: pickView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
           chords={chords} levels={levels} heardMs={heardMsFn} status={status} ready={ready} playing={!!ts?.playing}
           bar={pos.bar} turns={focusTurns} onAsk={onAsk} onRetry={onRetry} onSeek={onSeek} onJump={onJump} onLoopHere={loopHere} onBass={() => setFocus("bass")}
           busy={focusTurns.some((x) => !x.answer && !x.error)} note={usageNote} />

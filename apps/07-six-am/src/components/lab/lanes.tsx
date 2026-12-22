@@ -117,14 +117,14 @@ export function Tip({ text, children, place = "lane", underline = false, inButto
  * when they show; the words are in each one's tip. At rest a faint headphone (≥ 3:1) and Mute hidden
  * but in the Tab order; on hover or focus of the row both show; a lit one stays.
  */
-function HearControls({ name, only, muted, disabled, onOnly, onMute }: { name: string; only: boolean; muted: boolean; disabled?: boolean; onOnly: (add: boolean) => void; onMute: () => void }) {
+function HearControls({ name, only, muted, disabled, onlyOff = disabled, onlyTip, onOnly, onMute }: { name: string; only: boolean; muted: boolean; disabled?: boolean; /** "Only this" may work before Mute does: it loops the section first (OR8-5). */ onlyOff?: boolean; onlyTip?: string; onOnly: (add: boolean) => void; onMute: () => void }) {
   return (
     <span className={s.ctl} data-lit={only || muted ? "" : undefined}>
       <button type="button" className={s.muteBtn} data-lit={muted ? "" : undefined} aria-pressed={muted} disabled={disabled} onClick={onMute} aria-label={`Mute ${name}`}>
         <Tip text={muted ? "Muted: click to hear it again" : "Mute"} inButton><MuteIcon /></Tip>
       </button>
-      <button type="button" className={s.onlyBtn} data-lit={only ? "" : undefined} aria-pressed={only} disabled={disabled} onClick={(e) => onOnly(e.shiftKey)} aria-label={`Hear only ${name}`}>
-        <Tip text={only ? "Only this: click to hear everything again" : "Only this (⇧-click adds it to the parts already alone)"} inButton><Phones /></Tip>
+      <button type="button" className={s.onlyBtn} data-lit={only ? "" : undefined} aria-pressed={only} disabled={onlyOff} onClick={(e) => onOnly(e.shiftKey)} aria-label={`Hear only ${name}`}>
+        <Tip text={onlyTip ? onlyTip : only ? "Only this: click to hear everything again" : "Only this (⇧-click adds it to the parts already alone)"} inButton><Phones /></Tip>
       </button>
     </span>
   );
@@ -333,6 +333,10 @@ function Lane({ x, levels, on, focus, hear, onOnly, onMute, loop, pct, w, seekAt
   );
 }
 
+/** OR8-5: hearing a finer part alone needs a loop, so the button makes one. */
+const LOOPS_FIRST = "Only this: loops this section first, then splits it so you can hear this alone";
+const WAITS = "Ready in a moment: the loop is being split";
+
 /** Drums' live status under its name: the split's progress in plain words, or the honest "rough split" (H8). */
 function DrumsStatus({ d, filling }: { d: DrumSplitState | null; filling: boolean }) {
   if (!d) return filling ? <span className={s.lhStatus}>splits once looped</span> : null;
@@ -433,7 +437,7 @@ function AidLane({ id, other, a, filling, hear, loop, pct, w, seekAt, head, onOn
       <div className={s.lh} data-lh="" data-sub="" data-aid={AID_OF[id]} data-st={on ? "on" : "dim"} style={{ "--c": other.color } as CSSProperties}>
         <div className={s.lhTop}>
           <Tip text={AID_TIPS[id]}><span className={s.lhName}>{name}</span></Tip>
-          <HearControls name={name} only={only} muted={muted} disabled={!ready} onOnly={(add) => onOnly(id, add)} onMute={() => onMute(id)} />
+          <HearControls name={name} only={only} muted={muted} disabled={!ready} onlyOff={!ready && !!loop} onlyTip={ready ? undefined : loop ? WAITS : LOOPS_FIRST} onOnly={(add) => onOnly(id, add)} onMute={() => onMute(id)} />
         </div>
         {/* U9-1: the same second line as the Make menu. */}
         <span className={s.lhLine}>{AID_PART_LINES[id]}</span>
@@ -485,7 +489,7 @@ function SubLane({ id, drums, d, filling, hear, loop, pct, w, seekAt, head, onOn
       <div className={s.lh} data-lh="" data-sub="" data-st={on ? "on" : "dim"} style={{ "--c": drums.color } as CSSProperties}>
         <div className={s.lhTop}>
           <Tip text={rough ? BAND_TIPS[id] : LANE_TIPS[id]}><span className={s.lhName}>{name}</span></Tip>
-          <HearControls name={name} only={only} muted={muted} disabled={!ready} onOnly={(add) => onOnly(id, add)} onMute={() => onMute(id)} />
+          <HearControls name={name} only={only} muted={muted} disabled={!ready} onlyOff={!ready && !!loop} onlyTip={ready ? undefined : loop ? WAITS : LOOPS_FIRST} onOnly={(add) => onOnly(id, add)} onMute={() => onMute(id)} />
         </div>
         {unsure && <Tip text={unsureText(id, unsure)} underline><span className={s.lhStatus}>unsure</span></Tip>}
       </div>

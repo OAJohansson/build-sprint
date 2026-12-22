@@ -300,6 +300,8 @@ export function useMake(o: MakeOpts) {
 export type MakeModel = ReturnType<typeof useMake>;
 
 type RoomProps = {
+  /** OR8-2: the whole song over Make, with the looped part lit; a click loops another section. */
+  song: { sections: LabSection[]; bars: number; onLoop: (x: LabSection) => void };
   /** Slice 2 (H4): what A plays on Melody / FX. */
   view: AViewProps;
   m: MakeModel;
@@ -358,6 +360,7 @@ export function MakeRoom(p: RoomProps) {
   return (
     <div className={s.room} data-rail={railFolded ? "folded" : undefined}>
       <section className={s.synth} aria-label={`Make ${family === "bass" ? `a ${name}` : family === "drums" ? "drums" : family}`}>
+        {!later && p.song.sections.length > 1 && <SongStrip {...p.song} loop={from !== null && to !== null ? { from, to } : null} bar={p.bar} />}
         <div className={s.fam} data-sticky-fam="" role="tablist" aria-label="What to make">
           {FAMILIES.map((f) => (
             <button key={f.id} role="tab" aria-selected={family === f.id} className={s.famTab} onClick={() => p.onFamily(f.id)}>
@@ -411,6 +414,22 @@ export function MakeRoom(p: RoomProps) {
       {family === "melody" && MELODY_ON && <MelodySaveBar m={p.melody} />}
       {family === "fx" && <FxSaveBar m={p.fx} />}
       {!railFolded && <MentorRail turns={p.turns} part={part} askOff={later} noun={family === "melody" ? "the melody" : family === "fx" ? "the drop" : undefined} bar={p.bar} onAsk={p.onAsk} onRetry={p.onRetry} onSeek={p.onSeek} busy={p.busy} note={p.note} />}
+    </div>
+  );
+}
+
+/** OR8-2: where the loop sits in the song. One block per section, the looped bars lit, the playhead over them. */
+function SongStrip({ sections, bars, loop, bar, onLoop }: { sections: LabSection[]; bars: number; loop: { from: number; to: number } | null; bar: number; onLoop: (x: LabSection) => void }) {
+  const pct = (b: number) => `${(Math.max(0, Math.min(bars, b - 1)) / bars) * 100}%`;
+  return (
+    <div className={s.songStrip} role="group" aria-label="The song: pick the section to make">
+      {sections.map((x) => {
+        const on = !!loop && loop.from >= x.from && loop.from < x.to;
+        return <button key={x.from} type="button" aria-pressed={on} style={{ left: pct(x.from), width: `${((x.to - x.from) / bars) * 100}%` }} onClick={() => { if (!on) onLoop(x); }}
+          title={on ? `Looping ${x.label}` : `Loop ${x.label}, from bar ${x.from}`}><span>{x.label}</span></button>;
+      })}
+      {loop && <i className={s.songLoop} style={{ left: pct(loop.from), width: `${((loop.to - loop.from) / bars) * 100}%` }} aria-hidden />}
+      <i className={s.songHead} style={{ left: pct(bar) }} aria-hidden />
     </div>
   );
 }

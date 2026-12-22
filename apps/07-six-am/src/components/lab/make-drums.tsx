@@ -762,7 +762,6 @@ export function DrumsLegend() {
   );
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const list = (xs: string[], last: string) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${last} ${xs[xs.length - 1]}`);
 /**
  * R3b, L273b: why rows start empty, in the words of the rows still open (one line at 1440, CR2-3); a
@@ -780,6 +779,9 @@ function whyEmpty(open: Row[], left: Row[], earRows: Row[]): string {
 export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: DrumsModel; loop: LoopState | null; from: number | null; playing: boolean; heardMs: () => number; onJump: (ms: number) => void }) {
   const steps = m.read?.d.steps ?? (loop ? Math.max(16, Math.round((loop.endMs - loop.startMs) / (60000 / m.bpm / 4))) : 64);
   const [hov, setHov] = useState<Row | null>(null);
+  // OR8-3: the rows Six AM can't read are extras: folded until asked for, or until one has hits.
+  const [earAsked, setEarOpen] = useState<boolean | null>(null);
+  const earOpen = earAsked ?? m.earRows.some((r) => (m.played?.[r]?.length ?? 0) > 0);
   const wait = waitLine(m, loop, playing);
   const off = !!wait;
   const row = m.open, snd = m.sounds[row], ticks = m.ticks[row]?.macros;
@@ -801,6 +803,8 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
   const ear = m.earState[row];
   // U4: a row that is off gets the reason, not knob tips.
   if (rowOff) line = `Mentor: ${cap((rowRead?.why ?? "").replace(/: off in Mine$/, ""))}, so Mine leaves this row out.`;
+  else if (m.building === row) line = `Building your ${EAR_WORDS[row].noun} from the song…`;
+  else if (isBuiltId(snd.preset)) line = drumMoves(knobsOf(snd.preset), snd.macros, clampDrumMacros(snd.preset, undefined)).length ? "Your version of the built sound. Double-click a knob to put it back." : "Six AM built this from the song. Compare A and B, then turn a knob if you hear a difference.";
   else if (m.suggesting === row) line = `Measuring the ${noun} against the row's 20 sounds…`;
   else if (!m.read?.targets[row]) line = <span className={s.faintLine}>{ear ? `Nothing to compare with here: pick a ${EAR_WORDS[row].noun} by ear, then tap its hits in.` : `No ${rowTitle(row)} hits in this loop to compare with.`}</span>;
   else if (!ticks) line = `Mentor: Press Suggest for ${rowTitle(row)} to compare this sound with the original.`;
@@ -881,10 +885,11 @@ export function DrumsMiddle({ m, loop, from, playing, heardMs, onJump }: { m: Dr
           {/* CR2-3, U7-18: the count until every row is filled or left empty, then "Nothing left to fill". */}
           {/* U8-4: the reason is behind hover (or focus) on the count. */}
           <Tip text={o.length ? `${why} ${LEGEND_WORDS}` : LEGEND_WORDS} place="below" underline>
-            <span className={s.count} data-done={o.length ? undefined : ""}>{o.length ? `${plural(o.length, "row", "rows")} to fill by ear` : "Nothing left to fill"}</span>
+            <span className={s.count} data-done="">Optional: add {list(m.earRows.map((r) => (r === "perc" ? "shaker" : rowName(r).toLowerCase())), "or")} by ear</span>
           </Tip>
+          <button type="button" className={s.textBtn} aria-expanded={earOpen} onClick={() => setEarOpen(!earOpen)}>{earOpen ? "Hide" : "Show"}</button>
         </div>
-        {m.earRows.flatMap(rowView)}
+        {earOpen && m.earRows.flatMap(rowView)}
       </div>
       <Shelf m={m} row={row} playing={playing} off={off} rowOff={rowOff} />
       {wait ? <p className={s.drWait} role="status">{wait}</p> : (
@@ -928,7 +933,7 @@ function Shelf({ m, row, playing, off, rowOff }: { m: DrumsModel; row: Row; play
     box.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
   }, [m.shelf]);
   // Fidelity round (round 6): one descriptor by the name (its feel); the family and the plain line are on hover / focus of the name.
-  const about = kit ? `${famLabel(kit.family)} · ${kit.feel}. ${drumSoundAbout(snd.preset)}` : `Six AM's drum synth (from an earlier saved sound). ${drumSoundAbout(snd.preset)}`;
+  const about = isBuiltId(snd.preset) ? drumSoundAbout(snd.preset) : kit ? `${famLabel(kit.family)} · ${kit.feel}. ${drumSoundAbout(snd.preset)}` : `Six AM's drum synth (from an earlier saved sound). ${drumSoundAbout(snd.preset)}`;
   return (
     <section className={s.shelf} aria-label={`${rowName(row)} sounds`} ref={box}>
       <div className={s.shelfHead}>
@@ -940,6 +945,7 @@ function Shelf({ m, row, playing, off, rowOff }: { m: DrumsModel; row: Row; play
         )}
         <div className={s.shelfNow}>
           <Tip text={about} place="above" underline><span className={s.shelfName}>{drumSoundName(snd.preset)}</span></Tip>{" "}
+          {m.built[row] && m.built[row]!.id !== snd.preset ? <button className={s.textBtn} onClick={() => m.pick(row, m.built[row]!.id, playing)}>Back to the built sound</button> : null}
           {kit && !drumSoundName(snd.preset).toLowerCase().includes(kit.feel.toLowerCase()) ? <span className={s.lbl}>{kit.feel}</span> : null}
           {closerTip && (
             <span className={s.shelfCloser} data-gap="" title={`About ${score(closerTip.distance)} against ${score(closerTip.own)} for this sound at its best`}>{drumSoundName(closerTip.preset)} is closer · <button className={s.textBtn} onClick={() => m.pick(row, closerTip.preset, playing)}>Try {drumSoundName(closerTip.preset)}</button></span>
@@ -952,12 +958,13 @@ function Shelf({ m, row, playing, off, rowOff }: { m: DrumsModel; row: Row; play
           ))}
         </div>
         <div className={s.shelfWhere} data-end="">
-          <button className={m.shelf ? s.textBtn : s.ghost} aria-expanded={m.shelf} onClick={() => m.setShelf(!m.shelf)}>{m.shelf ? "Hide sounds" : "Show 20 sounds"}</button>
+          <button className={m.shelf ? s.textBtn : s.ghost} aria-expanded={m.shelf} onClick={() => m.setShelf(!m.shelf)}>{m.shelf ? "Hide sounds" : isBuiltId(snd.preset) ? "Try other sounds" : "Show 20 sounds"}</button>
         </div>
       </div>
       {m.shelf && (
         // Critic (slice 1 round): names only on the shelf at every size; the feel word is in each tooltip and in the head for the picked sound.
         <ShelfGroups compact label={`${rowName(row)} sounds`} families={[
+          ...(m.built[row] ? [{ label: "From the song", items: [{ id: m.built[row]!.id, name: drumSoundName(m.built[row]!.id), feel: "from the song", about: drumSoundAbout(m.built[row]!.id), pressed: snd.preset === m.built[row]!.id, onPick: () => m.pick(row, m.built[row]!.id, playing) }] }] : []),
           ...P7_FAMILIES[row].map((f) => ({
             label: famLabel(f),
             items: p7Sounds(row).filter((x) => x.family === f).map((x) => ({ id: x.id, name: x.name, feel: x.feel, about: x.about, pressed: snd.preset === x.id, onPick: () => m.pick(row, x.id as DrumSoundId, playing) })),

@@ -1,0 +1,131 @@
+"use client";
+
+// Make, All (night plan, step 8): every layer of the loop built one after another, played together against
+// the original's layers, then laid out over the whole song in the Studio. The layers' own tabs do the work
+// (their models read, build and render while `prepare` is on); this only mixes what they made.
+import { useEffect, useRef, useState, type RefObject } from "react";
+import type { LabTransport, LoopState } from "@/lib/lab/transport";
+import { mixLayers, type LayerOut } from "@/lib/make/all";
+import { loopScore } from "@/lib/make/heard";
+import { MakeClient } from "@/lib/make/make-client";
+import { mentorApi } from "@/lib/mentor/client";
+import { layOutRebuild } from "@/lib/rebuild-open";
+import { InHead } from "./ab-slot";
+import s from "./lab.module.css";
+import a from "./all.module.css";
+
+export type AllId = "bass" | "drums" | "melody" | "fx";
+export type AllLayer = {
+  id: AllId; name: string; color: string; out: LayerOut | null;
+  /** waiting for the layers before it, being built, ready, or nothing heard to build. */
+  state: "waiting" | "working" | "ready" | "none";
+  /** What plays, in a few words, or why there is nothing. */
+  note: string;
+  /** Saves its sounds to the library; the saved sounds' ids. */
+  save: () => Promise<(string | null)[]>;
+};
+type AllOpts = { tr: RefObject<LabTransport | null>; active: boolean; loop: LoopState | null; loopKey: string | null; code: string; mapId: string; layers: AllLayer[] };
+
+export function useAll(o: AllOpts) {
+  const { tr } = o;
+  const client = useRef<MakeClient | null>(null);
+  useEffect(() => () => { client.current?.stop(); client.current = null; }, []);
+  const [ab, setAb] = useState<"a" | "b">("b");
+  const [vocals, setVocals] = useState(false);
+  const [muted, setMuted] = useState<AllId[]>([]);
+  const [mineS, setMine] = useState<{ key: string; loopKey: string; distance: number } | null>(null);
+  const [lay, setLay] = useState<{ state: "idle" | "saving" | "error"; text?: string }>({ state: "idle" });
+  const playing = o.layers.filter((x) => x.state === "ready" && x.out && !muted.includes(x.id));
+  const key = playing.length && o.loopKey ? `${o.loopKey}|${playing.map((x) => `${x.id}:${x.out!.key}`).join("|")}` : null;
+  const mine = mineS && mineS.loopKey === o.loopKey ? mineS : null;
+  const busy = o.layers.some((x) => x.state === "waiting" || x.state === "working");
+  const playingRef = useRef(playing);
+  useEffect(() => { playingRef.current = playing; });
+
+  useEffect(() => {
+    if (!o.active || !key || !o.loopKey || (key === mineS?.key && tr.current?.mineOwner === "all")) return;
+    const loopKey = o.loopKey;
+    const t = setTimeout(() => {
+      const on = playingRef.current, parts = [0, 1, 2].map((p) => tr.current?.loopPart(p) ?? null);
+      if (parts.some((p) => !p) || !on.length) return;
+      // A is the original's layers without its vocals: Six AM can't make those yet. A muted layer is left out of both.
+      const part = { drums: 0, bass: 1, melody: 2 } as const, wants = (["drums", "bass", "melody"] as const).filter((id) => !muted.includes(id)).map((id) => parts[part[id]]!);
+      const n = parts[0]!.left.length, orig = mixLayers(wants, n), mix = mixLayers(on.map((x) => x.out!), n);
+      (client.current ??= new MakeClient()).allMix({ origL: orig.left, origR: orig.right, left: mix.left, right: mix.right, rate: parts[0]!.rate }).then(({ res, stale }) => {
+        if (stale) return;
+        console.info(`[make] all layers mixed in ${res.ms} ms (${on.map((x) => x.id).join(", ")}): distance ${res.distance}`);
+        tr.current?.setMine(res, "all");
+        setMine({ key, loopKey, distance: res.distance });
+      }, (e) => console.warn("[make] mixing the layers failed", e));
+    }, 80);
+    return () => clearTimeout(t);
+  }, [o.active, key, o.loopKey, mineS?.key, muted, tr]);
+
+  const layOut = async () => {
+    setLay({ state: "saving" });
+    try {
+      const ids: string[] = [];
+      for (const x of o.layers) if (x.state === "ready" && !muted.includes(x.id)) for (const id of await x.save()) if (id) ids.push(id);
+      if (!ids.length) throw new Error("There is nothing to save yet.");
+      const all = await mentorApi(o.code).sounds({ source: o.mapId });
+      const filled = await layOutRebuild(o.code, o.mapId, ids.flatMap((id) => all.find((x) => x.id === id) ?? []));
+      if (filled === null) throw new Error("This song isn't mapped yet, so there is nothing to lay the parts out on.");
+      location.href = `/?rebuild=${encodeURIComponent(o.mapId)}`;
+    } catch (e) {
+      setLay({ state: "error", text: e instanceof Error ? e.message : "Couldn't lay it out. Try again." });
+    }
+  };
+
+  return {
+    ab, setAb, vocals, setVocals, muted, busy, lay, layOut,
+    layers: o.layers, mineAny: !!mine, score: mine ? loopScore(mine.distance) : null,
+    toggle: (id: AllId) => setMuted((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id])),
+    debug: () => ({ ab, muted, busy, distance: mine?.distance ?? null, score: mine ? loopScore(mine.distance) : null, layers: o.layers.map((x) => ({ id: x.id, state: x.state, note: x.note })), lay }),
+  };
+}
+export type AllModel = ReturnType<typeof useAll>;
+
+const WORD = { waiting: "Next", working: "Building…", ready: "", none: "" } as const;
+
+export function AllMiddle({ m, loop, playing, onOpen }: { m: AllModel; loop: LoopState | null; playing: boolean; onOpen: (id: AllId) => void }) {
+  const filling = !!loop && loop.state !== "memory";
+  return (
+    <>
+      <ul className={a.rows} aria-label="The layers Six AM builds">
+        {m.layers.map((x) => {
+          const off = m.muted.includes(x.id);
+          return (
+            <li key={x.id} data-off={off || x.state === "none" ? "" : undefined}>
+              <i style={{ background: x.color }} aria-hidden />
+              <b>{x.name}</b>
+              <span className={a.note} role="status">{filling ? (playing ? "Waiting for the loop" : "Press Play to fill the loop") : WORD[x.state] || x.note}</span>
+              {x.state === "ready" && <button type="button" className={s.ghost} aria-pressed={!off} onClick={() => m.toggle(x.id)} title={off ? `Bring the ${x.name.toLowerCase()} back in both A and B` : `Leave the ${x.name.toLowerCase()} out of both A and B`}>{off ? "Off" : "On"}</button>}
+              <button type="button" className={s.ghost} onClick={() => onOpen(x.id)}>Adjust</button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className={s.grow} />
+      <div className={`${s.checkRow} ${s.drCheck}`}>
+        <InHead>
+          <div className={s.ab} role="group" aria-label="Compare at the same loudness">
+            <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")} title="The song's own layers">A · Original</button>
+            <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? "Everything Six AM built, together" : "Plays once the first layer is built"}>B · Built</button>
+          </div>
+        </InHead>
+        <button type="button" className={s.ghost} aria-pressed={m.vocals} onClick={() => m.setVocals(!m.vocals)} title="Plays the song's own vocals under both A and B. Six AM can't build vocals yet.">{m.vocals ? "Vocals playing: on" : "Vocals playing: off"}</button>
+        <span className={s.drScore} title="How close all the layers together sound to the song's own, as measured">closeness <b>{m.score ?? "–"}</b> / 100</span>
+      </div>
+    </>
+  );
+}
+
+export function AllSaveBar({ m }: { m: AllModel }) {
+  const ready = m.layers.some((x) => x.state === "ready" && !m.muted.includes(x.id));
+  return (
+    <div className={s.saveBar}>
+      <span className={s.facts}>{m.lay.state === "error" ? m.lay.text : "Saves every layer and lays it out over the whole song. Parts you placed yourself stay."}</span>
+      <button className={s.gold} onClick={() => void m.layOut()} disabled={!ready || m.busy || m.lay.state === "saving"}>{m.lay.state === "saving" ? "Laying out…" : "Build the whole song"}</button>
+    </div>
+  );
+}

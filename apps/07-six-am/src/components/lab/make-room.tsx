@@ -28,6 +28,8 @@ import { BASS_FAMILIES, MACRO_IDS, MAKE_PRESETS, bassPreset, MAKE_PRESET_IDS, is
 import { hasKitSample } from "@/lib/make/kit-samples";
 import { bassSampleIds, loadSamples, previewBass } from "@/lib/make/kit-load";
 import { InHead } from "./ab-slot";
+import { AllMiddle, AllSaveBar, type AllModel } from "./make-all";
+import type { LayerOut } from "@/lib/make/all";
 import { Tip } from "./lanes";
 import { ShelfGroups } from "./shelf-groups";
 import { ApiError, mentorApi } from "@/lib/mentor/client";
@@ -43,9 +45,9 @@ import { FxCheck, FxMiddle, FxSaveBar, type FxModel } from "./make-fx";
 import s from "./lab.module.css";
 
 /** Phase 5 (P1, L218): what Make makes. Vocals stay "not yet" (L217). */
-export type Family = "bass" | "drums" | "melody" | "fx" | "vocals";
+export type Family = "all" | "bass" | "drums" | "melody" | "fx" | "vocals";
 const FAMILIES: { id: Exclude<Family, "vocals">; name: string; color: string }[] = [
-  { id: "bass", name: "Bass", color: "#ef5b37" }, { id: "drums", name: "Drums", color: "#f2b134" },
+  { id: "all", name: "All", color: "#ece4d6" }, { id: "bass", name: "Bass", color: "#ef5b37" }, { id: "drums", name: "Drums", color: "#f2b134" },
   { id: "melody", name: "Melody", color: "#23b3a5" }, { id: "fx", name: "FX", color: "#cdbfa8" },
 ];
 
@@ -64,6 +66,7 @@ const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.roun
 export type MakeOpts = {
   tr: RefObject<LabTransport | null>;
   active: boolean;
+  /** Read, build and render this layer for the "All" view while another one plays (make-all.tsx). */ prepare?: boolean;
   focus: PartName;
   loop: LoopState | null;
   bpm: number;
@@ -89,6 +92,8 @@ export function useMake(o: MakeOpts) {
   const [readingS, setReading] = useState<Reading | null>(null);
   const [builtS, setBuilt] = useState<BuiltHere | null>(null);
   const [buildingFor, setBuildingFor] = useState<string | null>(null);
+  const run = o.active || !!o.prepare, [out, setOut] = useState<LayerOut | null>(null), activeRef = useRef(o.active);
+  useEffect(() => { activeRef.current = o.active; }, [o.active]);
   const [distance, setDistance] = useState<{ key: string; d: number | null } | null>(null);
   // The last sound Six AM put here itself: only that one is replaced by a newly built one.
   const auto = useRef<string>(soundId("round-sub", MAKE_PRESETS["round-sub"].macros));
@@ -193,18 +198,18 @@ export function useMake(o: MakeOpts) {
     }, (e) => setRead({ loopKey, state: "error", error: `Make couldn't read the bass: ${e instanceof Error ? e.message : String(e)}` }));
   }, [o.keyName, scale, o.bpm, tr, build]);
   useEffect(() => {
-    if (!o.active || !isBass || !loopKey || readFor === loopKey) return;
+    if (!(o.prepare || (o.active && isBass)) || !loopKey || readFor === loopKey) return;
     const t = setTimeout(() => startRead(loopKey), 0);
     return () => clearTimeout(t);
-  }, [o.active, isBass, loopKey, readFor, startRead]);
+  }, [o.active, o.prepare, isBass, loopKey, readFor, startRead]);
 
   // Mine: re-render on every knob or preset change (debounced), and swap it in, in sync.
   useEffect(() => {
-    if (!o.active || !reading || words) return;
+    if (!run || !reading || words) return;
     void samplesV;
     const key = `${reading.loopKey}|${preset}|${MACRO_IDS.map((id) => macros[id].toFixed(3)).join(",")}`;
     // Phase 5: Mine is one buffer for every family; render again when another family took it meanwhile.
-    if (key === mineKey && (tr.current?.mineOwner ?? "bass") === "bass") return;
+    if (key === mineKey && (o.active ? (tr.current?.mineOwner ?? "bass") === "bass" : out?.key === key)) return;
     // Phase 7: a sampled bass renders once its recordings are in (the first pick loads them).
     const need = isBuiltBass(preset) ? [] : bassSampleIds(preset).filter((id) => !hasKitSample(id));
     if (need.length) { void loadSamples(need).then(() => setSamplesV((v) => v + 1)); return; }
@@ -213,14 +218,15 @@ export function useMake(o: MakeOpts) {
       cl().render({ reading: reading.r, active: reading.active, preset, macros, bpm: o.bpm, rate: reading.rate, levelDb: reading.levelDb, lufs: reading.lufs, samples: reading.samples, built: isBuiltBass(preset) ? bassRecipe(preset) : null, heard: builtHere?.heard ?? null }, bassSampleIds(preset)).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== reading.loopKey) return;
         renderMs.current = Math.round(performance.now() - t0);
-        tr.current?.setMine(res);
+        setOut({ key, loopKey: reading.loopKey, left: res.left, right: res.right, rate: res.rate });
+        if (activeRef.current) tr.current?.setMine(res);
         setMineKey(key);
         setDistance({ key, d: res.distance });
         setTap((x) => (x && x.id === preset && x.heardMs === null ? { ...x, heardMs: Math.round(performance.now() - x.at) } : x));
       }, (e) => console.warn("[make] render failed", e));
     }, 60);
     return () => clearTimeout(t);
-  }, [o.active, reading, preset, macros, words, mineKey, o.bpm, tr, samplesV, builtHere]);
+  }, [run, o.active, out?.key, reading, preset, macros, words, mineKey, o.bpm, tr, samplesV, builtHere]);
 
   const setPreset = useCallback((p: MakePresetId) => {
     setWords(null);
@@ -302,7 +308,8 @@ export function useMake(o: MakeOpts) {
   /** U12-1: notes are saved in a key; without one Save rests and says why (never a silent no-op). */
   const keyOk = !!scale && !!o.keyName;
   const save = async () => {
-    if (!reading || !scale || words || action.kind === "none") return;
+    if (!reading || !scale || words) return null;
+    if (action.kind === "none") return last?.id ?? null;
     setSaveState({ state: "saving" });
     try {
       const api = mentorApi(o.code);
@@ -317,8 +324,10 @@ export function useMake(o: MakeOpts) {
       setName(snd.name);
       if (isBassSound(snd)) setSounds((xs) => [snd, ...xs.filter((x) => x.id !== snd.id)]);
       setSaveState({ state: "idle" });
+      return snd.id;
     } catch (e) {
       setSaveState({ state: "error", text: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
+      return null;
     }
   };
   const saved = { state: saveState.state, text: saveState.text, savedAs, action: action.kind };
@@ -327,6 +336,7 @@ export function useMake(o: MakeOpts) {
   const loopNotes = useMemo(() => (reading ? gateNotes(notesForLoop(reading.r.pattern, reading.r.loopSteps).map((n, i, all) => ({ ...n, dur: Math.min(n.dur, reading.r.pattern.notes.find((x) => x.step === n.step % (reading.r.pattern.bars * 16))?.dur ?? n.dur, (all[i + 1]?.step ?? reading.r.loopSteps) - n.step) })), reading.active) : null), [reading]);
 
   return {
+    out: out && out.loopKey === loopKey && !words ? out : null,
     keyOk, isBass, built: builtHere, building: !!buildingFor && buildingFor === loopKey, score: distance && distance.key === mineKey && distance.d !== null ? loopScore(distance.d) : null, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
     suggestAgain: () => { if (reading) void suggest(reading, preset, macros, ticks); },
     /** The ticks were worked out from exactly these knobs: nothing new to suggest (S3-2). */
@@ -350,6 +360,7 @@ type RoomProps = {
   drums: DrumsModel;
   melody: MelodyModel;
   fx: FxModel;
+  all: AllModel;
   family: Family;
   onFamily: (f: Exclude<Family, "vocals">) => void;
   part: LabPart;
@@ -386,7 +397,7 @@ export function MakeRoom(p: RoomProps) {
   const where = p.section ? `${p.section.label}${from !== null && to !== null && (from !== p.section.from || to !== p.section.to) ? `, bars ${from}–${to - 1}` : ""}` : null;
   // The countdown is said once, where the knobs wait (Fold, round 3): the caption just says "filling the loop".
   // Slice 2: the "other" part is what Make calls the melody (fold-melody: "Melody alone, Drop 1, …").
-  const partName = family === "melody" ? "Melody" : part.name;
+  const partName = family === "all" ? "Every layer" : family === "melody" ? "Melody" : part.name;
   // FX are timed to the section, not heard alone (fold-fx: "Timed to Drop 1, 3:06–3:21, looping").
   const lead = family === "fx" ? "Timed to" : `${partName} alone,`;
   const caption = loop
@@ -398,7 +409,7 @@ export function MakeRoom(p: RoomProps) {
   // Fidelity round (T285): any tab whose Mentor thread is still empty folds the same way.
   const [rail, setRail] = useState({ family, open: false });
   if (rail.family !== family) setRail({ family, open: false });
-  const railFolded = (family === "drums" || p.turns.length === 0) && !rail.open;
+  const railFolded = family === "all" || (family === "drums" || p.turns.length === 0) && !rail.open;
   return (
     <div className={s.room} data-rail={railFolded ? "folded" : undefined}>
       <section className={s.synth} aria-label={`Make ${family === "bass" ? `a ${name}` : family === "drums" ? "drums" : family}`}>
@@ -413,9 +424,13 @@ export function MakeRoom(p: RoomProps) {
           <span className={s.famTab} data-off="" role="tab" aria-selected={false} aria-disabled="true" aria-label="Vocals, not yet"><Tip text="Not yet" place="below">Vocals</Tip></span>
           {/* The legend left this line (it's in "N rows to fill by ear"'s tip); the loop's words are in the head's chip, so the caption is for screen readers only. */}
           {!later && <span className={s.srOnly} aria-live="polite">{caption}</span>}
-          {railFolded && <button type="button" className={`${s.ghost} ${s.askMentor}`} onClick={() => setRail({ family, open: true })}>Ask the Mentor</button>}
+          {railFolded && family !== "all" && <button type="button" className={`${s.ghost} ${s.askMentor}`} onClick={() => setRail({ family, open: true })}>Ask the Mentor</button>}
         </div>
-        {later ? <LaterFamily family={family} onBass={() => p.onFamily("bass")} /> : family === "fx" ? (
+        {later ? <LaterFamily family={family} onBass={() => p.onFamily("bass")} /> : family === "all" ? (
+          loop || p.all.layers.some((x) => x.state === "ready")
+            ? <AllMiddle m={p.all} loop={loop} playing={p.playing} onOpen={p.onFamily} />
+            : <div className={s.makeEmpty}><p>Six AM builds every layer from a loop of the song, held in memory while it plays.</p><button className={s.ghost} onClick={p.onLoopHere}>Loop this section</button></div>
+        ) : family === "fx" ? (
           <>
             {loop || p.fx.read
               ? <FxMiddle m={p.fx} loop={loop} from={from} playing={p.playing} heardMs={p.heardMs} onJump={p.onJump} />
@@ -451,6 +466,7 @@ export function MakeRoom(p: RoomProps) {
           </>
         )}
       </section>
+      {family === "all" && <AllSaveBar m={p.all} />}
       {family === "bass" && m.isBass && <SaveBar m={m} partName={part.name.toLowerCase()} />}
       {family === "drums" && <DrumsSaveBar m={p.drums} />}
       {family === "melody" && MELODY_ON && <MelodySaveBar m={p.melody} />}

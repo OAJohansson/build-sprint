@@ -12,6 +12,8 @@ export const POLY_BANDS = 26, POLY_LO = 60, POLY_HI = 14000;
 export const POLY_MS = [0, 12, 28, 50, 80, 130, 210, 340, 550, 900, 1500];
 export const POLY_H = 24;
 const T = POLY_MS.length;
+/** Points of the beat the ducking is given at. */
+export const POLY_PUMP = 16;
 
 export type PolyRecipe = {
   v: 1;
@@ -27,6 +29,8 @@ export type PolyRecipe = {
   width: number;
   /** Cents the song is tuned from A440. */
   cents: number;
+  /** The dip under each beat (the song ducking its chords under the kick): level at 16 points of a beat, 0–1. */
+  pump?: number[];
   /** How loud beside the other row of the same song, dB (the louder one 0). */
   level: number;
 };
@@ -69,7 +73,7 @@ function ages(startS: number, durS: number, ring: number, frame: number, out: Fl
 }
 
 /** The sound that best explains `x` (mono, 44.1 kHz) when these notes are played with it, and each note's loudness (0–1, in the order given). */
-export function buildPoly(x: Float32Array, side: number, notes: PolyPlayed[], cents = 0, rounds = 24): { recipes: (PolyRecipe | null)[]; vels: number[] } | null {
+export function buildPoly(x: Float32Array, side: number, notes: PolyPlayed[], cents = 0, bpm = 0, rounds = 24): { recipes: (PolyRecipe | null)[]; vels: number[] } | null {
   const idx = notes.map((_, i) => i).filter((i) => notes[i].t >= 0 && notes[i].dur > 0.02 && notes[i].t * RATE + W < x.length), use = idx.map((i) => notes[i]);
   if (use.length < 3) return null;
   const R = 1 + Math.max(...use.map((n) => n.row ?? 0)), S = POLY_BANDS * T, rowOf = use.map((n) => n.row ?? 0);
@@ -81,8 +85,13 @@ export function buildPoly(x: Float32Array, side: number, notes: PolyPlayed[], ce
   // Notes struck together share one hiss.
   const hits = [...new Set(use.map((n) => Math.round(n.t * 25) * R + (n.row ?? 0)))].map((q) => { const ns = use.map((_, i) => i).filter((i) => Math.round(use[i].t * 25) * R + rowOf[i] === q); return { t: Math.min(...ns.map((i) => use[i].t)), dur: Math.max(...ns.map((i) => use[i].dur)), ns, row: q % R }; });
 
-  const solve = (ring: number, its: number, s0?: { tone: Float64Array; partial: Float64Array; noise: Float64Array; gain: Float64Array }) => {
+  // Which point of the beat each frame is at.
+  const beatS = bpm > 0 ? 60 / bpm : 0, phase = V.map((_, f) => (beatS ? Math.floor((((f * HOP + W / 2) / RATE / beatS) % 1) * POLY_PUMP) : 0));
+  const sumV = new Float64Array(POLY_PUMP);
+  for (let f = 0; f < F; f++) for (let k = 2; k < bins; k++) sumV[phase[f]] += V[f][k];
+  const solve = (ring: number, its: number, s0?: { pump: Float64Array; tone: Float64Array; partial: Float64Array; noise: Float64Array; gain: Float64Array }) => {
     const tone = s0 ? s0.tone.slice() : new Float64Array(R * S).fill(0.01), partial = s0 ? s0.partial.slice() : new Float64Array(R * POLY_H).fill(1), noise = s0 ? s0.noise.slice() : new Float64Array(R * S).fill(1e-4), gain = s0 ? s0.gain.slice() : Float64Array.from(use, (n) => Math.max(0.05, n.vel));
+    const pump = s0 ? s0.pump.slice() : new Float64Array(POLY_PUMP).fill(1);
     const hitGain = (h: number) => Math.sqrt(hits[h].ns.reduce((a, i) => a + gain[i] ** 2, 0));
     type Term = { n: number; f: number; w: Float64Array; partials: { h: number; b: number; g0: number; g1: number; k: number; l: Float64Array }[] };
     const terms: Term[] = [], hiss: { h: number; f: number; w: Float64Array }[] = [], w = new Float64Array(T);
@@ -112,20 +121,32 @@ export function buildPoly(x: Float32Array, side: number, notes: PolyPlayed[], ce
       const at = (arr: Float64Array, o: number, ww: Float64Array) => { for (let b = 0; b < POLY_BANDS; b++) { let s = 0; for (let i = 0; i < T; i++) s += arr[o + b * T + i] * ww[i]; lv[b] = s; } };
       for (const t of terms) { const r = rowOf[t.n], po = r * POLY_H; at(tone, r * S, t.w); const m = M[t.f]; for (const p of t.partials) { const a = gain[t.n] * partial[po + p.h] * (p.g0 * lv[p.b] + p.g1 * lv[p.b + 1]); m[p.k] += a * p.l[0]; m[p.k + 1] += a * p.l[1]; m[p.k + 2] += a * p.l[2]; } }
       for (const t of hiss) { at(noise, hits[t.h].row * S, t.w); const m = M[t.f], g = hitGain(t.h); for (let b = 0; b < POLY_BANDS; b++) lv[b] *= g; for (let k = 1; k < bins; k++) { const [b, g0, g1] = binBand[k]; m[k] += g0 * lv[b] + g1 * lv[b + 1]; } }
+      for (let f = 0; f < F; f++) { const P = pump[phase[f]], m = M[f]; if (P !== 1) for (let k = 0; k < bins; k++) m[k] *= P; }
     };
     for (let it = 0; it < its; it++) {
       model();
+      // The ducking gets its own turns: corrected together with the loudness, the two overshoot.
+      if (beatS && it % 4 === 3) {
+        const sumM = new Float64Array(POLY_PUMP);
+        for (let f = 0; f < F; f++) for (let k = 2; k < bins; k++) sumM[phase[f]] += M[f][k];
+        for (let q = 0; q < POLY_PUMP; q++) if (sumM[q] > 0) pump[q] = Math.max(0.03, pump[q] * sumV[q] / sumM[q]);
+        const max = Math.max(...pump);
+        for (let q = 0; q < POLY_PUMP; q++) pump[q] /= max;
+        for (let i = 0; i < gain.length; i++) gain[i] *= max;
+        continue;
+      }
       // Kullback–Leibler updates: up where the song is louder than the model, down where it's softer.
       const tn = new Float64Array(tone.length), td = new Float64Array(tone.length), pn = new Float64Array(partial.length), pd = new Float64Array(partial.length), nn = new Float64Array(noise.length), nd = new Float64Array(noise.length), gn = new Float64Array(use.length), gd = new Float64Array(use.length);
       const un = new Float64Array(POLY_BANDS), ud = new Float64Array(POLY_BANDS), lv = new Float64Array(POLY_BANDS);
       for (const t of terms) {
-        const v = V[t.f], m = M[t.f], so = rowOf[t.n] * S, po = rowOf[t.n] * POLY_H;
+        const v = V[t.f], m = M[t.f], P = pump[phase[t.f]], so = rowOf[t.n] * S, po = rowOf[t.n] * POLY_H;
         un.fill(0); ud.fill(0);
         for (let b = 0; b < POLY_BANDS; b++) { let s = 0; for (let i = 0; i < T; i++) s += tone[so + b * T + i] * t.w[i]; lv[b] = s; }
         const gg = gain[t.n];
         for (const p of t.partials) {
           let q = 0, d = 0;
           for (let j = 0; j < 3; j++) { q += (p.l[j] * v[p.k + j]) / m[p.k + j]; d += p.l[j]; }
+          q *= P; d *= P;
           const e = p.g0 * lv[p.b] + p.g1 * lv[p.b + 1];
           pn[po + p.h] += gg * e * q; pd[po + p.h] += gg * e * d;
           gn[t.n] += partial[po + p.h] * e * q; gd[t.n] += partial[po + p.h] * e * d;
@@ -134,8 +155,8 @@ export function buildPoly(x: Float32Array, side: number, notes: PolyPlayed[], ce
         }
         for (let b = 0; b < POLY_BANDS; b++) if (ud[b]) for (let i = 0; i < T; i++) if (t.w[i]) { tn[so + b * T + i] += un[b] * t.w[i]; td[so + b * T + i] += ud[b] * t.w[i]; }
       }
-      if (it % 2 === 1) for (const t of hiss) {
-        const v = V[t.f], m = M[t.f], g = hitGain(t.h), so = hits[t.h].row * S;
+      if (it % 2 === (beatS ? 0 : 1)) for (const t of hiss) {
+        const v = V[t.f], m = M[t.f], P = pump[phase[t.f]], g = hitGain(t.h) * P, so = hits[t.h].row * S;
         un.fill(0); ud.fill(0);
         for (let k = 1; k < bins; k++) { const [b, g0, g1] = binBand[k], q = v[k] / m[k]; un[b] += g0 * q; ud[b] += g0; un[b + 1] += g1 * q; ud[b + 1] += g1; }
         for (let b = 0; b < POLY_BANDS; b++) for (let i = 0; i < T; i++) if (t.w[i]) { nn[so + b * T + i] += g * un[b] * t.w[i]; nd[so + b * T + i] += g * ud[b] * t.w[i]; }
@@ -147,7 +168,7 @@ export function buildPoly(x: Float32Array, side: number, notes: PolyPlayed[], ce
     model();
     let cost = 0;
     for (let f = 0; f < F; f++) for (let k = 2; k < bins; k++) { const v = V[f][k] + 1e-7, m = M[f][k]; cost += v * Math.log(v / m) - v + m; }
-    return { tone, partial, noise, gain, cost };
+    return { tone, partial, noise, gain, pump, cost };
   };
   // How long it rings, on a few rounds each; then the best one to the end.
   let pick = RINGS[0], state: ReturnType<typeof solve> | null = null;
@@ -165,7 +186,7 @@ export function buildPoly(x: Float32Array, side: number, notes: PolyPlayed[], ce
   const recipes = loud.map((x, r): PolyRecipe | null => {
     if (!x.all) return null;
     const rows = (a: Float64Array) => Array.from({ length: POLY_BANDS }, (_, b) => Array.from({ length: T }, (_, i) => r3(a[r * S + b * T + i] / x.peak)));
-    return { v: 1, tone: rows(s.tone), partial: [...s.partial.subarray(r * POLY_H, (r + 1) * POLY_H)].map(r3), noise: rows(s.noise), ring: pick, width: Math.round(Math.min(1, side) * 100) / 100, cents: Math.round(cents), level: Math.max(-40, Math.round(200 * Math.log10(x.all / top1)) / 10) };
+    return { v: 1, tone: rows(s.tone), partial: [...s.partial.subarray(r * POLY_H, (r + 1) * POLY_H)].map(r3), noise: rows(s.noise), ring: pick, width: Math.round(Math.min(1, side) * 100) / 100, ...(Math.min(...s.pump) < 0.8 ? { pump: [...s.pump].map(r3) } : {}), cents: Math.round(cents), level: Math.max(-40, Math.round(200 * Math.log10(x.all / top1)) / 10) };
   });
   return { recipes, vels };
 }
@@ -176,7 +197,8 @@ export function parsePoly(v: unknown): PolyRecipe | null {
   const o = (v ?? {}) as Record<string, unknown>, tone = grid(o.tone), noise = grid(o.noise), ok = (x: unknown, lo: number, hi: number): x is number => typeof x === "number" && x >= lo && x <= hi;
   if (o.v !== 1 || !tone || !noise || !Array.isArray(o.partial) || o.partial.length !== POLY_H || !o.partial.every((x) => ok(x, 0, 4))) return null;
   if (!ok(o.ring, 0.01, 5) || !ok(o.width, 0, 1) || !ok(o.cents, -100, 100) || !ok(o.level, -40, 0)) return null;
-  return { v: 1, tone, partial: o.partial as number[], noise, ring: o.ring, width: o.width, cents: o.cents, level: o.level };
+  if (o.pump !== undefined && (!Array.isArray(o.pump) || o.pump.length !== POLY_PUMP || !o.pump.every((x) => ok(x, 0, 1)))) return null;
+  return { v: 1, tone, partial: o.partial as number[], noise, ...(o.pump ? { pump: o.pump as number[] } : {}), ring: o.ring, width: o.width, cents: o.cents, level: o.level };
 }
 
 /** One pitch as a one-shot at 44.1 kHz, `holdS` long: its level past 1.5 s stays as it was then. */

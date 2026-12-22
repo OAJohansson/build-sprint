@@ -44,3 +44,17 @@ export function loopDistance(a: Float32Array[], b: Float32Array[]): number {
   }
   return w ? d / w : 0;
 }
+
+/** Where two loops differ, for finding out why: per band and per slice of time, `b` minus `a` (dB, as heard),
+ *  the size of the difference, and the band's share of the loop's weight. Numbers only. */
+export function loopMiss(a: Float32Array[], b: Float32Array[], slices: number) {
+  const n = Math.min(a.length, b.length), loud = (f: Float32Array[]) => { let e = 0; for (let i = 0; i < n; i++) for (let k = 0; k < BANDS; k++) e += Math.pow(10, (f[i][k] + EAR[k]) / 10); return 10 * Math.log10(e / Math.max(1, n) + 1e-12); };
+  const la = loud(a), lb = loud(b), row = (m: number) => Array.from({ length: m }, () => [0, 0, 0]), bands = row(BANDS), time = row(slices);
+  for (let i = 0; i < n; i++) for (let k = 0; k < BANDS; k++) {
+    const p = Math.max(-36, a[i][k] + EAR[k] - la), q = Math.max(-36, b[i][k] + EAR[k] - lb), g = Math.max(p, q) + 36;
+    for (const c of [bands[k], time[Math.floor((i * slices) / n)]]) { c[0] += g * Math.min(30, Math.abs(p - q)); c[1] += g * (q - p); c[2] += g; }
+  }
+  const all = bands.reduce((s, c) => s + c[2], 0) || 1, r = (v: number) => Math.round(v * 10) / 10;
+  const say = (c: number[]) => ({ d: r(c[0] / (c[2] || 1)), sign: r(c[1] / (c[2] || 1)), pct: Math.round((100 * c[2]) / all) });
+  return { bands: bands.map((c, k) => ({ hz: Math.round(LO * Math.pow(HI / LO, (k + 0.5) / BANDS)), ...say(c) })), time: time.map(say) };
+}

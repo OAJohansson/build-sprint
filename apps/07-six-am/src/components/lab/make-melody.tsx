@@ -17,6 +17,7 @@ import { gridOf, gridsFromSaved, leadNoteMatch, leadNotesOf, leadRows, placeNote
 import { scalePitchClasses, pitchClass, usesFlats } from "@/lib/synths/theory";
 import { chordEventNotes, exactPattern, moveHitTo, timingMatch, addHit, cardsFor, chordPcs, editsFromSaved, foldChordNames, heldHits, hitsOf, keyChords, moveHit, normalChord, notesMatch, parseChord, sameHits, shortHits, unsureCells, withEdits, type CellEdit, type Edits, type Hit } from "@/lib/make/chords-mine";
 import { isMelodySound, melodyNoun, saveAction, soundId, suggestMelodyName, suggestMelodyTags, type MelodySound } from "@/lib/make/library";
+import type { LayerOut } from "@/lib/make/all";
 import { loopScore } from "@/lib/make/heard";
 import type { PolyRecipe } from "@/lib/make/built-poly";
 import { builtPolyId, isBuiltPoly, polyRecipe, registerPoly, MELODY_ROWS, MELODY_ROW_NAMES, POLY_KNOBS, POLY_KNOB_SPECS, ROW_DEFAULT, clampPolyMacros, kindOf, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, polyMoves, polySuggestLine, presetId, type MelodyPresetId, type MelodyRow, type PolyMacros } from "@/lib/make/poly-synth";
@@ -46,7 +47,7 @@ const fresh = (p: MelodyPresetId): Sound => ({ preset: p, macros: clampPolyMacro
 const perRow = <T,>(f: (r: MelodyRow) => T) => Object.fromEntries(MELODY_ROWS.map((r) => [r, f(r)])) as Record<MelodyRow, T>;
 const TEAL = "#23b3a5";
 
-export type MelodyOpts = { tr: RefObject<LabTransport | null>; active: boolean; loop: LoopState | null; bpm: number; keyName: string; scale: string; code: string; title: string; url: string; fromBar?: number | null };
+export type MelodyOpts = { tr: RefObject<LabTransport | null>; active: boolean; /** Read, build and render this layer for the "All" view while another one plays (make-all.tsx). */ prepare?: boolean; loop: LoopState | null; bpm: number; keyName: string; scale: string; code: string; title: string; url: string; fromBar?: number | null };
 /** Slice 2 (K5): the closest chord name for the owner's own notes (the reader's ranking, in the key), and whether they are exactly that chord. */
 function closestChord(notes: number[], key?: { key: string; scale: Scale }): { name: string; exact: boolean } | null {
   if (!notes.length) return null;
@@ -109,6 +110,9 @@ export function useMelody(o: MelodyOpts) {
   const [hearS, setHear] = useState<{ cell: number; what: string } | null>(null);
   const [state, setState] = useState<{ loopKey: string; state: ReadState; error?: string } | null>(null);
   const [anywayS, setAnyway] = useState<{ loopKey: string | null; rows: MelodyRow[] }>({ loopKey: null, rows: [] });
+  const [buildDoneFor, setBuildDoneFor] = useState<string | null>(null);
+  const run = o.active || !!o.prepare, [out, setOut] = useState<LayerOut | null>(null), activeRef = useRef(o.active);
+  useEffect(() => { activeRef.current = o.active; }, [o.active]);
   const [ab, setAb] = useState<"a" | "b">("a");
   const [bed, setBed] = useState(true); // P7: the original drums under both A and B
   const [mineS, setMine] = useState<{ key: string; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; distance: number | null; ms: number } | null>(null);
@@ -232,30 +236,31 @@ export function useMelody(o: MelodyOpts) {
     }, (e) => { leadL.fill(0); leadR.fill(0); setState({ loopKey: key, state: "error", error: `Make couldn't read the chords: ${e instanceof Error ? e.message : String(e)}` }); });
   }, [o.bpm, o.keyName, scale, tr, suggest]);
   useEffect(() => {
-    if (!o.active || !loopKey || readFor === loopKey) return;
+    if (!run || !loopKey || readFor === loopKey) return;
     const t = setTimeout(() => startRead(loopKey), 0);
     return () => clearTimeout(t);
-  }, [o.active, loopKey, readFor, startRead]);
+  }, [run, loopKey, readFor, startRead]);
 
   // Mine: the rows rendered together on every change (debounced), swapped in, in sync.
   useEffect(() => {
-    if (!o.active || !read || !mineKeyNow || (mineKeyNow === mineS?.key && tr.current?.mineOwner === "melody")) return;
+    if (!run || !read || !mineKeyNow || (mineKeyNow === mineS?.key && (o.active ? tr.current?.mineOwner === "melody" : out?.key === mineKeyNow))) return;
     const t = setTimeout(() => {
       const rowSounds: Record<MelodyRow, MelodyRowSound> = perRow((r) => ({ ...sounds[r], on: on[r] }));
       cl().melodyRender({ reading: read.d, sounds: rowSounds, targets: read.targets, bpm: o.bpm, rate: read.rate, samples: read.samples, levelDb: read.levelDb, lufs: read.lufs, built: Object.fromEntries(MELODY_ROWS.flatMap((r) => { const x = polyRecipe(sounds[r].preset); return x ? [[sounds[r].preset, x]] : []; })), heard: built?.heard ?? null }).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== read.loopKey) return;
-        tr.current?.setMine(res, "melody");
+        setOut({ key: mineKeyNow, loopKey: read.loopKey, left: res.left, right: res.right, rate: res.rate });
+        if (activeRef.current) tr.current?.setMine(res, "melody");
         setMine({ key: mineKeyNow, rowCloseness: res.rowCloseness, gainDb: res.gainDb, rowGainsDb: res.rowGainsDb, distance: res.distance ?? null, ms: res.ms });
       }, (e) => console.warn("[make] melody render failed", e));
     }, 80);
     return () => clearTimeout(t);
-  }, [o.active, read, mineKeyNow, mineS?.key, sounds, on, o.bpm, tr, built]);
+  }, [run, o.active, out?.key, read, mineKeyNow, mineS?.key, sounds, on, o.bpm, tr, built]);
 
   // Once the chords and the lead are read, their sounds are built from a copy of the part (zeroed in the worker, C2);
   // the nearer of the built sound and the usual ones is what Mine starts with.
   const leadDone = leadState === "ready" || leadState === "error";
   useEffect(() => {
-    if (!o.active || !loopKey || !readPlain || !leadDone || triedFor.current === loopKey) return;
+    if (!run || !loopKey || !readPlain || !leadDone || triedFor.current === loopKey) return;
     const held = tr.current?.loopPart(2);
     if (!held) return;
     triedFor.current = loopKey;
@@ -272,6 +277,7 @@ export function useMelody(o: MelodyOpts) {
           reading.rows[r].notes.forEach((n, i) => { const v = res.vels[r][i]; if (v === undefined) return; by.set(velKey(n), v); const at = velKey({ t: n.t }); by.set(at, Math.max(by.get(at) ?? 0, v)); });
           return by;
         });
+        if (res.miss) console.debug("[make] melody miss", JSON.stringify(res.miss));
         console.info(`[make] melody built in ${res.ms} ms: distance ${res.distance}; usual sounds ${res.library.map((x) => `${x.kind} ${x.distance}`).join(", ")}`);
         setBuilt({ loopKey, ids, recipes, vels, heard: res.heard, distance: res.distance, library: res.library });
         const near = res.library[0], mineBuilt = res.distance !== null && (!near || res.distance <= near.distance);
@@ -283,11 +289,12 @@ export function useMelody(o: MelodyOpts) {
       } catch (e) {
         console.warn("[make] building the melody failed", e);
       } finally {
+        setBuildDoneFor(loopKey);
         setBuildingFor(null);
       }
     };
     void go();
-  }, [o.active, loopKey, readPlain, leadDone, on, o.bpm, tr]);
+  }, [run, loopKey, readPlain, leadDone, on, o.bpm, tr]);
 
   useEffect(() => {
     if (!o.code || !o.url) return;
@@ -356,11 +363,12 @@ export function useMelody(o: MelodyOpts) {
     return row === "chords" && mineChords ? { ...f, chords: foldChordNames(mineChords.cells, f.bars, edits) } : f;
   };
   const save = async (row: MelodyRow = open, nameOverride?: string) => {
-    if (!read || !scale || !o.keyName) return;
+    if (!read || !scale || !o.keyName) return null;
     const snd = sounds[row], id = sidOf(row), lr = last[row];
     const nm = (nameOverride ?? (row === open ? nameNow : suggestMelodyName(snd.preset, snd.macros, o.title))).trim();
     const act = saveAction({ sound: id, name: nm }, lr);
-    if (act.kind === "none" || !on[row]) return;
+    if (!on[row]) return null;
+    if (act.kind === "none") return lr?.id ?? null;
     setSaveState({ state: "saving" });
     try {
       const api = mentorApi(o.code);
@@ -374,8 +382,10 @@ export function useMelody(o: MelodyOpts) {
       setNames((n) => ({ ...n, [row]: res.name }));
       if (isMelodySound(res)) setMySounds((xs) => [res as MelodySound, ...xs.filter((x) => x.id !== res.id)]);
       setSaveState({ state: "idle" });
+      return res.id;
     } catch (e) {
       setSaveState({ state: "error", text: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
+      return null;
     }
   };
 
@@ -612,10 +622,11 @@ export function useMelody(o: MelodyOpts) {
     chords: chordsView, openChord, pickChord, tapCard, tapTrack, setAll, setMore, chordsDebug, plantChord,
     setPiano, toggleNote, hitOp, presetHits, resetCell,
     lead: leadView, leadState, openLead, closeLead, placeLead, selectLead: (k: number | null) => setLeadSel(k), stretchLead, removeLead, resetLead, setOutside, leadDebug, plantLeadNote,
-    built, building: !!buildingFor && buildingFor === loopKey,
+    buildDone: !!loopKey && buildDoneFor === loopKey, built, building: !!buildingFor && buildingFor === loopKey,
     open, setOpen, rows, sounds, setPreset, setKnob, ticks, suggesting, read, readState, readError: state?.error ?? null, on, anyway, playAnyway, backToOff,
     suggestNow: (row: MelodyRow) => { if (read) void suggest(read, row, sounds[row], ticks[row]?.macros ?? null); },
     suggestedNow: perRow((r) => !!ticks[r] && ticks[r]!.for === soundId(sounds[r].preset, sounds[r].macros)),
+    out: out && out.loopKey === loopKey ? out : null,
     ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, rowCloseness,
     /** M-F3: no row is on in Mine (every row off as doubtful): B would play silence. */
     allOff: !!read && !MELODY_ROWS.some((r) => on[r]),

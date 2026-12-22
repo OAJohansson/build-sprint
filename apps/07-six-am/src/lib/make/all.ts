@@ -1,0 +1,55 @@
+// Every layer of Mine together, and laid out over the whole song (night plan, step 8). Pure.
+import { REBUILD_LANES, fillSlot, partFits, slotHint, slotState, type RebuildSection } from "@/lib/rebuild";
+import { legacyTrack } from "@/lib/studio-lanes";
+import { newId, type Doc } from "@/lib/timeline";
+import { fxRowOf, isFxPreset } from "./fx-synth";
+import { libLoopFrom } from "./lib-loop";
+import type { LibrarySound } from "./library";
+
+/** One layer as Make last rendered it, for the loop it was read from. `gainDb` puts it back at its own level. */
+export type LayerOut = { key: string; loopKey: string; left: Float32Array; right: Float32Array; rate: number; gainDb?: number };
+
+export function mixLayers(xs: { left: Float32Array; right: Float32Array; gainDb?: number }[], samples: number): { left: Float32Array; right: Float32Array } {
+  const left = new Float32Array(samples), right = new Float32Array(samples);
+  for (const x of xs) {
+    const g = Math.pow(10, (x.gainDb ?? 0) / 20), n = Math.min(samples, x.left.length);
+    for (let i = 0; i < n; i++) { left[i] += g * x.left[i]; right[i] += g * x.right[i]; }
+  }
+  return { left, right };
+}
+
+/** The lane whose hint says whether an unmeasured lane has anything to play. */
+const FOLLOWS: Record<string, string> = { claps: "kick", perc: "hats", pads: "chords", lead: "chords" };
+const wanted = (sec: RebuildSection, lane: string) => (slotHint(sec, lane) ?? (FOLLOWS[lane] ? slotHint(sec, FOLLOWS[lane]) : null)) === "has";
+
+/** An effect sits where a drop starts: the riser ends there, the hit and the fall begin there. */
+function placeFx(doc: Doc, part: LibrarySound): Doc {
+  const secs = doc.rebuild?.sections ?? [];
+  let out = doc;
+  secs.forEach((sec, i) => {
+    if (i === 0 || !/^Drop/i.test(sec.name)) return;
+    const riser = isFxPreset(part.preset) && fxRowOf(part.preset) === "riser", at = riser ? i - 1 : i, host = secs[at], bars = Math.min(part.pattern.bars, host.bars);
+    if (slotState(out, at, "fx").state !== "empty") return;
+    const sounds = out.sounds ?? [], have = sounds.find((x) => x.source === "lib" && x.libId === part.id && x.type === "fx"), loop = have ?? libLoopFrom(part, "fx");
+    if (!have && sounds.length >= 64) return;
+    out = { ...out, sounds: have ? sounds : [...sounds, loop], regions: [...out.regions, { id: newId(), loopId: loop.id, track: legacyTrack("fx"), lane: "fx", start: riser ? sec.start - bars : sec.start, length: bars }] };
+  });
+  return out;
+}
+
+/** The built parts over the whole song: each in the sections where the map hears its layer. A slot that is
+ *  already filled, or left empty on purpose, is never touched. */
+// shortcut: one part per lane, so an open hat beside a closed one is saved but not laid out; add a lane if it's missed.
+export function layOut(doc: Doc, parts: LibrarySound[]): { doc: Doc; filled: number } {
+  const before = doc.regions.length;
+  let out = doc;
+  for (const part of parts) {
+    if (isFxPreset(part.preset)) { out = placeFx(out, part); continue; }
+    const lane = REBUILD_LANES.find((l) => l.type !== "pads" && partFits(part, l.id)) ?? REBUILD_LANES.find((l) => partFits(part, l.id));
+    if (!lane) continue;
+    (out.rebuild?.sections ?? []).forEach((sec, i) => {
+      if (wanted(sec, lane.id) && slotState(out, i, lane.id).state === "empty") out = fillSlot(out, i, lane.id, part) ?? out;
+    });
+  }
+  return { doc: out, filled: out.regions.length - before };
+}

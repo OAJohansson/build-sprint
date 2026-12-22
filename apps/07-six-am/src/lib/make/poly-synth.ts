@@ -235,6 +235,12 @@ export function renderPoly(id: MelodyPresetId, macros: PolyMacros, notes: PolyNo
       left[q] += outs[0] * env * g; right[q] += outs[1] * env * g;
     }
   }
+  // The song ducks its chords under the kick: the same dip, beat by beat.
+  const pump = polyRecipe(id)?.pump;
+  if (pump) for (let i = 0; i < n; i++) {
+    const x = ((((i / rate) * o.bpm) / 60) % 1) * pump.length - 0.5 + pump.length, a = Math.floor(x), g = pump[a % pump.length] + (pump[(a + 1) % pump.length] - pump[a % pump.length]) * (x - a);
+    left[i] *= g; right[i] *= g;
+  }
   space(left, right, m.space, p.roomFb, rate, wrap);
   return { left, right, rate };
 }

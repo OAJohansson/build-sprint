@@ -17,6 +17,7 @@ import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { Knob } from "@/components/ui/knob";
 import { JumpBars, Playhead, cap, useShort } from "./make-drums";
 import { InHead } from "./ab-slot";
+import type { LayerOut } from "@/lib/make/all";
 import s from "./lab.module.css";
 
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
@@ -29,7 +30,7 @@ const perRow = <T,>(f: (r: FxRow) => T) => Object.fromEntries(FX_ROWS.map((r) =>
 const CREAM = "#cdbfa8";
 
 export type FxOpts = {
-  tr: RefObject<LabTransport | null>; active: boolean; loop: LoopState | null; bpm: number; keyName: string; scale: string; code: string; title: string; url: string;
+  tr: RefObject<LabTransport | null>; active: boolean; /** Read, build and render this layer for the "All" view while another one plays (make-all.tsx). */ prepare?: boolean; loop: LoopState | null; bpm: number; keyName: string; scale: string; code: string; title: string; url: string;
   /** The loop's first bar (1-based) and its length in bars, and the map's section starts (1-based). */
   from: number | null; loopBars: number | null; sectionStarts: number[];
 };
@@ -43,6 +44,8 @@ export function useFx(o: FxOpts) {
   const loopKey = loopKeyOf(o.loop);
   const scale = o.scale === "major" || o.scale === "minor" ? o.scale : null;
 
+  const run = o.active || !!o.prepare, [out, setOut] = useState<LayerOut | null>(null), activeRef = useRef(o.active);
+  useEffect(() => { activeRef.current = o.active; }, [o.active]);
   const [open, setOpen] = useState<FxRow>("riser");
   const [sounds, setSounds] = useState<Record<FxRow, Sound>>(() => perRow((r) => fresh(FX_ROW_DEFAULT[r])));
   const [readS, setReadS] = useState<Read | null>(null);
@@ -58,7 +61,7 @@ export function useFx(o: FxOpts) {
   const read = readS && readS.loopKey === loopKey ? readS : null;
   const readState: ReadState = state && state.loopKey === loopKey ? state.state : "idle";
   const plan: FxPlan | null = useMemo(() => (o.from !== null && o.loopBars ? fxPlan(o.from, o.loopBars, o.sectionStarts, perRow((r) => sounds[r].macros)) : null), [o.from, o.loopBars, o.sectionStarts, sounds]);
-  const mineKeyNow = read && plan ? `${read.loopKey}|${bed ? 1 : 0}|${FX_ROWS.map((r) => `${sounds[r].preset}:${FX_KNOBS[r].map((k) => (sounds[r].macros[k] ?? 0).toFixed(3)).join(",")}`).join("|")}` : null;
+  const mineKeyNow = read && plan ? `${read.loopKey}|${o.prepare ? "heard" : ""}${bed ? 1 : 0}|${FX_ROWS.map((r) => `${sounds[r].preset}:${FX_KNOBS[r].map((k) => (sounds[r].macros[k] ?? 0).toFixed(3)).join(",")}`).join("|")}` : null;
   const mine = mineS && read && mineS.key.startsWith(`${read.loopKey}|`) ? mineS : null;
 
   // Measure the drop once its loop is in memory: copies of its parts go to the worker, which zeroes them (C2).
@@ -84,14 +87,15 @@ export function useFx(o: FxOpts) {
     }, (e) => setState({ loopKey: key, state: "error", error: `Make couldn't measure the drop: ${e instanceof Error ? e.message : String(e)}` }));
   }, [o.bpm, o.from, o.loopBars, o.sectionStarts, tr]);
   useEffect(() => {
-    if (!o.active || !loopKey || readFor === loopKey) return;
+    if (!run || !loopKey || readFor === loopKey) return;
     const t = setTimeout(() => startRead(loopKey), 0);
     return () => clearTimeout(t);
-  }, [o.active, loopKey, readFor, startRead]);
+  }, [run, loopKey, readFor, startRead]);
 
   // Mine: my FX at their places, turned down with the parts so B is as loud as A.
   useEffect(() => {
-    if (!o.active || !read || !plan || !mineKeyNow || (mineKeyNow === mineS?.key && tr.current?.mineOwner === "fx")) return;
+    if (!run || !read || !plan || !mineKeyNow || (mineKeyNow === mineS?.key && (o.active ? tr.current?.mineOwner === "fx" : out?.key === mineKeyNow))) return;
+    const only = !!o.prepare; // beside the other layers, only the effects the song has
     const t = setTimeout(() => {
       const lv = bed ? read.level.bed : read.level.noBed;
       // FX-R3: a copy of exactly the parts heard under B (the drums only with the bed), so B is matched on
@@ -102,14 +106,15 @@ export function useFx(o: FxOpts) {
         mixL = new Float32Array(read.samples); mixR = new Float32Array(read.samples);
         parts.forEach((p, i) => { if (i === 0 && !bed) return; for (let j = 0; j < read.samples; j++) { mixL![j] += p!.left[j]; mixR![j] += p!.right[j]; } });
       }
-      cl().fxRender({ plan, sounds: perRow((r) => { const x = fxRecipe(sounds[r].preset); return { ...sounds[r], on: true, ...(x ? { levelDb: read.level.bed.rmsDb + x.level } : {}) }; }), built: FX_ROWS.flatMap((r) => fxRecipe(sounds[r].preset) ?? []), rootMidi: rootMidiOf(o.keyName || "A"), bpm: o.bpm, rate: read.rate, samples: read.samples, mixRmsDb: lv.rmsDb, blocksA: lv.blocks, mixL, mixR }).then(({ res, stale }) => {
+      cl().fxRender({ plan, sounds: perRow((r) => { const x = fxRecipe(sounds[r].preset); return { ...sounds[r], on: !only || !!x, ...(x ? { levelDb: read.level.bed.rmsDb + x.level } : {}) }; }), built: FX_ROWS.flatMap((r) => fxRecipe(sounds[r].preset) ?? []), rootMidi: rootMidiOf(o.keyName || "A"), bpm: o.bpm, rate: read.rate, samples: read.samples, mixRmsDb: lv.rmsDb, blocksA: lv.blocks, mixL, mixR }).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== read.loopKey) return;
-        tr.current?.setMine(res, "fx");
+        setOut({ key: mineKeyNow, loopKey: read.loopKey, left: res.left, right: res.right, rate: res.rate, gainDb: -res.partsDb });
+        if (activeRef.current) tr.current?.setMine(res, "fx");
         setMine({ key: mineKeyNow, partsDb: res.partsDb, ms: res.ms });
       }, (e) => console.warn("[make] fx render failed", e));
     }, 80);
     return () => clearTimeout(t);
-  }, [o.active, read, plan, mineKeyNow, mineS?.key, sounds, bed, o.bpm, o.keyName, tr]);
+  }, [run, o.active, o.prepare, out?.key, read, plan, mineKeyNow, mineS?.key, sounds, bed, o.bpm, o.keyName, tr]);
 
   useEffect(() => {
     if (!o.code || !o.url) return;
@@ -145,11 +150,11 @@ export function useFx(o: FxOpts) {
   /** U12-1: an FX pass is pitched to the key's root; without a key Save rests and says why. */
   const saveWhy = read && (!scale || !o.keyName) ? "can't save: Six AM found no key in this song, and a saved riser or fall needs one to play in a track's key" : null;
   const save = async (row: FxRow = open, nameOverride?: string) => {
-    if (!scale || !o.keyName) return;
+    if (!scale || !o.keyName) return null;
     const snd = sounds[row], id = soundId(snd.preset, snd.macros), lr = last[row];
     const nm = (nameOverride ?? (row === open ? nameNow : suggestFxName(snd.preset, snd.macros, o.title))).trim();
     const act = saveAction({ sound: id, name: nm }, lr);
-    if (act.kind === "none") return;
+    if (act.kind === "none") return lr?.id ?? null;
     setSaveState({ state: "saving" });
     try {
       const api = mentorApi(o.code), bars = fxPassBars(snd.preset, snd.macros);
@@ -163,8 +168,10 @@ export function useFx(o: FxOpts) {
       setNames((n) => ({ ...n, [row]: res.name }));
       if (isFxSound(res)) setMySounds((xs) => [res as FxSound, ...xs.filter((x) => x.id !== res.id)]);
       setSaveState({ state: "idle" });
+      return res.id;
     } catch (e) {
       setSaveState({ state: "error", text: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
+      return null;
     }
   };
 
@@ -172,6 +179,7 @@ export function useFx(o: FxOpts) {
   return {
     open, setOpen, sounds, setPreset, tryTypical, setKnob, ticks, read, readState, readError: state?.error ?? null, plan,
     measures: read?.measures ?? null, loopBars: o.loopBars,
+    out: out && out.loopKey === loopKey ? out : null,
     ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, partsDb: mine?.partsDb ?? 0,
     mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, saveWhy, savedRows,
     saved: { state: saveState.state, text: saveState.text, savedAs: lastRow && lastRow.sound === sid ? lastRow.name : null, action: action.kind },

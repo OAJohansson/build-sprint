@@ -42,10 +42,13 @@ import { MELODY_ON } from "@/lib/make/melody-reader";
 import { MakeClient } from "@/lib/make/make-client";
 import { chordsReport, type ChordsReader, type ChordsReport } from "@/lib/make/chords-read";
 import { useFx, type FxModel } from "./make-fx";
-import type { FxKnobId, FxPresetId, FxRow } from "@/lib/make/fx-synth";
+import { useAll, type AllId, type AllModel } from "./make-all";
+import { FX_ROWS, fxPreset, isBuiltFx, type FxKnobId, type FxPresetId, type FxRow } from "@/lib/make/fx-synth";
+import { P7_ROW_NAMES } from "@/lib/make/kit-p7";
+import { MELODY_ROWS, MELODY_ROW_NAMES } from "@/lib/make/poly-synth";
 import type { MelodyPresetId, MelodyRow, PolyKnobId } from "@/lib/make/poly-synth";
 import type { DrumKnobId, DrumRow, DrumSoundId } from "@/lib/make/drum-synth";
-import type { MacroId, MakePresetId } from "@/lib/make/presets";
+import { bassPreset, type MacroId, type MakePresetId } from "@/lib/make/presets";
 import s from "./lab.module.css";
 
 /** Phase 7 (R8c, L273f): what Make plays, for graders: the picked sound per row, each row's pattern, the play position (names and numbers only). */
@@ -81,6 +84,7 @@ export type SixamMakeHook = {
 declare global {
   interface Window { __sixamMake?: SixamMakeHook; __sixamLab?: { state: () => TransportState | null; heardMs: () => number; bar: () => number; hear: () => Hear; levels: () => number[]; barLevels: () => (number | null)[][]; mineLevel: () => number; make: () => ReturnType<MakeModel["debug"]> | null; setLoop: (startMs: number, endMs: number) => void; weight: () => ReturnType<LabTransport["weight"]>; capture: (onsets: number[]) => ReturnType<LabTransport["capture"]>;
     /** Phase 5 graders: the Make family, the drums' state and actions, A/B levels and the drums closeness (numbers only). */
+    all: () => ReturnType<AllModel["debug"]> | null; allAb: (x: "a" | "b") => void; allMute: (id: AllId) => void; layOut: () => Promise<void> | undefined;
     family: () => Family; setFamily: (f: Exclude<Family, "vocals">) => void; drums: () => ReturnType<DrumsModel["debug"]> | null;
     drumsDo: { open: (row: MakeRow | DrumRow) => void; preset: (row: MakeRow | DrumRow, id: DrumSoundId) => void; knob: (row: MakeRow | DrumRow, id: DrumKnobId, v: number) => void; suggest: (row: MakeRow | DrumRow) => void; ab: (x: "a" | "b") => void; bed: (on: boolean) => void; playAnyway: (row: MakeRow | DrumRow) => void; save: (row: MakeRow | DrumRow, name?: string) => Promise<void>;
       /** L318: Whole kit on (A all the drums, B all your rows) or off (each side the open row). */
@@ -189,9 +193,10 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     const f = start?.make ?? null;
     return f === "drums" ? "drums" : f === "melody" ? "other" : "bass";
   }); // T87: the last part heard "only"
-  const [fxPicked, setFxPicked] = useState(() => start?.make === "fx");
-  const family: Family = fxPicked ? "fx" : familyOf(focus);
-  const familyRef = useRef(family);
+  // FX and All have no part of their own. Make opens on All until a layer or a part is picked.
+  const [extra, setExtra] = useState<"fx" | "all" | null>(() => (start?.make === "fx" ? "fx" : !start?.make || start.make === "all" ? "all" : null));
+  const family: Family = extra ?? familyOf(focus);
+  const familyRef = useRef(family), allRef = useRef<AllModel | null>(null);
   useEffect(() => { familyRef.current = family; }, [family]);
   const [mode, setMode] = useState<Mode>(() => (start?.mode === "make" ? "make" : "listen"));
   const [problem, setProblem] = useState<string | null>(null);
@@ -218,9 +223,9 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     keyRef.current = k && (sc === "major" || sc === "minor") ? { key: k, scale: sc } : undefined;
   });
   const onFamily = useCallback((f: Exclude<Family, "vocals">) => {
-    setFxPicked(f === "fx");
+    setExtra(f === "fx" || f === "all" ? f : null);
     // FX-F1: FX live in the "other" part: a question asked in FX is about that, not the last part heard.
-    setFocus(f === "fx" ? "other" : FAMILY_PART[f]);
+    if (f !== "all") setFocus(f === "fx" ? "other" : FAMILY_PART[f]);
     const url = new URL(location.href);
     url.searchParams.set("make", f);
     history.replaceState(null, "", url);
@@ -278,6 +283,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
       return { ...chordsReport(res.chords, res.lead, res.ms), loop: { startMs: held.startMs, endMs: held.endMs }, levelDb: Math.round(res.levelDb * 100) / 100, lufs: Math.round(res.lufs * 100) / 100 };
     };
     window.__sixamLab = { state: () => tr.current?.state ?? null, heardMs: () => t.heardMs(), bar: () => msToBar(t.heardMs(), bpm, origin), hear: () => hearRef.current, levels: () => t.partLevels(), barLevels: () => t.levels(), mineLevel: () => t.mineLevel(), make: () => makeRef.current?.debug() ?? null, setLoop: (startMs: number, endMs: number) => t.setLoop({ startMs, endMs }), weight: () => t.weight(), capture: (onsets: number[]) => t.capture(onsets),
+      all: () => allRef.current?.debug() ?? null, allAb: (x) => allRef.current?.setAb(x), allMute: (id) => allRef.current?.toggle(id), layOut: () => allRef.current?.layOut(),
       family: () => familyRef.current, setFamily: (f) => onFamilyRef.current(f), drums: () => drumsRef.current?.debug() ?? null,
       drumsDo: {
         open: (row) => drumsRef.current?.setOpen(asMakeRow(row)), preset: (row, id) => drumsRef.current?.setPreset(asMakeRow(row), id), knob: (row, id, v) => drumsRef.current?.setKnob(asMakeRow(row), id, v),
@@ -409,27 +415,50 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
 
   // S3 Make: the same transport, the same loop; Make's own state survives the switch (T87).
   const title = analysis?.title || map.title || "Untitled";
+  // All: the layers build one after another, so the computer has one thing to do at a time.
+  const allOn = mode === "make" && family === "all";
   const make = useMake({
     // Phase 5: the bass's Make runs only while the bass is the family (Mine is one buffer).
-    tr, active: mode === "make" && family === "bass", focus, loop: ts?.loop ?? null, bpm, code, title, url: map.id,
+    tr, active: mode === "make" && family === "bass", prepare: allOn, focus, loop: ts?.loop ?? null, bpm, code, title, url: map.id,
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "",
   });
   useEffect(() => { makeRef.current = make; });
+  const bassState = make.readState === "nonotes" || make.readState === "error" ? "none" as const : make.out && !make.building ? "ready" as const : "working" as const;
   const drums = useDrums({
-    tr, active: mode === "make" && family === "drums", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
+    tr, active: mode === "make" && family === "drums", prepare: allOn && bassState !== "working", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "", split: ts?.drums ?? null,
   });
   const loopBarsNow = ts?.loop ? { from: Math.round(msToBar(ts.loop.startMs, bpm, origin)), bars: Math.max(1, Math.round(msToBar(ts.loop.endMs, bpm, origin)) - Math.round(msToBar(ts.loop.startMs, bpm, origin))) } : null;
+  const splitting = ts?.drums?.state === "model" || ts?.drums?.state === "splitting";
+  const drumsState = drums.readState === "nohits" || drums.readState === "error" ? "none" as const : drums.out && !drums.building && !splitting ? "ready" as const : "working" as const;
   const melody = useMelody({
-    tr, active: MELODY_ON && mode === "make" && family === "melody", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
+    tr, active: MELODY_ON && mode === "make" && family === "melody", prepare: allOn && bassState !== "working" && drumsState !== "working", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "", fromBar: loopBarsNow?.from ?? null,
   });
+  const melodyState = melody.readState === "nonotes" || melody.readState === "error" ? "none" as const : melody.out && melody.buildDone ? "ready" as const : "working" as const;
   const sectionStarts = useMemo(() => sections.map((x) => x.from), [sections]);
   const fx = useFx({
-    tr, active: mode === "make" && family === "fx", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
+    tr, active: mode === "make" && family === "fx", prepare: allOn && bassState !== "working" && drumsState !== "working" && melodyState !== "working", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "",
     from: loopBarsNow?.from ?? null, loopBars: loopBarsNow?.bars ?? null, sectionStarts,
   });
+  const fxHeard = FX_ROWS.filter((r) => isBuiltFx(fx.sounds[r].preset));
+  const fxState = fx.readState === "error" || (fx.readState === "ready" && !fxHeard.length) ? "none" as const : fx.readState === "ready" && fx.out ? "ready" as const : "working" as const;
+  const drumRows = MAKE_ROWS.filter((r) => drums.on[r]), melodyRows = MELODY_ROWS.filter((r) => melody.on[r]);
+  const states = [bassState, drumsState, melodyState, fxState];
+  /** The first layer still being built works; the ones after it wait. */
+  const stateAt = (i: number) => (states[i] === "working" && states.slice(0, i).includes("working") ? "waiting" as const : states[i]);
+  const all = useAll({
+    tr, active: allOn, loop: ts?.loop ?? null, code, mapId: map.id,
+    loopKey: ts?.loop?.state === "memory" ? `${Math.round(ts.loop.startMs)}-${Math.round(ts.loop.endMs)}` : null,
+    layers: [
+      { id: "bass", name: "Bass", color: "#ef5b37", out: make.out, state: stateAt(0), note: bassState === "none" ? make.readError ?? "No bass notes heard here" : bassPreset(make.preset).name, save: async () => [await make.save()] },
+      { id: "drums", name: "Drums", color: "#f2b134", out: drums.out, state: stateAt(1), note: drumsState === "none" ? drums.readError ?? "No drums heard here" : drumRows.map((r) => P7_ROW_NAMES[r]).join(", "), save: async () => { const ids = []; for (const r of drumRows) ids.push(await drums.save(r)); return ids; } },
+      { id: "melody", name: "Melody", color: "#4db6a6", out: melody.out, state: stateAt(2), note: melodyState === "none" ? melody.readError ?? "No chords heard here" : melodyRows.map((r) => MELODY_ROW_NAMES[r]).join(", "), save: async () => { const ids = []; for (const r of melodyRows) ids.push(await melody.save(r)); return ids; } },
+      { id: "fx", name: "FX", color: "#cfc4b4", out: fx.out, state: stateAt(3), note: fxState === "none" ? fx.readError ?? "No clear effect heard here" : fxHeard.map((r) => fxPreset(fx.sounds[r].preset).name).join(", "), save: async () => { const ids = []; for (const r of fxHeard) ids.push(await fx.save(r)); return ids; } },
+    ],
+  });
+  useEffect(() => { allRef.current = all; });
   /** L322 (E8: the drums under A drowned every aid view, 0/42): picking an aid for A turns "Drums under both" off on Melody and FX; you can turn it back on. */
   const pickView = (v: AView) => {
     setAView(v);
@@ -448,13 +477,15 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
   const aidsOnKey = (mode === "listen" ? heardAidParts(hear, aid) : aidOnFor(mode === "make" && (family === "melody" || family === "fx") ? aView : "whole")).map(Number).join("");
   const aidsOn = useMemo(() => [...aidsOnKey].map((c) => c === "1"), [aidsOnKey]);
   useEffect(() => { aidsOnRef.current = aidsOn; }, [aidsOn]);
-  const mineOn = mode === "make" && ((bassOn && make.ab === "b" && make.mineReady) || (family === "drums" && drums.ab === "b" && drums.mineAny && !drums.allOff) || (MELODY_ON && family === "melody" && melody.ab === "b" && melody.mineAny && !melody.allOff) || (family === "fx" && fx.ab === "b" && fx.mineAny));
+  const mineOn = mode === "make" && ((allOn && all.ab === "b" && all.mineAny) || (bassOn && make.ab === "b" && make.mineReady) || (family === "drums" && drums.ab === "b" && drums.mineAny && !drums.allOff) || (MELODY_ON && family === "melody" && melody.ab === "b" && melody.mineAny && !melody.allOff) || (family === "fx" && fx.ab === "b" && fx.mineAny));
   useEffect(() => {
     const t = tr.current;
     if (!t) return;
     // Phase 8 (re-grade): while A plays a kick or claps row's own part, the bass under it is ducked
     // ~10 dB so a quiet kick or snare stays on top. L318: B plays that row of Mine, so it gets the same bed.
-    if (mode === "make" && family === "drums") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "drums") || (drums.bed && id === "bass")),
+    // All: A the song's own layers (the ones that are on), B everything built; the vocals under both when on.
+    if (allOn) t.setParts(PART_NAMES.map((id) => (id === "vocals" ? all.vocals : !mineOn && !all.muted.includes(id === "other" ? "melody" : id))));
+    else if (mode === "make" && family === "drums") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "drums") || (drums.bed && id === "bass")),
       !drums.wholeKit && drums.split?.state === "ready" && (drums.open === "kick" || drums.open === "clap") ? PART_NAMES.map((id) => (id === "bass" ? BASS_DUCK : 1)) : 1);
     // Slice 2 (P7): A the original "other" part, B Mine's rows, the original drums under both.
     else if (MELODY_ON && mode === "make" && family === "melody") t.setParts(PART_NAMES.map((id) => (!mineOn && id === "other") || (melody.bed && id === "drums")));
@@ -473,7 +504,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     // H3, H4: inside the "other" part, Listen plays the chosen aid's parts heard; Make's A on Melody / FX the chosen view.
     t.setAidParts(aidsOn);
     t.setMineOn(mineOn);
-  }, [hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open, drums.split?.state, drums.wholeKit, aidsOn, aidView]);
+  }, [allOn, all.vocals, all.muted, hear, phase, mode, focus, family, mineOn, bassOn, make.drums, drums.bed, melody.bed, fx.bed, fx.partsDb, drums.open, drums.split?.state, drums.wholeKit, aidsOn, aidView]);
 
   const onPlay = useCallback(() => {
     const t = tr.current;
@@ -503,7 +534,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : add ? [...cur, id] : [id];
     setHear(next.length ? { kind: "only", parts: next } : { kind: "all" });
     const part: PartName = parentOf(id) ?? (id as PartName); // a finer part's notes are its part's
-    if (!cur.includes(id)) { setFocus(part); setFxPicked(false); } // the focus part is the last part heard "only" (T87)
+    if (!cur.includes(id)) { setFocus(part); setExtra(null); } // the focus part is the last part heard "only" (T87)
     if (!cur.includes(id) && part !== focus) { setOpenBar(null); setAsking(null); } // its own dots: close the card
   }, [hear, focus]);
   const onMute = useCallback((id: LaneId) => {
@@ -623,8 +654,8 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
   }, [owned, loopHere, onOnly]);
   // Entering Make on the bass or the drums needs the loop in memory: set one on the current section if none.
   useEffect(() => {
-    if (mode === "make" && (fxPicked || focus === "bass" || focus === "drums" || focus === "other") && tr.current && !tr.current.state.loop) loopHere();
-  }, [mode, focus, fxPicked, loopHere]);
+    if (mode === "make" && (extra || focus === "bass" || focus === "drums" || focus === "other") && tr.current && !tr.current.state.loop) loopHere();
+  }, [mode, focus, extra, loopHere]);
 
   const go = (m: Mode) => {
     setMode(m);
@@ -742,7 +773,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
         </div>
       ) : (
         <AbSlot.Provider value={abSlot}>
-        <MakeRoom song={{ sections, bars, onLoop: (x) => { const t = tr.current; if (!t) return; const r = loopBars({ from: x.from, to: x.to }, x.from); t.setLoop({ startMs: barToMs(r.from, bpm, origin), endMs: barToMs(r.to, bpm, origin) }); } }} view={{ value: aView, set: pickView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
+        <MakeRoom song={{ sections, bars, onLoop: (x) => { const t = tr.current; if (!t) return; const r = loopBars({ from: x.from, to: x.to }, x.from); t.setLoop({ startMs: barToMs(r.from, bpm, origin), endMs: barToMs(r.to, bpm, origin) }); } }} view={{ value: aView, set: pickView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} all={all} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
           chords={chords} levels={levels} heardMs={heardMsFn} status={status} ready={ready} playing={!!ts?.playing}
           bar={pos.bar} turns={focusTurns} onAsk={onAsk} onRetry={onRetry} onSeek={onSeek} onJump={onJump} onLoopHere={loopHere} onBass={() => setFocus("bass")}
           busy={focusTurns.some((x) => !x.answer && !x.error)} note={usageNote} />

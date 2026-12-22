@@ -5,15 +5,15 @@
 // Studio loads my tracks (decision 0020) and autosaves; Session is one open track.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
-import { api, ApiError, type Api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { demoDoc, TRACKS, type Doc } from "@/lib/timeline";
 import type { Track, TrackSummary } from "@/lib/tracks";
 import { useLocalStorage } from "@/lib/use-local-storage";
 import { clampBpm, DEFAULT_BPM, formatBpm, TEMPO_KEY } from "@/lib/tempo";
 import { STUDIO_DRAFT_KEY, type StudioDraft } from "@/lib/mentor/studio";
 import { mentorApi, useAccessCode } from "@/lib/mentor/client";
-import { rebuildDoc, rebuildTrackId, sectionIndexAt } from "@/lib/rebuild";
-import { shortTitle } from "@/lib/make/library";
+import { sectionIndexAt } from "@/lib/rebuild";
+import { openRebuild } from "@/lib/rebuild-open";
 import { FAMILIES, colorOf, laneType, type LaneType } from "@/lib/studio-lanes";
 import v from "./lanes.module.css";
 import { parseDoc } from "@/lib/tracks";
@@ -26,7 +26,7 @@ import { SoundDrawer } from "./sound-drawer";
 import { LibDrawer } from "./lib-drawer";
 import { Library } from "./library";
 import { RebuildView } from "./rebuild-view";
-import { isOwnId, readSongData } from "@/lib/own/store";
+import { isOwnId } from "@/lib/own/store";
 import { useCompare } from "./use-compare";
 import { Logo } from "./logo";
 import { Notice, Unlock } from "./unlock";
@@ -42,31 +42,6 @@ const summary = (t: Track): TrackSummary => ({ id: t.id, name: t.name, updatedAt
 
 type Phase = { is: "loading" } | { is: "locked"; error: string | null } | { is: "problem"; text: string } | { is: "nomap" } | { is: "ready" };
 export type SaveStatus = "saved" | "saving" | "error";
-
-/** A song's rebuild: the saved one if it exists, else a new one from its map; null when the song
- *  has no map (a track with no map has no rebuild, L272). */
-async function openRebuild(client: Api, code: string, mapId: string): Promise<Track | null> {
-  const id = rebuildTrackId(mapId);
-  // Phase 8 slice 3 (H6, H7): a song you own keeps its map in this browser only. U10-5: its drum
-  // hints come from its split drum parts (songs split before drumLevels was saved carry them in song.json).
-  const own = isOwnId(mapId) ? await readSongData(mapId) : null;
-  const ownMap = own ? { ...own.map, drumLevels: own.map.drumLevels ?? own.drums.subLevels.slice(0, 3) } : null;
-  try {
-    const t = await client.get(id);
-    // A rebuild made before U10-5: its hints are refreshed from the split parts (same sections only).
-    const rb = t.doc.rebuild;
-    if (ownMap && rb) {
-      const fresh = rebuildDoc(ownMap).rebuild!.sections;
-      if (fresh.length === rb.sections.length && fresh.every((x, i) => x.start === rb.sections[i].start && x.bars === rb.sections[i].bars)) t.doc = { ...t.doc, rebuild: { ...rb, sections: fresh } };
-    }
-    return t;
-  } catch (e) { if (!(e instanceof ApiError && e.status === 404)) throw e; }
-  let map;
-  if (ownMap) map = ownMap;
-  else try { map = await mentorApi(code).map(mapId); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
-  if (!map) return null;
-  return client.save(id, `${shortTitle(map.title || "Untitled")}, rebuilt`.slice(0, 80), rebuildDoc(map));
-}
 
 export function Studio() {
   const [code, setCode, ready] = useAccessCode();

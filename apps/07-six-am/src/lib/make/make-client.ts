@@ -118,5 +118,11 @@ export class MakeClient {
     const n = ++this.fxRenders;
     return (this.main.send({ type: "fx-render", ...r }, r.mixL && r.mixR ? [r.mixL.buffer as ArrayBuffer, r.mixR.buffer as ArrayBuffer] : []) as Promise<Res<"fx-render">>).then((res) => ({ res, stale: n !== this.fxRenders }));
   }
+  private mixes = 0;
+  /** Every layer of Mine as one, as loud as the original's layers together; the copies are transferred, the original's zeroed in the worker. */
+  allMix(r: Omit<Extract<MakeRequest, { type: "all-mix" }>, "id" | "type">) {
+    const n = ++this.mixes;
+    return (this.main.send({ type: "all-mix", ...r }, [r.origL.buffer, r.origR.buffer, r.left.buffer, r.right.buffer] as ArrayBuffer[]) as Promise<Res<"all-mix">>).then((res) => ({ res, stale: n !== this.mixes }));
+  }
   stop() { this.main.stop(); this.search.stop(); }
 }

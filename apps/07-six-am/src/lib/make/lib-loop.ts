@@ -204,7 +204,7 @@ export function libLoopSampleIds(l: Pick<LibLoop, "preset"> & { pattern?: LibLoo
   // A built sound is rendered from the recipe it was saved with.
   if (isBuiltId(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "main" in l.pattern.built) registerBuilt(l.preset, l.pattern.built);
   if (isKitId(l.preset)) return [l.preset];
-  if (isBuiltBass(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "pump" in l.pattern.built) registerBuiltBass(l.preset, l.pattern.built);
+  if (isBuiltBass(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "notes" in l.pattern.built) registerBuiltBass(l.preset, l.pattern.built);
   return isBassPreset(l.preset) ? bassPreset(l.preset).base.samples?.map((x) => x.id) ?? [] : [];
 }
 

@@ -95,6 +95,10 @@ export class MakeClient {
     const n = ++this.melodyRenders;
     return (this.main.send({ type: "melody-render", ...r }) as Promise<Res<"melody-render">>).then((res) => ({ res, stale: n !== this.melodyRenders }));
   }
+  /** The chords' and lead's sound built from a copy of their part (transferred, then zeroed in the worker). */
+  melodyBuild(r: Omit<Extract<MakeRequest, { type: "melody-build" }>, "id" | "type">) {
+    return this.search.send({ type: "melody-build", ...r }, [r.left.buffer, r.right.buffer]) as Promise<Res<"melody-build">>;
+  }
   melodySuggest(r: Omit<Extract<MakeRequest, { type: "melody-suggest" }>, "id" | "type">) {
     return this.search.send({ type: "melody-suggest", ...r }) as Promise<Res<"melody-suggest">>;
   }

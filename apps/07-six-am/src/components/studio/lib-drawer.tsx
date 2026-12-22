@@ -7,11 +7,12 @@
 import { ChevronDown, X } from "lucide-react";
 import { editLibLoop, isDrumLoop, isFxLoop, isMelodyLoop, type BassLoop, type DrumLoop, type FxLoop, type LibLoop, type MelodyLoop } from "@/lib/make/lib-loop";
 import { FX_KNOBS, FX_KNOB_SPECS, FX_PRESETS, clampFxMacros, fxKnobWord, fxRowOf, fxRowPresets, type FxPresetId } from "@/lib/make/fx-synth";
-import { POLY_KNOBS, POLY_KNOB_SPECS, clampPolyMacros, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, type MelodyPresetId } from "@/lib/make/poly-synth";
+import { builtPolyId, POLY_KNOBS, POLY_KNOB_SPECS, clampPolyMacros, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, type MelodyPresetId } from "@/lib/make/poly-synth";
 import { DRUM_PRESETS, ROW_PRESETS, clampDrumMacros, drumKnobDetail, drumKnobSpec, drumKnobWord, drumSoundAbout, drumSoundName, isDrumPreset, kitRowOf, knobsOf, laneRowOf, type DrumSoundId } from "@/lib/make/drum-synth";
 import { builtIdFor } from "@/lib/make/built";
 import { p7Sounds, type P7Row } from "@/lib/make/kit-p7";
-import { MACRO_IDS, MAKE_PRESETS, bassPreset, MAKE_PRESET_IDS, type MacroId, type MakePresetId } from "@/lib/make/presets";
+import { builtBassId } from "@/lib/make/built-bass";
+import { MACRO_IDS, bassPreset, MAKE_PRESET_IDS, type MacroId, type MakePresetId } from "@/lib/make/presets";
 import { Knob } from "@/components/ui/knob";
 import { keyChords, prettyChord, revoiceMark, transposeChord } from "@/lib/make/chords-mine";
 import { voiceChord } from "@/lib/make/chords-read";
@@ -90,6 +91,7 @@ function MelodyDrawer({ t, sound, color, onClose }: { t: Timeline; sound: Melody
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as MelodyPresetId }))} aria-label="Preset">
+              {sound.pattern.built && <optgroup label="From the song"><option value={builtPolyId(row, sound.pattern.built)}>{melodyPreset(builtPolyId(row, sound.pattern.built)).name}</option></optgroup>}
               {melodyPresetIds(row).map((id) => <option key={id} value={id}>{melodyPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />
@@ -223,6 +225,7 @@ function BassDrawer({ t, sound, color, onClose }: { t: Timeline; sound: BassLoop
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as MakePresetId }))} aria-label="Preset">
+              {sound.pattern.built && <optgroup label="From the song"><option value={builtBassId(sound.pattern.built)}>{bassPreset(builtBassId(sound.pattern.built)).name}</option></optgroup>}
               {MAKE_PRESET_IDS.map((id) => <option key={id} value={id}>{bassPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />

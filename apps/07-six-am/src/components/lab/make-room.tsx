@@ -665,12 +665,12 @@ function BassShelf({ m, playing, partName }: { m: MakeModel; playing: boolean; p
           <span className={s.lbl}>Bass</span>
         </div>
         <div className={s.shelfNow}>
-          <PresetHead m={m} partName={partName} meta={!m.words && <span className={s.lbl}>{cap1(p.family)} · {p.feel}</span>} />
+          <PresetHead m={m} partName={partName} meta={!m.words && <span className={s.lbl}>{isBuiltBass(m.preset) ? p.feel : `${cap1(p.family)} · ${p.feel}`}</span>} />
         </div>
         {m.built?.id && m.built.id !== m.preset && <button className={s.textBtn} onClick={() => m.pick(m.built!.id!, playing)}>Back to the built sound</button>}
         <button className={s.textBtn} aria-expanded={m.shelf} onClick={() => m.setShelf(!m.shelf)}>{m.shelf ? "Hide sounds" : isBuiltBass(m.preset) ? "Try other sounds" : `Show ${MAKE_PRESET_IDS.length} sounds`}</button>
       </div>
-      <p className={s.shelfAbout} title={m.words ? undefined : p.about}>{m.words ? "A loop Stable Audio made from your words; pick a sound below to go back." : p.about}</p>
+      {(m.words || !isBuiltBass(m.preset)) && <p className={s.shelfAbout} title={m.words ? undefined : p.about}>{m.words ? "A loop Stable Audio made from your words; pick a sound below to go back." : p.about}</p>}
       {m.shelf && (
         <ShelfGroups compact label="Bass sounds" families={[...(m.built?.id ? [{ label: "From the song", items: [{ id: m.built.id, name: "Built bass", feel: "from the song", about: bassPreset(m.built.id).about, pressed: !m.words && m.preset === m.built.id, onPick: () => m.pick(m.built!.id!, playing) }] }] : []), ...BASS_FAMILIES.map((f) => ({
           label: cap1(f),

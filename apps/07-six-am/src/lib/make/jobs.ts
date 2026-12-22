@@ -13,6 +13,7 @@ import { bassPreset, isBuiltBass, synthParams, type Macros, type MakePresetId } 
 import { renderBass, secondsPer16th, type MakeNote } from "./render";
 import { builtBassId, registerBuiltBass, type BuiltBass } from "./built-bass";
 import { buildNotes } from "./built-note";
+import { buildPoly, type PolyRecipe } from "./built-poly";
 import { heardFrames, loopDistance } from "./heard";
 import { MAKE_ROWS, drumsCloseness, drumsFromReading, rowCloseness, splitOpenHats, suggestDrumRow, drumsReport, measureRows, renderDrumsMine, type DrumSuggestion, type DrumsCloseness, type DrumsReading, type DrumsReport, type MakeRow, type RowSound, type RowTarget } from "./drums-make";
 import { altStep, type DrumMacros, type DrumSoundId } from "./drum-synth";
@@ -29,8 +30,8 @@ import { chordNotes, chordsFromNotes, chordsMelodyReading, harmonyOf, leadLine, 
 import { decimate, toMono } from "./dsp";
 import type { GraphModel } from "@tensorflow/tfjs";
 import type { MelNote } from "./melody-make";
-import { measureMelody, melodyFromReading, melodyRowCloseness, renderMelodyMine, suggestMelody, type MelodyReading, type MelodyRowSound, type MelodySuggestion, type MelodyTarget } from "./melody-make";
-import type { MelodyPresetId, MelodyRow, PolyMacros } from "./poly-synth";
+import { measureMelody, melodyFromReading, melodyRowCloseness, renderMelodyMine, suggestMelody, withVels, type MelodyReading, type MelodyRowSound, type MelodySuggestion, type MelodyTarget } from "./melody-make";
+import { MELODY_ROWS, POLY_KINDS, ROW_DEFAULT, builtPolyId, presetId, registerPoly, type MelodyPresetId, type MelodyRow, type PolyMacros, type StaticKind } from "./poly-synth";
 import { measureFx, renderFxMine, type FxMeasure, type FxRowSound } from "./fx-make";
 import type { FxPlan, FxRow } from "./fx-synth";
 
@@ -52,7 +53,9 @@ export type MakeRequest = (
   | { type: "drums-suggest"; id: number; target: RowTarget; preset: DrumSoundId; start?: DrumMacros; candidates?: DrumSoundId[] }
   // Phase 5 slice 2, melody: read the looped "other" part, render Mine's rows, Suggest per row.
   | { type: "melody-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; key?: { key: string; scale: Scale } }
-  | { type: "melody-render"; id: number; reading: MelodyReading; sounds: Record<MelodyRow, MelodyRowSound>; targets: Record<MelodyRow, MelodyTarget | null>; bpm: number; rate: number; samples: number; levelDb: number; lufs: number }
+  | { type: "melody-render"; id: number; reading: MelodyReading; sounds: Record<MelodyRow, MelodyRowSound>; targets: Record<MelodyRow, MelodyTarget | null>; bpm: number; rate: number; samples: number; levelDb: number; lufs: number; /** The built sounds' recipes, and how the original sounds moment by moment, to score Mine against. */ built?: Record<string, PolyRecipe>; heard?: Float32Array[] | null }
+  /** 23 Dec: the chords' (and lead's) sound built from the looped "other" part (the copy is zeroed here, only numbers come back), beside the usual ones. */
+  | { type: "melody-build"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; reading: MelodyReading; on: Record<MelodyRow, boolean>; targets: Record<MelodyRow, MelodyTarget | null> }
   | { type: "melody-suggest"; id: number; target: MelodyTarget; preset: MelodyPresetId; bpm: number; start?: PolyMacros }
   // Phase 6 spike: read the looped "other" part into chord names per bar (and a lead line) with reader A or B.
   | { type: "chords-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; key?: { key: string; scale: Scale }; reader: ChordsReader }
@@ -76,7 +79,8 @@ export type MakeResponse =
   | { type: "melody-read"; id: number; reading: MelodyReading; targets: Record<MelodyRow, MelodyTarget | null>; levelDb: number; lufs: number; reader: "dsp" | "basic-pitch"; ms: number }
   | { type: "chords-read"; id: number; chords: ChordsReading; lead: { from: "row" | "top-line"; notes: MelNote[] }; melody: MelodyReading; targets: Record<MelodyRow, MelodyTarget | null>; cellChroma: number[][]; levelDb: number; lufs: number; reader: ChordsReader; ms: number }
   | { type: "lead-read"; id: number; notes: MelNote[]; from: "row" | "top-line"; doubtful: boolean; why: string | null; chordTop: number; guards: { topLine: boolean; phase5: boolean; phase5Why: string | null; chordTone: boolean; chordToneShare: number; low: boolean; medianMidi: number | null; notes: number }; target: MelodyTarget | null; reader: "dsp" | "basic-pitch"; ms: number }
-  | { type: "melody-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; ms: number }
+  | { type: "melody-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; /** The whole of Mine against the original (heard.ts). */ distance?: number | null; ms: number }
+  | { type: "melody-build"; id: number; built: Record<MelodyRow, PolyRecipe | null>; vels: Record<MelodyRow, number[]>; heard: Float32Array[]; distance: number | null; library: { kind: StaticKind; macros: Record<MelodyRow, PolyMacros | null>; distance: number }[]; ms: number }
   | { type: "melody-suggest"; id: number; suggestion: MelodySuggestion; ms: number }
   | { type: "fx-read"; id: number; measures: Record<FxRow, FxMeasure>; level: { bed: { rmsDb: number; lufs: number; blocks: number[] }; noBed: { rmsDb: number; lufs: number; blocks: number[] } }; ms: number }
   | { type: "fx-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; partsDb: number; ms: number }
@@ -310,7 +314,34 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
       if (m.reader !== "dsp") throw new Error("Basic Pitch reads in the worker only (runMakeJobAsync)");
       return finishChordsRead(m, t0, readNotes(m.left, m.right, m.rate, m.bpm, m.key, 0));
     }
+    if (m.type === "melody-build") {
+      const heard = heardFrames(m.left, m.right, m.rate), samples = m.left.length, x = to441(toMono(m.left, m.right), m.rate);
+      let mid = 0, sd = 0;
+      for (let i = 0; i < samples; i++) { mid += (m.left[i] + m.right[i]) ** 2; sd += (m.left[i] - m.right[i]) ** 2; }
+      m.left.fill(0); m.right.fill(0); // C2: the copy is dropped here
+      const rows = MELODY_ROWS.filter((r) => m.on[r] && m.reading.rows[r].notes.length), all = rows.flatMap((r) => m.reading.rows[r].notes.map((n) => ({ t: n.t, dur: n.dur, midi: n.midi, vel: n.vel, row: rows.indexOf(r) })));
+      const got = all.length ? buildPoly(x, Math.sqrt(sd / (mid || 1)), all, m.reading.tuningCents) : null;
+      x.fill(0);
+      const built = { chords: null, lead: null } as Record<MelodyRow, PolyRecipe | null>, vels = { chords: [], lead: [] } as Record<MelodyRow, number[]>;
+      rows.forEach((r, k) => { built[r] = got?.recipes[k] ?? null; vels[r] = got ? got.vels.filter((_, i) => all[i].row === k) : []; });
+      const play = (d: MelodyReading, snd: (r: MelodyRow) => { preset: MelodyPresetId; macros: PolyMacros }) => {
+        const q = renderMelodyMine(d, { chords: { ...snd("chords"), on: rows.includes("chords") }, lead: { ...snd("lead"), on: rows.includes("lead") } }, m.targets, m.bpm, m.rate, samples);
+        return Math.round(loopDistance(heard, heardFrames(q.left, q.right, m.rate)) * 100) / 100;
+      };
+      let distance: number | null = null;
+      if (rows.length && rows.every((r) => built[r])) {
+        for (const r of rows) registerPoly(builtPolyId(r, built[r]!), built[r]!);
+        distance = play(withVels(m.reading, vels), (r) => (built[r] ? { preset: builtPolyId(r, built[r]!), macros: {} } : { preset: presetId(r, ROW_DEFAULT[r]), macros: {} }));
+      }
+      // The four usual sounds, each with its knobs where Suggest puts them.
+      const library = rows.length ? POLY_KINDS.map((kind) => {
+        const macros = Object.fromEntries(MELODY_ROWS.map((r) => [r, rows.includes(r) && m.targets[r] ? suggestMelody(m.targets[r]!, presetId(r, kind), m.bpm).macros : null])) as Record<MelodyRow, PolyMacros | null>;
+        return { kind, macros, distance: play(m.reading, (r) => ({ preset: presetId(r, kind), macros: macros[r] ?? {} })) };
+      }).sort((a, b) => a.distance - b.distance) : [];
+      return { res: { type: "melody-build", id: m.id, built, vels, heard, distance, library, ms: ms() }, transfer: [] };
+    }
     if (m.type === "melody-render") {
+      for (const [id, r] of Object.entries(m.built ?? {})) registerPoly(id, r);
       const r = renderMelodyMine(m.reading, m.sounds, m.targets, m.bpm, m.rate, m.samples);
       const left = r.left as Float32Array<ArrayBuffer>, right = r.right as Float32Array<ArrayBuffer>;
       // As drums (D-F5): the original's perceived loudness, outright.
@@ -320,7 +351,7 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
         const t = m.targets[row];
         return [row, t && m.reading.rows[row].notes.length ? melodyRowCloseness(t, m.sounds[row].preset, m.sounds[row].macros, m.bpm) : null];
       })) as Record<MelodyRow, { score: number; distance: number } | null>;
-      return { res: { type: "melody-render", id: m.id, left, right, rate: m.rate, gainDb: g.db, rowGainsDb: r.gains, rowCloseness: rowClose, ms: ms() }, transfer: [left.buffer, right.buffer] };
+      return { res: { type: "melody-render", id: m.id, left, right, rate: m.rate, gainDb: g.db, rowGainsDb: r.gains, rowCloseness: rowClose, distance: m.heard ? Math.round(loopDistance(m.heard, heardFrames(left, right, m.rate)) * 100) / 100 : null, ms: ms() }, transfer: [left.buffer, right.buffer] };
     }
     if (m.type === "fx-read") {
       const measures = measureFx(m.fxL, m.fxR, m.rate, m.bpm, m.plan, m.loopBars, m.fromBar ?? 1);

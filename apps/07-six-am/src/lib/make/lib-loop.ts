@@ -9,10 +9,11 @@ import { inScale, pitchClass, type Scale } from "@/lib/synths/theory";
 import { DRUM_BARS, MAX_DRUM_NOTES, MAX_MELODY_NOTES, MELODY_BARS, parseChordMarks, parseNotes, type DrumBars, type LibPart, type LibrarySound } from "./library";
 import type { ChordMark } from "./chords-mine";
 import { clampFxMacros, fxPassBars, fxRowOf, isFxPreset, renderFxRow, FX_PRESETS, type FxMacros, type FxPresetId } from "./fx-synth";
-import { clampPolyMacros, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, renderPolyRow, type MelodyPresetId, type PolyMacros } from "./poly-synth";
+import { builtPolyId, clampPolyMacros, isBuiltPoly, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, registerPoly, renderPolyRow, type MelodyPresetId, type PolyMacros } from "./poly-synth";
 import { parseBuilt, registerBuilt } from "./built";
 import { parseBuiltBass, registerBuiltBass, type BuiltBass } from "./built-bass";
 import { isBuiltId } from "./built-ids";
+import { parsePoly, type PolyRecipe } from "./built-poly";
 import type { BuiltHit } from "./built-hit";
 import { clampDrumMacros, drumSoundName, isDrumSoundId, isKitId, laneRowOf, renderDrumRow, type DrumLaneRow, type DrumMacros, type DrumSoundId } from "./drum-synth";
 import { notesForLoop, snapToKey } from "./pattern";
@@ -42,7 +43,7 @@ export type BassLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: DrumBars;
 export type DrumLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: DrumBars; pattern: { bars: DrumBars; notes: MakeNote[]; built?: BuiltHit }; preset: DrumSoundId; macros: DrumMacros };
 /** Phase 5 slice 2: one melody row (Chords or Lead) with the poly synth's knobs; its notes are in
  *  `key` (moved to the track's key on play, as a bass); a pass of up to 16 bars (a progression). */
-export type MelodyLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: 1 | 2 | 4 | 8 | 16; pattern: { bars: 1 | 2 | 4 | 8 | 16; notes: MakeNote[]; chords?: ChordMark[] }; preset: MelodyPresetId; macros: PolyMacros };
+export type MelodyLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: 1 | 2 | 4 | 8 | 16; pattern: { bars: 1 | 2 | 4 | 8 | 16; notes: MakeNote[]; chords?: ChordMark[]; built?: PolyRecipe }; preset: MelodyPresetId; macros: PolyMacros };
 /** Slice 3: one FX row, one event per pass, on the track's root; always on an FX lane. */
 export type FxLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: 1 | 2 | 4 | 8; pattern: { bars: 1 | 2 | 4 | 8; notes: MakeNote[] }; preset: FxPresetId; macros: FxMacros };
 export type LibLoop = BassLoop | DrumLoop | MelodyLoop | FxLoop;
@@ -156,7 +157,7 @@ export function renderLibPass(l: LibLoop, track: { key: string; scale: Scale; bp
   // A melody row: its notes moved to the track's key (as a bass), at their steps and offsets, held as read.
   // An FX row: its event at its note's step (a riser ending at the pass's end), on the track's root.
   if (isFxLoop(l)) return renderFxRow(l.preset, l.macros, { bpm: track.bpm, steps, key: track.key, atStep: l.pattern.notes[0]?.step ?? 0, rate });
-  if (isMelodyLoop(l)) return renderPolyRow(l.preset, l.macros, notesInKey(l, track.key, track.scale), { bpm: track.bpm, steps, rate });
+  if (isMelodyLoop(l)) { if (l.pattern.built) registerPoly(builtPolyId(melodyRowOf(l.preset), l.pattern.built), l.pattern.built); return renderPolyRow(l.preset, l.macros, notesInKey(l, track.key, track.scale), { bpm: track.bpm, steps, rate }); }
   const notes = notesForLoop({ bars: l.bars, notes: notesInKey(l, track.key, track.scale) }, steps, isBuiltBass(l.preset));
   return renderBass(notes, synthParams(l.preset, l.macros), { bpm: track.bpm, steps, rate });
 }
@@ -201,7 +202,7 @@ export function libLoopSampleIds(l: Pick<LibLoop, "preset"> & { pattern?: LibLoo
   // A built sound is rendered from the recipe it was saved with.
   if (isBuiltId(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "main" in l.pattern.built) registerBuilt(l.preset, l.pattern.built);
   if (isKitId(l.preset)) return [l.preset];
-  if (isBuiltBass(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "v" in l.pattern.built) registerBuiltBass(l.preset, l.pattern.built);
+  if (isBuiltBass(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "pump" in l.pattern.built) registerBuiltBass(l.preset, l.pattern.built);
   return isBassPreset(l.preset) ? bassPreset(l.preset).base.samples?.map((x) => x.id) ?? [] : [];
 }
 
@@ -242,7 +243,7 @@ export function parseLibLoop(v: unknown): LibLoop | null {
       key: o.key.trim(), scale: o.scale, bpm: o.bpm,
     };
   }
-  const preset = o.preset as MakePresetId, bassBuilt = isBuiltBass(preset) ? parseBuiltBass(pat.built) : null;
+  const preset = o.preset as MakePresetId, bassBuilt = parseBuiltBass(pat.built);
   if (isBuiltBass(preset) && !bassBuilt) return null;
   return {
     id: o.id, source: "lib", name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : bassPreset(preset).name,
@@ -259,11 +260,13 @@ function parseMelodyLoop(o: Record<string, unknown>, pat: Record<string, unknown
   if (!bars || !notes || (o.bars !== undefined && o.bars !== bars)) return null;
   if (typeof o.key !== "string" || pitchClass(o.key) === null || (o.scale !== "major" && o.scale !== "minor")) return null;
   if (typeof o.bpm !== "number" || !Number.isFinite(o.bpm) || o.bpm < 40 || o.bpm > 220) return null;
-  const preset = o.preset as MelodyPresetId, type = o.type as LaneType;
+  const preset = o.preset as MelodyPresetId, type = o.type as LaneType, built = parsePoly(pat.built);
+  if (isBuiltPoly(preset) && !built) return null;
+  if (built) registerPoly(builtPolyId(melodyRowOf(preset), built), built);
   return {
     id: o.id as string, source: "lib", name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : melodyPreset(preset).name,
     bars, type, lane: legacyTrack(type), libId: typeof o.libId === "string" && o.libId.length <= 40 ? o.libId : null,
-    preset, macros: clampPolyMacros(preset, (o.macros ?? {}) as Record<string, unknown>), pattern: { bars, notes, ...(chordsOf(pat.chords, bars)) },
+    preset, macros: clampPolyMacros(preset, (o.macros ?? {}) as Record<string, unknown>), pattern: { bars, notes, ...(chordsOf(pat.chords, bars)), ...(built ? { built } : {}) },
     key: o.key.trim(), scale: o.scale, bpm: o.bpm,
   };
 }

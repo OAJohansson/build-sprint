@@ -4,14 +4,18 @@
 // use it: Chords and Lead; a preset id carries its row ("chords-stab", "lead-pluck"), so a saved
 // sound knows its lane. Plain TS, no noise: the same notes always render sample for sample the same.
 import { midiToHz } from "@/lib/synths/theory";
+import { renderPolyNote, type PolyRecipe } from "./built-poly";
+import { hash8 } from "./built-ids";
 import { secondsPer16th, type Rendered } from "./render";
 
 export type MelodyRow = "chords" | "lead";
 export const MELODY_ROWS: MelodyRow[] = ["chords", "lead"];
 export const MELODY_ROW_NAMES: Record<MelodyRow, string> = { chords: "Chords", lead: "Lead" };
 
-export type PolyKind = "stab" | "pluck" | "pad" | "keys";
-export const POLY_KINDS: PolyKind[] = ["stab", "pluck", "pad", "keys"];
+export type StaticKind = "stab" | "pluck" | "pad" | "keys";
+/** 22 Dec: a sound built from the song (built-poly.ts); the hash finds its recipe again. */
+export type PolyKind = StaticKind | `built${string}`;
+export const POLY_KINDS: StaticKind[] = ["stab", "pluck", "pad", "keys"];
 export type MelodyPresetId = `${MelodyRow}-${PolyKind}`;
 export type PolyKnobId = "tone" | "length" | "attack" | "detune" | "width" | "space";
 export const POLY_KNOBS: PolyKnobId[] = ["tone", "length", "attack", "detune", "width", "space"];
@@ -19,7 +23,7 @@ export type PolyMacros = Partial<Record<PolyKnobId, number>>;
 
 type Voice = {
   /** Oscillator: sawtooth, or additive "keys" (an e-piano/organ-like sum of decaying sines). */
-  wave: "saw" | "keys";
+  wave: "saw" | "keys" | "built";
   voices: number;
   /** Filter cutoff (Hz) at Tone 0 and 1; octaves the filter opens on each note, closing over `fDecayS`. */
   tone: [number, number]; fEnvOct: number; fDecayS: number; resonance: number;
@@ -32,7 +36,7 @@ type Voice = {
 export type PolyPreset = { kind: PolyKind; name: string; tags: string[]; about: string; macros: Required<PolyMacros>; voice: Voice };
 
 /** The four sounds; each row starts from its own default (Chords: Stab; Lead: Pluck). */
-export const POLY_PRESETS: Record<PolyKind, PolyPreset> = {
+export const POLY_PRESETS: Record<StaticKind, PolyPreset> = {
   stab: { kind: "stab", name: "Stab", tags: ["stab", "short"], about: "A bright sawtooth chord whose filter snaps open and shuts: the short house stab on the off-beat.",
     macros: { tone: 0.45, length: 0.2, attack: 0.05, detune: 0.3, width: 0.55, space: 0.4 },
     voice: { wave: "saw", voices: 2, tone: [350, 6000], fEnvOct: 2, fDecayS: 0.12, resonance: 1.1, attackS: [0.001, 0.3], decayS: 0.18, sustain: 0.5, releaseS: 0.06, maxDetune: 30, roomFb: 0.8, gainDb: -16 } },
@@ -46,14 +50,36 @@ export const POLY_PRESETS: Record<PolyKind, PolyPreset> = {
     macros: { tone: 0.5, length: 0.6, attack: 0.02, detune: 0.1, width: 0.3, space: 0.35 },
     voice: { wave: "keys", voices: 1, tone: [800, 9000], fEnvOct: 0.5, fDecayS: 0.3, resonance: 0.7, attackS: [0.001, 0.25], decayS: 0.7, sustain: 0.3, releaseS: 0.15, maxDetune: 15, roomFb: 0.82, gainDb: -12 } },
 };
-export const ROW_DEFAULT: Record<MelodyRow, PolyKind> = { chords: "stab", lead: "pluck" };
+export const ROW_DEFAULT: Record<MelodyRow, StaticKind> = { chords: "stab", lead: "pluck" };
 export const presetId = (row: MelodyRow, kind: PolyKind): MelodyPresetId => `${row}-${kind}`;
 export const melodyPresetIds = (row: MelodyRow): MelodyPresetId[] => POLY_KINDS.map((k) => presetId(row, k));
 export const MELODY_PRESET_IDS: MelodyPresetId[] = MELODY_ROWS.flatMap(melodyPresetIds);
-export const isMelodyPreset = (v: unknown): v is MelodyPresetId => typeof v === "string" && (MELODY_PRESET_IDS as string[]).includes(v);
+export const isMelodyPreset = (v: unknown): v is MelodyPresetId => typeof v === "string" && ((MELODY_PRESET_IDS as string[]).includes(v) || BUILT_POLY.test(v));
+const BUILT_POLY = /^(chords|lead)-built[0-9a-f]{8}$/;
+export const isBuiltPoly = (v: unknown): v is MelodyPresetId => typeof v === "string" && BUILT_POLY.test(v);
+/** The recipes known here, and their one-shots by pitch, made when first played. */
+const recipes = new Map<string, { r: PolyRecipe; shots: Map<number, Float32Array> }>();
+export const registerPoly = (id: string, r: PolyRecipe) => { if (!recipes.has(id)) recipes.set(id, { r, shots: new Map() }); };
+export const builtPolyId = (row: MelodyRow, r: PolyRecipe) => `${row}-built${hash8(r)}` as MelodyPresetId;
+export const polyRecipe = (id: string): PolyRecipe | null => recipes.get(id)?.r ?? null;
+function polyShot(id: string, midi: number, holdS: number): Float32Array | null {
+  const x = recipes.get(id);
+  if (!x) return null;
+  const have = x.shots.get(midi);
+  if (have && have.length >= holdS * 44100) return have;
+  const shot = renderPolyNote(x.r, midi, Math.min(16, Math.max(1.2, holdS * 1.05)));
+  x.shots.set(midi, shot);
+  return shot;
+}
 export const melodyRowOf = (id: MelodyPresetId): MelodyRow => id.split("-")[0] as MelodyRow;
 export const kindOf = (id: MelodyPresetId): PolyKind => id.split("-")[1] as PolyKind;
-export const melodyPreset = (id: MelodyPresetId) => POLY_PRESETS[kindOf(id)];
+export function melodyPreset(id: MelodyPresetId): PolyPreset {
+  if (!isBuiltPoly(id)) return POLY_PRESETS[kindOf(id) as StaticKind];
+  const r = polyRecipe(id);
+  return { kind: kindOf(id), name: melodyRowOf(id) === "chords" ? "Built chords" : "Built lead", tags: ["built"], about: "Six AM measured this sound in the song and built its own version: no recording of the original is in it.",
+    macros: { tone: 1, length: 1, attack: 0, detune: 0, width: r?.width ?? 0.2, space: 0 },
+    voice: { wave: "built", voices: 1, tone: [250, 16000], fEnvOct: 0, fDecayS: 0.3, resonance: 0.7, attackS: [0.0005, 0.4], decayS: 1, sustain: 1, releaseS: r?.ring ?? 0.2, maxDetune: 25, roomFb: 0.84, gainDb: -10 } };
+}
 
 const clamp01 = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null);
 /** All six knobs 0–1; missing or junk values get the preset's own. */
@@ -147,15 +173,19 @@ export function renderPoly(id: MelodyPresetId, macros: PolyMacros, notes: PolyNo
   const cents = m.detune * p.maxDetune;
   const spread = voices === 1 ? [0] : Array.from({ length: voices }, (_, v) => (v / (voices - 1)) * 2 - 1);
   const k = 1 / Math.max(0.5, p.resonance), gain = Math.pow(10, p.gainDb / 20);
-  const relCoef = Math.exp(-3 / Math.max(1e-4, p.releaseS * rate));
+  const built = p.wave === "built", ringS = built ? p.releaseS : p.releaseS * 1.5;
+  // A built sound rings 60 dB down over its measured time.
+  const relCoef = Math.exp(-(built ? 6.9 : 3) / Math.max(1e-4, p.releaseS * rate));
   for (const note of notes) {
     const start = Math.round(note.t * rate);
     const holdS = Math.max(0.02, Math.min(note.dur, capS));
-    const len = Math.min(wrap ? n : n - start, Math.round((holdS + p.releaseS * 1.5) * rate));
+    const len = Math.min(wrap ? n : n - start, Math.round((holdS + ringS) * rate));
     if (len <= 0 || (!wrap && start >= n)) continue;
-    const f0 = midiToHz(note.midi), g = gain * (0.3 + 0.7 * note.vel);
+    const f0 = midiToHz(note.midi), g = gain * (built ? note.vel : 0.3 + 0.7 * note.vel);
     const ph = spread.map((_, v) => (v * 0.31 + (note.midi % 7) * 0.13) % 1);
     const kp = KEYS_PARTIALS.map(() => 0);
+    const shot = built ? polyShot(id, note.midi, len / rate) : null, sr = 44100 / rate, lag = 0.009 * 44100, cents2 = Math.pow(2, cents / 1200);
+    const read = (q: number) => { if (!shot || q < 0) return 0; const j = Math.floor(q); return j + 1 < shot.length ? shot[j] + (shot[j + 1] - shot[j]) * (q - j) : 0; };
     const ic = [[0, 0], [0, 0]];
     let env = 0, a1 = 0, a2 = 0, a3 = 0;
     for (let i = 0; i < len; i++) {
@@ -169,7 +199,13 @@ export function renderPoly(id: MelodyPresetId, macros: PolyMacros, notes: PolyNo
         a1 = 1 / (1 + gg * (gg + k)); a2 = gg * a1; a3 = gg * a2;
       }
       let l = 0, r = 0;
-      if (p.wave === "keys") {
+      if (built) {
+        // Detune adds a copy a few cents up; Width puts a 9 ms later copy left against right.
+        const q = i * sr; let x = read(q);
+        if (cents > 0) x = 0.7 * (x + read(q * cents2));
+        const sd = m.width > 0 ? m.width * read(q - lag) : 0;
+        l = x + sd; r = x - sd;
+      } else if (p.wave === "keys") {
         let x = 0;
         for (let q = 0; q < KEYS_PARTIALS.length; q++) {
           const [ratio, lvl, dec] = KEYS_PARTIALS[q];

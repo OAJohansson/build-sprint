@@ -7,13 +7,14 @@ import { pitchClass, type Scale } from "@/lib/synths/theory";
 import { bassPreset, clampMacros, isBassPreset, isBuiltBass, macroWord, type Macros, type MakePresetId } from "./presets";
 import type { MakeNote } from "./render";
 import { FX_KNOBS, FX_NOUN, FX_PRESETS, clampFxMacros, fxLengthWord, fxRowOf, isFxPreset, type FxKnobId, type FxMacros, type FxPresetId } from "./fx-synth";
-import { POLY_KNOBS, clampPolyMacros, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, type MelodyPresetId, type PolyKnobId, type PolyMacros } from "./poly-synth";
+import { POLY_KNOBS, clampPolyMacros, isBuiltPoly, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, registerPoly, type MelodyPresetId, type PolyKnobId, type PolyMacros } from "./poly-synth";
 import { normalChord, type ChordMark, type Hit } from "./chords-mine";
 import { clampDrumMacros, drumSoundName, drumSoundTags, isDrumPreset, isDrumSoundId, kitRowOf, knobsOf, laneRowOf, rowOf, type DrumKnobId, type DrumMacros, type DrumPresetId, type DrumSoundId } from "./drum-synth";
 import { kitSound } from "./kit-drum";
 import { parseBuilt } from "./built";
 import { parseBuiltBass, type BuiltBass } from "./built-bass";
 import { isBuiltId } from "./built-ids";
+import { parsePoly, type PolyRecipe } from "./built-poly";
 import type { BuiltHit } from "./built-hit";
 
 export const LIB_PARTS = ["bass", "drums", "other", "vocals"] as const;
@@ -46,7 +47,7 @@ export const DRUM_BARS = [1, 2, 4, 8, 16] as const;
 export const MAX_DRUM_NOTES = 256;
 /** Phase 5 slice 2: a melody row (part "other"; the preset says the row: chords-… or lead-…), its
  *  notes in `key`, with a repeat of up to 16 bars. */
-export type MelodySound = Omit<SoundBase, "pattern"> & { part: "other"; preset: MelodyPresetId; macros: PolyMacros; pattern: { bars: 1 | 2 | 4 | 8 | 16; notes: MakeNote[]; chords?: ChordMark[] } };
+export type MelodySound = Omit<SoundBase, "pattern"> & { part: "other"; preset: MelodyPresetId; macros: PolyMacros; pattern: { bars: 1 | 2 | 4 | 8 | 16; notes: MakeNote[]; chords?: ChordMark[]; /** A built sound's recipe: numbers only (built-poly.ts). */ built?: PolyRecipe } };
 /** Phase 5 slice 3: one FX row (part "other"; the preset says which: fx-impact-…, fx-down-…, fx-riser-…),
  *  one event per pass (its note carries the step it starts on and the key's root). */
 export type FxSound = Omit<SoundBase, "pattern"> & { part: "other"; preset: FxPresetId; macros: FxMacros; pattern: { bars: 1 | 2 | 4 | 8; notes: MakeNote[] } };
@@ -96,6 +97,7 @@ const PRESET_WORD: Partial<Record<MakePresetId, string>> = { "round-sub": "Round
 
 /** A word for the sound, from its strongest macro when one stands out, else from its preset. */
 export function soundWord(preset: MakePresetId, m: Macros): string {
+  if (isBuiltBass(preset)) return "Built";
   if (m.wobble >= 0.4) return "Wobbly";
   if (m.drive >= 0.6) return "Gritty";
   if (m.pitchDrop >= 0.5 && m.length <= 0.4) return "Rubbery";
@@ -103,7 +105,6 @@ export function soundWord(preset: MakePresetId, m: Macros): string {
   if (macroWord("tone", m.tone) === "bright" && preset !== "acid-line") return "Bright";
   if (macroWord("tone", m.tone) === "dark" && preset === "round-sub") return "Deep";
   // Phase 7: a new starting sound is named by its own feel word ("Glassy", "Woody").
-  if (isBuiltBass(preset)) return "Built";
   return PRESET_WORD[preset] ?? bassPreset(preset).feel.charAt(0).toUpperCase() + bassPreset(preset).feel.slice(1);
 }
 
@@ -200,12 +201,15 @@ function parseMelodySound(r: Record<string, unknown>, preset: MelodyPresetId): N
   const bars = MELODY_BARS.find((b) => b === pat.bars) ?? null;
   const notes = bars ? parseNotes(pat.notes, bars, MAX_MELODY_NOTES) : null;
   if (r.part !== "other" || !scale || !key || bpm === null || !bars || !notes) return null;
+  const built = isBuiltPoly(preset) ? parsePoly(pat.built) : null;
+  if (isBuiltPoly(preset) && !built) return null; // a built sound is nothing without its recipe
+  if (built) registerPoly(preset, built);
   const source = sourceOf(r.source as Record<string, unknown> | null | undefined);
   const macros = clampPolyMacros(preset, (r.macros ?? {}) as Record<string, unknown>);
   const name = cleanName(r.name) || suggestMelodyName(preset, macros, source?.title);
   const tags = normalizeTags(Array.isArray(r.tags) ? r.tags : suggestMelodyTags(preset, key, scale, bpm, source?.title, macros));
   const chords = parseChordMarks(pat.chords, bars);
-  return { name, part: "other", preset, macros, pattern: chords ? { bars, notes, chords } : { bars, notes }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
+  return { name, part: "other", preset, macros, pattern: { bars, notes, ...(chords ? { chords } : {}), ...(built ? { built } : {}) }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
 }
 
 /** Phase 6 slice 1: the chord names saved with a chords row (K8), each over a stretch of the repeat; anything else is dropped. */
@@ -286,7 +290,7 @@ export function melodyWord(preset: MelodyPresetId, m: PolyMacros): string | null
 export const melodyNoun = (preset: MelodyPresetId) => (melodyRowOf(preset) === "lead" ? "lead" : kindOf(preset) === "pad" ? "pads" : "chords");
 export function suggestMelodyName(preset: MelodyPresetId, m: PolyMacros, songTitle?: string | null): string {
   const w = melodyWord(preset, m);
-  const base = `${melodyPreset(preset).name} ${melodyNoun(preset)}`;
+  const base = isBuiltPoly(preset) ? melodyPreset(preset).name : `${melodyPreset(preset).name} ${melodyNoun(preset)}`;
   const s = songTitle ? shortTitle(songTitle) : "";
   return (s ? `${w ? `${base}, ${w}` : base}, from ${s}` : w ? `${base}, ${w}` : base).slice(0, MAX_NAME);
 }
@@ -367,7 +371,7 @@ export function parseSoundPatch(raw: unknown, current: Pick<LibrarySound, "prese
   }
   if (isMelodyPreset(current.preset)) {
     const row = melodyRowOf(current.preset);
-    const preset = isMelodyPreset(r.preset) && melodyRowOf(r.preset) === row ? r.preset : null;
+    const preset = isMelodyPreset(r.preset) && melodyRowOf(r.preset) === row && (!isBuiltPoly(r.preset) || r.preset === current.preset) ? r.preset : null;
     if (preset) out.preset = preset;
     if (r.macros && typeof r.macros === "object") out.macros = clampPolyMacros(preset ?? current.preset, r.macros as Record<string, unknown>);
     return out;

@@ -15,7 +15,7 @@
 import { chordFromChroma } from "@/lib/lab/chords";
 import { dB, fft, hann, toMono } from "./dsp";
 import type { NotesReading, ReadNote } from "./notes-read";
-import { MELODY_ROWS, POLY_KNOBS, clampPolyMacros, renderPoly, type MelodyPresetId, type MelodyRow, type PolyMacros } from "./poly-synth";
+import { MELODY_ROWS, POLY_KNOBS, clampPolyMacros, isBuiltPoly, polyRecipe, renderPoly, type MelodyPresetId, type MelodyRow, type PolyMacros } from "./poly-synth";
 import { secondsPer16th, type MakeNote } from "./render";
 
 // ── Rows ────────────────────────────────────────────────────────────────────────────────────────
@@ -126,6 +126,9 @@ export function melodyFromReading(r: NotesReading, bpm: number, loopS: number): 
   }
   return { rows, steps, bars, lead: rows.lead.notes.length > 0, chords: rows.chords.notes.length > 0, tuningCents: r.tuningCents };
 }
+
+/** The reading with each note as hard as the built sound was measured with (in the notes' own order). */
+export const withVels = (d: MelodyReading, vels: Partial<Record<MelodyRow, number[]>>): MelodyReading => ({ ...d, rows: Object.fromEntries(MELODY_ROWS.map((r) => [r, vels[r]?.length ? { ...d.rows[r], notes: d.rows[r].notes.map((n, i) => ({ ...n, vel: vels[r]![i] ?? n.vel })) } : d.rows[r]])) as Record<MelodyRow, MelodyRowRead> });
 
 /** Chord names as they change, one per bar where the row's notes make one (the strip's top line). */
 export function chordNames(notes: Pick<MelNote, "step" | "durSteps" | "midi">[], steps: number): { bar: number; name: string }[] {
@@ -295,7 +298,10 @@ export function renderMelodyMine(d: MelodyReading, sounds: Record<MelodyRow, Mel
     if (!s.on || !notes.length) continue;
     const r = renderPoly(s.preset, s.macros, notes.map((n) => ({ t: n.t, dur: n.dur, midi: n.midi, vel: n.vel })), { lenS, rate, wrap: true, bpm });
     let g = 1;
-    const target = targets[row]?.levelDb;
+    // Built rows carry their own balance: when every row that plays is built, it is kept as measured.
+    const own = MELODY_ROWS.every((x) => !sounds[x].on || !d.rows[x].notes.length || isBuiltPoly(sounds[x].preset)) ? polyRecipe(s.preset)?.level ?? null : null;
+    if (own !== null) { g = Math.pow(10, own / 20); gains[row] = own; }
+    const target = own === null ? targets[row]?.levelDb : undefined;
     // shortcut: a row's level is matched on its own events' windows over the whole part, so a Lead's windows include the chords under it; good enough for the balance, the whole is matched on LUFS after.
     if (target !== undefined && target > -100) {
       const mono = toMono(r.left, r.right), ev = eventsOf(notes);

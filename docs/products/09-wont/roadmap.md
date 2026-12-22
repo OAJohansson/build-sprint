@@ -1,29 +1,73 @@
 # Wonty roadmap
 
-The one plan for the whole project, from discovery to launch. High level for now (17 Dec); the
-detail gets worked out in a planning session on 18 Dec. Published as a private artifact page for
-the owner and the Chief of Staff: https://claude.ai/artifact/2LLXfYCiN1D2kD1UF8P37E (source: `roadmap-page.html`)
+The one plan for Wonty and the source of the home page (roadmap, PRD, decisions):
+https://claude.ai/artifact/2LLXfYCiN1D2kD1UF8P37E. After a change here, in `prd.md` or in
+`decisions.md`, run `node docs/products/09-wont/build-home.mjs` and republish `home.html` to that page.
 
-**Now:** stage 2, Design (character done, next: style tiles).
-**Fixed dates:** closed test about 15 Jan, launch about mid-February (L42). Fixed time, variable
-scope: if a stage runs long, we cut scope, not the date.
+Tasks: `[x]` done, `[~]` doing, `[ ]` to do, then who and when.
 
-| # | Stage | Dates | Done when | Status |
-|-|-|-|-|-|
-| 1 | **Discovery** | Oct → 10 Dec | Brief, research, MVP cut (`mvp-v2.md`), kickoff pack, Play Console account | Done |
-| 2 | **Design** | 10 Dec → 31 Dec | Canvas of key screens approved, system locked (`design/plan.md`) | Now |
-| 3 | **Build the MVP** | 1 Jan → 14 Jan | The app runs on an Android phone end to end; wonty.app with a privacy policy is live | Next |
-| 4 | **Closed test** | 15 Jan → 29 Jan | 12 testers opted in for 14 days in a row (Google Play's rule for new personal accounts) | |
-| 5 | **Fix** | 30 Jan → 10 Feb | Every must-fix from the test is done or consciously cut | |
-| 6 | **Launch** | about 15 Feb | Wonty is live on Google Play (production) | |
+**Now:** Discovery. Edit the people, problems and jobs on the Miro board, and add the app finds.
+**Launch target:** early February. The test and launch dates get set once the features are sorted.
+
+## 1. Discovery
+When: until 23 Dec (proposed)
+Done when: The features are sorted into MVP, Later and No, and the one-page PRD is agreed.
+- [x] Research behaviour change and other habit apps | Claude |
+- [x] Choose the name, domain and first audience | Andreas |
+- [x] Set up the Play Console account | Andreas |
+- [~] Edit the people, problems and jobs on the Miro board | Andreas | 23 Dec
+- [ ] Add app finds to the board: what you liked and why | Andreas | 23 Dec
+- [ ] Pick the 3 to 5 essential jobs | Andreas | 23 Dec
+- [ ] Sort the features into MVP, Later and No | Both | 23 Dec
+- [ ] Settle the core loop and where AI helps | Both | 23 Dec
+- [ ] Finish the one-page PRD | Both | 23 Dec
+- [ ] Set the test and launch dates | Both | 23 Dec
+
+## 2. Design
+When: set after the feature cut
+Done when: A few people have tried a clickable prototype and Andreas has approved the screens.
+- [x] Agree on Wonty's look, his bowl and the icon | Both |
+- [ ] List every screen the MVP needs | Both |
+- [ ] Sketch all the screens simply | Claude |
+- [ ] Pick one of three style tiles: colour, type and feel | Andreas |
+- [ ] Design the key screens, with the Wonty poses they need | Both |
+- [ ] Try a clickable prototype with 3 to 5 people | Andreas |
+- [ ] Approve the screens on the design canvas | Andreas |
+- [ ] Lock the colours, type and components | Claude |
+
+## 3. Build the MVP
+When: set after the feature cut
+Done when: The MVP works from start to finish on an Android phone.
+- [ ] Set up the app, its own code repository and the database | Claude |
+- [ ] Build sign-in, sync, export and account deletion | Claude |
+- [ ] Build the MVP features, one job at a time | Claude |
+- [ ] Rewrite Wonty's lines in your own voice | Andreas |
+- [ ] Put the privacy policy live on wonty.app | Both |
+- [ ] Use it daily on your own phone | Andreas |
+
+## 4. Closed test
+When: set after the feature cut; allow about 3 weeks
+Done when: At least 12 testers have been opted in for 14 days in a row.
+- [ ] Find at least 12 testers, starting during design | Andreas |
+- [ ] Write the store listing and test instructions | Both |
+- [ ] Send the first build to Google (review can take 7 days or more) | Both |
+- [ ] Run the test for 14 days | Andreas |
+
+## 5. Fix
+When: during and after the test; allow about 1 week
+Done when: Every must-fix is done or knowingly cut, and Google has granted production access.
+- [ ] Sort tester feedback into must-fix and later | Both |
+- [ ] Fix the must-fixes | Claude |
+- [ ] Apply for production access (review usually takes 7 days or less) | Andreas |
+
+## 6. Launch
+When: early February (target)
+Done when: Wonty is live on Google Play.
+- [ ] Finish the store images and logo | Both |
+- [ ] Send the public release to Google (review can take 7 days or more) | Andreas |
+- [ ] Publish and share it | Andreas |
 
 ## How we stay on track
-
-1. **A time limit on every step**, set before it starts (Shape Up's "appetite"). When it runs out we
-   stop and choose: ship it, cut scope, or knowingly give it more time.
-2. **Start of every session:** Claude says which stage and step we're on and how much time is left,
-   and flags anything over its limit.
-3. **Weekly review, Sunday, 15 minutes** (GTD's weekly review): what moved, what's next, what's over
-   its limit. The Chief of Staff can run it from the artifact page.
-4. **One place:** this file is the source; the artifact page mirrors it. Each stage's detail lives in
-   its own plan (stage 2: `design/plan.md`).
+- Every step gets a time limit before it starts. When it runs out: ship it, cut scope, or knowingly give it more time.
+- Each session starts with where we are and what's over its limit.
+- 15 minutes every Sunday: what moved, what's next, what's late.

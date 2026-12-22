@@ -1,5 +1,7 @@
 # Wonty MVP: what's in, why, and what's open
 
+> Background only since 22 Dec (L52): the current version is `prd.md`.
+
 The owner's MVP list (28 Nov) checked against `research.md` (P = principle, A = anti-pattern),
 the Finch walkthrough and the Habitica teardown. Short on purpose: it is the base for the kickoff
 gate and the design brief. Evidence strength comes from `research.md`.

@@ -1,5 +1,7 @@
 # Kickoff pack: v2, Wonty on Android
 
+> Background only since 22 Dec (L52): the current version is `prd.md`.
+
 Streamlined-mode phase opened 28 Nov by the owner's call (L32). Builds on `kickoff.md`,
 `kickoff-v1.1-sync.md` and `research.md` (P = principle, A = anti-pattern); the comeback bet and
 the evidence still hold. **Draft:** Claude drafted it from the 28 Nov conversation; the owner decides

@@ -11,7 +11,7 @@ import { POLY_KNOBS, POLY_KNOB_SPECS, clampPolyMacros, melodyPreset, melodyPrese
 import { DRUM_PRESETS, ROW_PRESETS, clampDrumMacros, drumKnobDetail, drumKnobSpec, drumKnobWord, drumSoundAbout, drumSoundName, isDrumPreset, kitRowOf, knobsOf, laneRowOf, type DrumSoundId } from "@/lib/make/drum-synth";
 import { builtIdFor } from "@/lib/make/built";
 import { p7Sounds, type P7Row } from "@/lib/make/kit-p7";
-import { MACRO_IDS, MAKE_PRESETS, MAKE_PRESET_IDS, type MacroId, type MakePresetId } from "@/lib/make/presets";
+import { MACRO_IDS, MAKE_PRESETS, bassPreset, MAKE_PRESET_IDS, type MacroId, type MakePresetId } from "@/lib/make/presets";
 import { Knob } from "@/components/ui/knob";
 import { keyChords, prettyChord, revoiceMark, transposeChord } from "@/lib/make/chords-mine";
 import { voiceChord } from "@/lib/make/chords-read";
@@ -223,17 +223,17 @@ function BassDrawer({ t, sound, color, onClose }: { t: Timeline; sound: BassLoop
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as MakePresetId }))} aria-label="Preset">
-              {MAKE_PRESET_IDS.map((id) => <option key={id} value={id}>{MAKE_PRESETS[id].name}</option>)}
+              {MAKE_PRESET_IDS.map((id) => <option key={id} value={id}>{bassPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />
           </label>
-          <p className={s.dim}>{MAKE_PRESETS[sound.preset].about}</p>
+          <p className={s.dim}>{bassPreset(sound.preset).about}</p>
           <p className={s.dim}>{sound.name}: saved in {sound.key} {sound.scale} at {Math.round(sound.bpm)} BPM; plays in the track&apos;s key and tempo.</p>
         </section>
         {/* T110: the Make room's own knobs (components/ui/knob), so a sound turns the same in both places. */}
         <section className={s.shape} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
           {MACRO_IDS.map((id: MacroId) => (
-            <Knob key={id} id={id} value={sound.macros[id]} color={color} disabled={false} reset={MAKE_PRESETS[sound.preset].macros[id]}
+            <Knob key={id} id={id} value={sound.macros[id]} color={color} disabled={false} reset={bassPreset(sound.preset).macros[id]}
               onChange={(v) => change(editLibLoop(sound, { macros: { [id]: v } }), `lib:${sound.id}:${id}`)} size={72} />
           ))}
         </section>

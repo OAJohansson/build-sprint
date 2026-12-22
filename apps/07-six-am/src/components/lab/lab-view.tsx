@@ -292,6 +292,8 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
       probe: (seconds?: number) => t.probe(seconds),
       drumSum: () => t.drumSumDb(),
       // Test loop only (E4): SI-SDR of each split part against reference parts the dev page fetched (sandbox audio, numbers out).
+      // Test loop only (dev page, sandbox audio): the separated parts, for the closeness checks. Never set for a streamed song (C2).
+      ...(local ? { heldPart: (p: number) => t.loopPart(p) } : {}),
       ...(local ? { refCheck: (refs: Partial<Record<DrumSub, Float32Array[]>>) => Object.fromEntries(Object.entries(refs).map(([k, ref]) => {
         const est = t.loopDrumPart(k as DrumSub);
         return [k, est && ref ? Math.round(siSdr(ref, [est.left, est.right]) * 10) / 10 : null];

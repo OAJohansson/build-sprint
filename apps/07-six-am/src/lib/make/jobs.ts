@@ -9,8 +9,11 @@ import { activeBars, barLevelsDb, gateNotes } from "./gate";
 import { abGain, gainToLevel, kBlocks, lufs, rmsDb } from "./level";
 import type { Suggestion } from "./match";
 import { notesForLoop } from "./pattern";
-import { synthParams, type Macros, type MakePresetId } from "./presets";
-import { renderBass } from "./render";
+import { bassPreset, isBuiltBass, synthParams, type Macros, type MakePresetId } from "./presets";
+import { renderBass, secondsPer16th, type MakeNote } from "./render";
+import { builtBassId, registerBuiltBass, type BuiltBass } from "./built-bass";
+import { buildNotes } from "./built-note";
+import { heardFrames, loopDistance } from "./heard";
 import { MAKE_ROWS, drumsCloseness, drumsFromReading, rowCloseness, splitOpenHats, suggestDrumRow, drumsReport, measureRows, renderDrumsMine, type DrumSuggestion, type DrumsCloseness, type DrumsReading, type DrumsReport, type MakeRow, type RowSound, type RowTarget } from "./drums-make";
 import { altStep, type DrumMacros, type DrumSoundId } from "./drum-synth";
 import { buildHit, hitLevels, heardDistance, originalLevels, renderHit, to441, type BuiltHit } from "./built-hit";
@@ -36,8 +39,10 @@ type WithSamples = { kit?: Record<string, KitSample> };
 
 export type MakeRequest = (
   | { type: "read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; key: string; scale: Scale }
-  | { type: "render"; id: number; reading: PartReading; active?: boolean[] | null; preset: MakePresetId; macros: Macros; bpm: number; rate: number; levelDb: number; lufs?: number | null; samples: number }
+  | { type: "render"; id: number; reading: PartReading; active?: boolean[] | null; preset: MakePresetId; macros: Macros; bpm: number; rate: number; levelDb: number; lufs?: number | null; samples: number; /** A built bass's recipe, and how the original sounds moment by moment (heard.ts), to score Mine against. */ built?: BuiltBass | null; heard?: Float32Array[] | null }
   | { type: "suggest"; id: number; reading: PartReading; preset: MakePresetId; bpm: number; start?: Partial<Macros> }
+  /** 22 Dec: the bass built from the looped part (the copy is zeroed here, only numbers come back), beside the nearest of the usual sounds. */
+  | { type: "bass-build"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; reading: PartReading; active?: boolean[] | null; compare: MakePresetId[] }
   // Phase 5 drums (P3, P6–P8): read the looped drum part, render Mine's three rows, Suggest per row.
   // Phase 8 (L317): with `parts` (the loop's split drum parts, each [left, right]) each row is read from its own part.
   | { type: "drums-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; openHats?: boolean; parts?: SplitParts; partDb?: Record<SplitPart, number> }
@@ -59,7 +64,8 @@ export type MakeRequest = (
 
 export type MakeResponse =
   | { type: "read"; id: number; reading: PartReading | null; levelDb: number; lufs: number; active: boolean[]; ms: number }
-  | { type: "render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; ms: number }
+  | { type: "render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; /** Distance from the original as heard, dB. */ distance: number | null; ms: number }
+  | { type: "bass-build"; id: number; built: BuiltBass | null; heard: Float32Array[]; distance: number | null; library: { id: MakePresetId; macros: Macros; distance: number }[]; ms: number }
   | { type: "suggest"; id: number; suggestion: Suggestion; ms: number }
   | { type: "drums-read"; id: number; reading: DrumsReading; targets: Record<MakeRow, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; ms: number;
       /** Phase 8 (L317, L318): read from the split parts, and each part's loudness (for B playing one row against A's part). */
@@ -225,12 +231,32 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
     }
     if (m.type === "render") {
       // Mine plays only in the bars the original plays in (S3-N2).
-      const r = renderBass(gateNotes(notesForLoop(m.reading.pattern, m.reading.loopSteps), m.active), synthParams(m.preset, m.macros), { bpm: m.bpm, steps: m.reading.loopSteps, rate: m.rate });
+      if (m.built) registerBuiltBass(m.preset, m.built);
+      const r = renderBass(gateNotes(notesForLoop(m.reading.pattern, m.reading.loopSteps, isBuiltBass(m.preset)), m.active), synthParams(m.preset, m.macros), { bpm: m.bpm, steps: m.reading.loopSteps, rate: m.rate });
       const shift = m.reading.pattern.offsetMs;
       const left = fitLoop(r.left, m.samples, shift, m.rate), right = fitLoop(r.right, m.samples, shift, m.rate);
       const g = abGain({ rmsDb: m.levelDb, lufs: m.lufs }, { left, right, rate: m.rate });
       for (let i = 0; i < m.samples; i++) { left[i] *= g.gain; right[i] *= g.gain; }
-      return { res: { type: "render", id: m.id, left, right, rate: m.rate, gainDb: g.db, ms: ms() }, transfer: [left.buffer, right.buffer] };
+      const distance = m.heard ? Math.round(loopDistance(m.heard, heardFrames(left, right, m.rate)) * 100) / 100 : null;
+      return { res: { type: "render", id: m.id, left, right, rate: m.rate, gainDb: g.db, distance, ms: ms() }, transfer: [left.buffer, right.buffer] };
+    }
+    if (m.type === "bass-build") {
+      const heard = heardFrames(m.left, m.right, m.rate), x = to441(toMono(m.left, m.right), m.rate), samples = m.left.length;
+      m.left.fill(0); m.right.fill(0); // C2: the copy is dropped here
+      const sps = secondsPer16th(m.bpm), shift = m.reading.pattern.offsetMs, pat = m.reading.pattern;
+      const at = (notes: MakeNote[]) => gateNotes(notes, m.active).map((n) => ({ t: n.step * sps + shift / 1000, midi: n.midi, durS: n.dur * sps, vel: n.vel }));
+      const full = notesForLoop({ bars: pat.bars, notes: m.reading.full ?? pat.notes }, m.reading.loopSteps, true);
+      const sound = buildNotes(x, at(full));
+      const built: BuiltBass | null = sound ? { ...sound, pump: m.reading.pump ?? null } : null;
+      x.fill(0);
+      const play = (preset: MakePresetId, macros: Macros) => {
+        const r = renderBass(gateNotes(notesForLoop(pat, m.reading.loopSteps, isBuiltBass(preset)), m.active), synthParams(preset, macros), { bpm: m.bpm, steps: m.reading.loopSteps, rate: m.rate });
+        return Math.round(loopDistance(heard, heardFrames(fitLoop(r.left, samples, shift, m.rate), fitLoop(r.right, samples, shift, m.rate), m.rate)) * 100) / 100;
+      };
+      let distance: number | null = null;
+      if (built) { const id = builtBassId(built); registerBuiltBass(id, built); distance = play(id, bassPreset(id).macros); }
+      const library = m.compare.map((id) => { const macros = suggestFor(m.reading, id, m.bpm).macros; return { id, macros, distance: play(id, macros) }; }).sort((a, b) => a.distance - b.distance);
+      return { res: { type: "bass-build", id: m.id, built, heard, distance, library, ms: ms() }, transfer: [] };
     }
     if (m.type === "drums-read" && m.parts) {
       const res = readFromParts(m, m.parts, m.partDb);

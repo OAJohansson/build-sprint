@@ -3,7 +3,7 @@
 // for the render that measures closest: analysis by synthesis, like Synplant's Genopatch, on the
 // Mac only. The result is the gold ticks; it never turns a knob and never stores or sends audio.
 import { featureDistance, measureFeatures, type PartFeatures } from "./features";
-import { MACRO_IDS, MAKE_PRESETS, clampMacros, synthParams, type MacroId, type Macros, type MakePresetId } from "./presets";
+import { MACRO_IDS, bassPreset, clampMacros, synthParams, type MacroId, type Macros, type MakePresetId } from "./presets";
 import { renderBass, type MakeNote } from "./render";
 
 export type Suggestion = {
@@ -33,11 +33,11 @@ export function suggestMacros(target: PartFeatures, preset: MakePresetId, notes:
   let renders = 0;
   // F1: a mild pull towards the preset's own values, so a knob only goes to an end when the
   // measurements clearly ask for it (the ticks stay within sensible ranges).
-  const home = MAKE_PRESETS[preset].macros;
+  const home = bassPreset(preset).macros;
   const prior = (m: Macros) => PRIOR * MACRO_IDS.reduce((a, id) => a + (m[id] - home[id]) ** 2, 0);
   const cost = (m: Macros) => { renders++; return featureDistance(featuresOf(preset, m, notes, bpm, steps, o.rate), target) + prior(m); };
-  const presetDistance = cost(clampMacros(preset, MAKE_PRESETS[preset].macros));
-  let best = clampMacros(preset, { ...MAKE_PRESETS[preset].macros, ...o.start });
+  const presetDistance = cost(clampMacros(preset, bassPreset(preset).macros));
+  let best = clampMacros(preset, { ...bassPreset(preset).macros, ...o.start });
   let bestCost = o.start ? cost(best) : presetDistance;
   const free = MACRO_IDS.filter((id) => !o.fixed?.includes(id));
   for (const grid of [[0, 0.2, 0.4, 0.6, 0.8, 1], [-0.1, -0.05, 0.05, 0.1]]) {

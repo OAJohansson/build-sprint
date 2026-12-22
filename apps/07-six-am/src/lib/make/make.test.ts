@@ -6,7 +6,7 @@ import { featureDistance } from "./features";
 import { lufs, matchGain, rmsDb } from "./level";
 import { featuresOf, suggestMacros } from "./match";
 import { notesForLoop, pitchHz } from "./pattern";
-import { MACRO_IDS, MAKE_PRESETS, MAKE_PRESET_IDS, PHASE4_PRESET_IDS, isSampledBass, clampMacros, lengthSteps, macroGuide, macroWord, synthParams, wobblePerBeat, type Macros, type MakePresetId } from "./presets";
+import { MACRO_IDS, MAKE_PRESETS, MAKE_PRESET_IDS, PHASE4_PRESET_IDS, isSampledBass, clampMacros, lengthSteps, macroGuide, macroWord, synthParams, wobblePerBeat, type Macros, type StaticBassId } from "./presets";
 import { renderBass, secondsPer16th, type MakeNote } from "./render";
 
 const RATE = 22050;
@@ -84,7 +84,7 @@ describe("Suggest settings: patch matching (Y10's pure half)", () => {
   const notes: MakeNote[] = st.map((step, i) => ({ step, midi: [33, 33, 36, 33, 31][i % 5], dur: (st[i + 1] ?? 32) - step, vel: 0.9 }));
   const target: Macros = { tone: 0.65, length: 0.35, pitchDrop: 0.6, drive: 0.5, wobble: 0, width: 0.3, sub: 0, weight: 0 };
   // The target keeps each preset's own Sub and Weight (L209), so the six original knobs are what's recovered.
-  const tgt = (id: MakePresetId): Macros => ({ ...target, sub: MAKE_PRESETS[id].macros.sub, weight: MAKE_PRESETS[id].macros.weight });
+  const tgt = (id: StaticBassId): Macros => ({ ...target, sub: MAKE_PRESETS[id].macros.sub, weight: MAKE_PRESETS[id].macros.weight });
 
   it.each(MAKE_PRESET_IDS.filter((x) => !isSampledBass(x)))("lands much closer than the preset's own settings on a render of %s", (id) => {
     const f = featuresOf(id, tgt(id), notes, 124, 32);

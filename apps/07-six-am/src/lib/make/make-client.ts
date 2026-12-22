@@ -63,6 +63,10 @@ export class MakeClient {
     const n = ++this.renders;
     return (this.main.send({ type: "render", ...r, kit: this.main.kit(kitIds) }) as Promise<Res<"render">>).then((res) => ({ res, stale: n !== this.renders }));
   }
+  /** The bass built from a copy of its part (transferred, then zeroed in the worker). */
+  bassBuild(r: Omit<Extract<MakeRequest, { type: "bass-build" }>, "id" | "type">) {
+    return this.search.send({ type: "bass-build", ...r }, [r.left.buffer, r.right.buffer]) as Promise<Res<"bass-build">>;
+  }
   suggest(r: Omit<Extract<MakeRequest, { type: "suggest" }>, "id" | "type">, kitIds: string[] = []) {
     return this.search.send({ type: "suggest", ...r, kit: this.search.kit(kitIds) }) as Promise<Res<"suggest">>;
   }

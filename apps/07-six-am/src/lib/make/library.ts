@@ -4,7 +4,7 @@
 // measurements: never audio, and never audio of the original (L143). Pure: shapes, tag
 // normalisation, the suggested name and the whitelist parsers the API uses (library.test.ts).
 import { pitchClass, type Scale } from "@/lib/synths/theory";
-import { MAKE_PRESETS, clampMacros, macroWord, type Macros, type MakePresetId } from "./presets";
+import { bassPreset, clampMacros, isBassPreset, isBuiltBass, macroWord, type Macros, type MakePresetId } from "./presets";
 import type { MakeNote } from "./render";
 import { FX_KNOBS, FX_NOUN, FX_PRESETS, clampFxMacros, fxLengthWord, fxRowOf, isFxPreset, type FxKnobId, type FxMacros, type FxPresetId } from "./fx-synth";
 import { POLY_KNOBS, clampPolyMacros, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, type MelodyPresetId, type PolyKnobId, type PolyMacros } from "./poly-synth";
@@ -12,6 +12,7 @@ import { normalChord, type ChordMark, type Hit } from "./chords-mine";
 import { clampDrumMacros, drumSoundName, drumSoundTags, isDrumPreset, isDrumSoundId, kitRowOf, knobsOf, laneRowOf, rowOf, type DrumKnobId, type DrumMacros, type DrumPresetId, type DrumSoundId } from "./drum-synth";
 import { kitSound } from "./kit-drum";
 import { parseBuilt } from "./built";
+import { parseBuiltBass, type BuiltBass } from "./built-bass";
 import { isBuiltId } from "./built-ids";
 import type { BuiltHit } from "./built-hit";
 
@@ -35,7 +36,7 @@ type SoundBase = {
   updatedAt: string;
 };
 /** A bass (S4) or, from Phase 5, one drum row (part "drums"; the preset says which row: kick, clap or hats). */
-export type BassSound = SoundBase & { preset: MakePresetId; macros: Macros };
+export type BassSound = Omit<SoundBase, "pattern"> & { pattern: { bars: DrumBars; notes: MakeNote[]; /** A built bass's recipe: numbers only (built-bass.ts). */ built?: BuiltBass } } & { preset: MakePresetId; macros: Macros };
 /** Phase 7: `preset` may also be a sampled kit sound's id ("kick-909-round", kit-p7.ts). */
 export type DrumSound = Omit<SoundBase, "pattern"> & { part: "drums"; preset: DrumSoundId; macros: DrumMacros; pattern: { bars: DrumBars; notes: MakeNote[]; /** A built sound's recipe: numbers only (built-hit.ts). */ built?: BuiltHit } };
 /** Phase 7 slice 2 (R4, W6): a drum row saves exactly what it plays, so its repeat may be the whole 8- or 16-bar loop. */
@@ -102,7 +103,8 @@ export function soundWord(preset: MakePresetId, m: Macros): string {
   if (macroWord("tone", m.tone) === "bright" && preset !== "acid-line") return "Bright";
   if (macroWord("tone", m.tone) === "dark" && preset === "round-sub") return "Deep";
   // Phase 7: a new starting sound is named by its own feel word ("Glassy", "Woody").
-  return PRESET_WORD[preset] ?? MAKE_PRESETS[preset].feel.charAt(0).toUpperCase() + MAKE_PRESETS[preset].feel.slice(1);
+  if (isBuiltBass(preset)) return "Built";
+  return PRESET_WORD[preset] ?? bassPreset(preset).feel.charAt(0).toUpperCase() + bassPreset(preset).feel.slice(1);
 }
 
 /** The suggested library name (L158, T83): "Rubbery bass, from Lost in The Loop". */
@@ -114,7 +116,7 @@ export function suggestName(part: LibPart, preset: MakePresetId, m: Macros, song
 
 /** The tags a new sound gets: part, preset tags, key, BPM, song. */
 export function suggestTags(part: LibPart, preset: MakePresetId, key: string, scale: Scale, bpm: number, songTitle?: string | null): string[] {
-  return normalizeTags([part, ...MAKE_PRESETS[preset].tags, `${key} ${scale}`, `${Math.round(bpm)} bpm`, songTitle ? shortTitle(songTitle) : ""]);
+  return normalizeTags([part, ...bassPreset(preset).tags, `${key} ${scale}`, `${Math.round(bpm)} bpm`, songTitle ? shortTitle(songTitle) : ""]);
 }
 
 // ── Parsers (the browser sends these; keep only what we expect) ─────────────────────────────────
@@ -145,15 +147,18 @@ export function parseNewSound(raw: unknown): NewSound | null {
   if (isDrumSoundId(r.preset)) return parseDrumSound(r, r.preset);
   if (isMelodyPreset(r.preset)) return parseMelodySound(r, r.preset);
   if (isFxPreset(r.preset)) return parseFxSound(r, r.preset);
-  if (typeof r.preset !== "string" || !(r.preset in MAKE_PRESETS)) return null;
-  const preset = r.preset as MakePresetId;
+  if (!isBassPreset(r.preset)) return null;
+  const preset = r.preset;
   const part = LIB_PARTS.find((p) => p === r.part);
   const scale = r.scale === "major" || r.scale === "minor" ? r.scale : null;
   const key = typeof r.key === "string" && pitchClass(r.key) !== null ? r.key.trim() : null;
   const bpm = num(r.bpm, 40, 220);
   const pat = (r.pattern ?? {}) as Record<string, unknown>;
-  const bars = pat.bars === 1 || pat.bars === 2 || pat.bars === 4 ? pat.bars : null;
-  const notes = bars ? parseNotes(pat.notes, bars) : null;
+  // 22 Dec: a bass line that doesn't repeat is saved whole, up to 16 bars.
+  const bars = DRUM_BARS.find((b) => b === pat.bars) ?? null;
+  const notes = bars ? parseNotes(pat.notes, bars, MAX_DRUM_NOTES) : null;
+  const built = isBuiltBass(preset) ? parseBuiltBass(pat.built) : null;
+  if (isBuiltBass(preset) && !built) return null; // a built sound is nothing without its recipe
   if (!part || !scale || !key || bpm === null || !bars || !notes) return null;
   const src = r.source as Record<string, unknown> | null | undefined;
   const source = src && typeof src.url === "string" && /^https:\/\/(on\.|m\.)?soundcloud\.com\/\S+$/i.test(src.url) && src.url.length <= 600
@@ -161,7 +166,7 @@ export function parseNewSound(raw: unknown): NewSound | null {
   const macros = clampMacros(preset, (r.macros ?? {}) as Partial<Macros>);
   const name = cleanName(r.name) || suggestName(part, preset, macros, source?.title);
   const tags = normalizeTags(Array.isArray(r.tags) ? r.tags : suggestTags(part, preset, key, scale, bpm, source?.title));
-  return { name, part, preset, macros, pattern: { bars, notes }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
+  return { name, part, preset, macros, pattern: { bars, notes, ...(built ? { built } : {}) }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
 }
 
 const sourceOf = (src: Record<string, unknown> | null | undefined) =>
@@ -375,7 +380,7 @@ export function parseSoundPatch(raw: unknown, current: Pick<LibrarySound, "prese
     if (r.macros && typeof r.macros === "object") out.macros = clampDrumMacros(preset ?? current.preset, r.macros as Record<string, unknown>);
     return out;
   }
-  const preset = typeof r.preset === "string" && r.preset in MAKE_PRESETS ? (r.preset as MakePresetId) : null;
+  const preset = isBassPreset(r.preset) && (!isBuiltBass(r.preset) || r.preset === current.preset) ? r.preset : null;
   if (preset) out.preset = preset;
   if (r.macros && typeof r.macros === "object") out.macros = clampMacros(preset ?? (current.preset as MakePresetId), r.macros as Partial<Macros>);
   return out;

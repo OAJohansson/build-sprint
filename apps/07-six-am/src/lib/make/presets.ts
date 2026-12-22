@@ -6,10 +6,13 @@
 // Phase 7 slice 1 (L266, L267, R1): 20 starting sounds over the variety map's bass families: the four
 // Phase 4 presets (unchanged, golden-hashed), 13 more synth presets on a richer engine (square, FM,
 // organ drawbars, amplitude decay, overtones on Tone) and 3 sampled basses (tonejs-instruments, CC BY 3.0).
-export type MakePresetId = "round-sub" | "rubber-pluck" | "reese" | "acid-line"
+export type StaticBassId = "round-sub" | "rubber-pluck" | "reese" | "acid-line"
   | "sine-sub" | "rubber-drop" | "reese-wide" | "acid-scream" | "organ-house" | "organ-click" | "fm-glass" | "fm-wood"
   | "analog-round" | "detroit-square" | "filtered-saw" | "wobble-bass" | "stab-bass"
   | "electric-finger" | "electric-bright" | "upright";
+/** A bass built from a song (built-bass.ts): the hash finds its recipe again. */
+export type BuiltBassId = `bass-built-${string}`;
+export type MakePresetId = StaticBassId | BuiltBassId;
 export type MacroId = "tone" | "length" | "pitchDrop" | "drive" | "wobble" | "width" | "sub" | "weight";
 export type Macros = Record<MacroId, number>;
 export const MACRO_IDS: MacroId[] = ["tone", "length", "pitchDrop", "drive", "wobble", "width", "sub", "weight"];
@@ -66,6 +69,8 @@ export type SynthParams = {
   subLevel?: number;
   weightLevel?: number;
   driveMakeup?: number;
+  /** Built basses: the dip under each beat, dB round one beat (line.ts). */
+  pump?: number[];
   /** The wobble swings the cutoff up and down round Tone (not only down). */
   wobbleBipolar?: boolean;
   /** The wobble closes the filter from Tone's cutoff down towards the note (D7-10). */
@@ -106,7 +111,7 @@ export type MakePreset = {
 
 /** The variety map's bass families (kickoff.md, L267), in the shelf's order. */
 export const BASS_FAMILIES = ["clean sub", "rubber pluck", "Reese", "acid", "organ bass (90s house)", "FM bass", "round analog", "Detroit square", "filtered saw", "wobble", "stab bass", "real electric bass", "real upright bass"] as const;
-export type BassFamily = (typeof BASS_FAMILIES)[number];
+export type BassFamily = (typeof BASS_FAMILIES)[number] | "built from the song";
 
 /** The sampled basses' recordings (tonejs-instruments, CC BY 3.0; public/kits/LICENSES.md): id → file. */
 export const BASS_SAMPLE_FILES: Record<string, string> = Object.fromEntries([
@@ -118,7 +123,7 @@ const EB = [["E1", 28], ["As1", 34], ["E2", 40], ["As2", 46], ["E3", 52]].map(([
 const CB = [["G1", 31], ["C2", 36], ["E2", 40], ["A2", 45], ["E3", 52]].map(([n, midi]) => ({ id: `bass-cb-${n}`, midi: midi as number }));
 
 const M = (tone: number, length: number, pitchDrop: number, drive: number, wobble: number, width: number, sub: number, weight: number): Macros => ({ tone, length, pitchDrop, drive, wobble, width, sub, weight });
-type NewId = Exclude<MakePresetId, "round-sub" | "rubber-pluck" | "reese" | "acid-line">;
+type NewId = Exclude<StaticBassId, "round-sub" | "rubber-pluck" | "reese" | "acid-line">;
 
 /** Phase 7: the 16 new starting sounds (L267). Each says what it is in one plain line. */
 const NEW_PRESETS: Record<NewId, MakePreset> = {
@@ -236,7 +241,7 @@ const NEW_PRESETS: Record<NewId, MakePreset> = {
   },
 };
 
-export const MAKE_PRESETS: Record<MakePresetId, MakePreset> = {
+export const MAKE_PRESETS: Record<StaticBassId, MakePreset> = {
   "round-sub": {
     id: "round-sub", name: "Round sub", part: "bass", family: "clean sub", feel: "round", tags: ["sub", "clean"],
     about: "A triangle filtered nearly to a sine: the deep, round bass you feel more than hear.",
@@ -267,19 +272,37 @@ export const MAKE_PRESETS: Record<MakePresetId, MakePreset> = {
   },
   ...NEW_PRESETS,
 };
-export const MAKE_PRESET_IDS = Object.keys(MAKE_PRESETS) as MakePresetId[];
+export const MAKE_PRESET_IDS = Object.keys(MAKE_PRESETS) as StaticBassId[];
+
+const BUILT_BASS = /^bass-built-[0-9a-f]{8}$/;
+export const isBuiltBass = (v: unknown): v is BuiltBassId => typeof v === "string" && BUILT_BASS.test(v);
+export const isBassPreset = (v: unknown): v is MakePresetId => typeof v === "string" && (Object.hasOwn(MAKE_PRESETS, v) || isBuiltBass(v));
+/** What the player needs of the built basses known here (set by registerBuiltBass). */
+const built = new Map<string, { pitches: number[]; pump: number[] | null }>();
+export const setBuiltBass = (id: string, x: { pitches: number[]; pump: number[] | null }) => { built.set(id, x); };
+/** Any bass preset: one of the 20, or a built one, which starts as measured (every knob at rest). */
+export function bassPreset(id: MakePresetId): MakePreset {
+  if (!isBuiltBass(id)) return MAKE_PRESETS[id];
+  return {
+    id, name: "Built bass", part: "bass", family: "built from the song", feel: "from the song", tags: ["built"],
+    about: "Six AM measured this bass in the song and built its own version: no recording of the original is in it.",
+    macros: M(1, 1, 0, 0, 0, 0, 0, 0),
+    base: { wave: "sample", voices: 1, detuneCents: 0, resonance: 0.7, filterEnvOct: 0, filterDecayS: 0.1, attackS: 0.002, releaseS: 0.05, gainDb: -6, samples: (built.get(id)?.pitches ?? []).map((midi) => ({ id: `${id}~${midi}`, midi })) },
+    tone: [120, 18000], maxDropSemis: 7, maxStereoCents: 10, maxWobbleOct: 5,
+  };
+}
 /** Phase 7 knob ranges for the new presets (D7-1, L282). */
 export const P7_KNOBS = { subLevel: 2.6, weightLevel: 45, driveMakeup: 1.5 };
 /** The four Phase 4 presets: their sound is guarded sample for sample (bass-golden.test.ts, R9). */
-export const PHASE4_PRESET_IDS: MakePresetId[] = ["round-sub", "rubber-pluck", "reese", "acid-line"];
+export const PHASE4_PRESET_IDS: StaticBassId[] = ["round-sub", "rubber-pluck", "reese", "acid-line"];
 /** Presets that play recordings (they need their samples loaded before they sound). */
-export const isSampledBass = (id: MakePresetId) => MAKE_PRESETS[id].base.wave === "sample";
+export const isSampledBass = (id: MakePresetId) => bassPreset(id).base.wave === "sample";
 
 const clamp01 = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null);
 
 /** Any input → macros 0–1; missing or junk values get the preset's own. */
 export function clampMacros(preset: MakePresetId, v: Partial<Record<MacroId, unknown>> | undefined): Macros {
-  const out = { ...MAKE_PRESETS[preset].macros };
+  const out = { ...bassPreset(preset).macros };
   for (const id of MACRO_IDS) { const x = clamp01(v?.[id]); if (x !== null) out[id] = x; }
   // L209: a sound saved before Sub and Weight existed keeps exactly its old sound (both off).
   if (v) for (const id of LATER_MACROS) if (clamp01(v[id]) === null) out[id] = 0;
@@ -293,20 +316,22 @@ export const wobblePerBeat = (v: number) => (v < 0.05 ? 0 : Math.pow(2, -2 + 4 *
 
 /** The preset's synth parameters at these macro values. */
 export function synthParams(preset: MakePresetId, m: Macros): SynthParams {
-  const p = MAKE_PRESETS[preset];
+  const p = bassPreset(preset);
   const [lo, hi] = p.tone;
   const b = p.base;
   // Phase 7's engine fields only when a preset has them, so the four Phase 4 presets' params are exactly as before.
   const extra: Partial<SynthParams> = {};
+  const pump = isBuiltBass(preset) ? built.get(preset)?.pump : null;
+  if (pump) extra.pump = pump;
   if (b.decayS) extra.decayS = b.decayS;
   if (b.fm) extra.fm = b.fm;
   if (b.organ) extra.organ = b.organ;
   if (b.samples) extra.samples = b.samples;
   if (b.toneDrive) { extra.toneDrive = b.toneDrive; extra.toneV = m.tone; }
   // D7-1 (L282): wider Sub, Weight and Drive on the 16 new presets; the Phase 4 four render exactly as before (golden hashes).
-  if (!PHASE4_PRESET_IDS.includes(preset)) { extra.subLevel = P7_KNOBS.subLevel; extra.weightLevel = P7_KNOBS.weightLevel; extra.driveMakeup = P7_KNOBS.driveMakeup; }
+  if (!PHASE4_PRESET_IDS.includes(preset as StaticBassId)) { extra.subLevel = P7_KNOBS.subLevel; extra.weightLevel = P7_KNOBS.weightLevel; extra.driveMakeup = P7_KNOBS.driveMakeup; }
   if (b.wobbleBipolar) extra.wobbleBipolar = true;
-  else if (!PHASE4_PRESET_IDS.includes(preset)) extra.wobbleToNote = true;
+  else if (!PHASE4_PRESET_IDS.includes(preset as StaticBassId)) extra.wobbleToNote = true;
   return {
     ...extra,
     wave: p.base.wave,
@@ -318,7 +343,8 @@ export function synthParams(preset: MakePresetId, m: Macros): SynthParams {
     resonance: p.base.resonance,
     filterEnvOct: p.base.filterEnvOct,
     filterDecayS: p.base.filterDecayS,
-    lengthSteps: lengthSteps(m.length),
+    // A built bass at full Length holds its notes as long as the song does.
+    lengthSteps: isBuiltBass(preset) && m.length > 0.99 ? 999 : lengthSteps(m.length),
     attackS: p.base.attackS,
     releaseS: p.base.releaseS,
     dropSemis: m.pitchDrop * p.maxDropSemis,
@@ -353,6 +379,6 @@ export function macroWord(id: MacroId, v: number): string {
 
 /** Plain text for the Mentor (S2/S3): the preset and what each macro does on it. */
 export function macroGuide(preset: MakePresetId, m: Macros): string {
-  const p = MAKE_PRESETS[preset];
+  const p = bassPreset(preset);
   return [`${p.name} (${p.tags.join(", ")}): ${p.about}`, ...MACRO_IDS.map((id) => `- ${MACRO_SPECS[id].name} ${Math.round(m[id] * 100)}% (${macroWord(id, m[id])}): ${MACRO_SPECS[id].explain}`)].join("\n");
 }

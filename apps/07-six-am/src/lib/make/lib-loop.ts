@@ -11,11 +11,12 @@ import type { ChordMark } from "./chords-mine";
 import { clampFxMacros, fxPassBars, fxRowOf, isFxPreset, renderFxRow, FX_PRESETS, type FxMacros, type FxPresetId } from "./fx-synth";
 import { clampPolyMacros, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, renderPolyRow, type MelodyPresetId, type PolyMacros } from "./poly-synth";
 import { parseBuilt, registerBuilt } from "./built";
+import { parseBuiltBass, registerBuiltBass, type BuiltBass } from "./built-bass";
 import { isBuiltId } from "./built-ids";
 import type { BuiltHit } from "./built-hit";
 import { clampDrumMacros, drumSoundName, isDrumSoundId, isKitId, laneRowOf, renderDrumRow, type DrumLaneRow, type DrumMacros, type DrumSoundId } from "./drum-synth";
 import { notesForLoop, snapToKey } from "./pattern";
-import { MAKE_PRESETS, clampMacros, synthParams, type Macros, type MakePresetId } from "./presets";
+import { bassPreset, isBassPreset, isBuiltBass, clampMacros, synthParams, type Macros, type MakePresetId } from "./presets";
 import { renderBass, type MakeNote, type Rendered } from "./render";
 import { rmsDb } from "./level";
 
@@ -36,7 +37,7 @@ type LibLoopBase = {
   scale: Scale;
   bpm: number;
 };
-export type BassLoop = LibLoopBase & { preset: MakePresetId; macros: Macros };
+export type BassLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: DrumBars; pattern: { bars: DrumBars; notes: MakeNote[]; built?: BuiltBass } } & { preset: MakePresetId; macros: Macros };
 /** Phase 5: one drum row (kick, clap & snare or hats) with its own knobs; plays at the track's tempo, in no key. */
 export type DrumLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: DrumBars; pattern: { bars: DrumBars; notes: MakeNote[]; built?: BuiltHit }; preset: DrumSoundId; macros: DrumMacros };
 /** Phase 5 slice 2: one melody row (Chords or Lead) with the poly synth's knobs; its notes are in
@@ -90,7 +91,7 @@ export function editLibLoop(l: LibLoop, edit: { preset?: MakePresetId | DrumSoun
     const preset = isDrumSoundId(edit.preset) && laneRowOf(edit.preset) === laneRowOf(l.preset) ? edit.preset : l.preset;
     return { ...l, preset, macros: clampDrumMacros(preset, { ...l.macros, ...edit.macros }) };
   }
-  const preset = edit.preset && edit.preset in MAKE_PRESETS ? (edit.preset as MakePresetId) : l.preset;
+  const preset = isBassPreset(edit.preset) ? edit.preset : l.preset;
   return { ...l, preset, macros: clampMacros(preset, { ...l.macros, ...(edit.macros as Partial<Macros>) }) };
 }
 
@@ -156,7 +157,7 @@ export function renderLibPass(l: LibLoop, track: { key: string; scale: Scale; bp
   // An FX row: its event at its note's step (a riser ending at the pass's end), on the track's root.
   if (isFxLoop(l)) return renderFxRow(l.preset, l.macros, { bpm: track.bpm, steps, key: track.key, atStep: l.pattern.notes[0]?.step ?? 0, rate });
   if (isMelodyLoop(l)) return renderPolyRow(l.preset, l.macros, notesInKey(l, track.key, track.scale), { bpm: track.bpm, steps, rate });
-  const notes = notesForLoop({ bars: l.bars, notes: notesInKey(l, track.key, track.scale) }, steps);
+  const notes = notesForLoop({ bars: l.bars, notes: notesInKey(l, track.key, track.scale) }, steps, isBuiltBass(l.preset));
   return renderBass(notes, synthParams(l.preset, l.macros), { bpm: track.bpm, steps, rate });
 }
 
@@ -198,10 +199,10 @@ export function levelled(r: Rendered, target = LIB_LEVEL_DB): Rendered {
 /** Phase 7: the recordings a block plays from (a sampled drum or bass); they must be loaded before its pass renders. */
 export function libLoopSampleIds(l: Pick<LibLoop, "preset"> & { pattern?: LibLoop["pattern"] }): string[] {
   // A built sound is rendered from the recipe it was saved with.
-  if (isBuiltId(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built) registerBuilt(l.preset, l.pattern.built);
+  if (isBuiltId(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "main" in l.pattern.built) registerBuilt(l.preset, l.pattern.built);
   if (isKitId(l.preset)) return [l.preset];
-  const p = (MAKE_PRESETS as Record<string, (typeof MAKE_PRESETS)[MakePresetId] | undefined>)[l.preset];
-  return p?.base.samples?.map((x) => x.id) ?? [];
+  if (isBuiltBass(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built && "v" in l.pattern.built) registerBuiltBass(l.preset, l.pattern.built);
+  return isBassPreset(l.preset) ? bassPreset(l.preset).base.samples?.map((x) => x.id) ?? [] : [];
 }
 
 /** What a rendered pass depends on: a changed sound, key or tempo needs a new render. */
@@ -219,14 +220,14 @@ export function parseLibLoop(v: unknown): LibLoop | null {
   const o = v as Record<string, unknown>;
   if (o.source !== "lib" || typeof o.id !== "string" || !o.id || o.id.length > 40) return null;
   const drum = isDrumSoundId(o.preset), melody = isMelodyPreset(o.preset), fx = isFxPreset(o.preset);
-  if (!drum && !melody && !fx && (typeof o.preset !== "string" || !(o.preset in MAKE_PRESETS))) return null;
+  if (!drum && !melody && !fx && !isBassPreset(o.preset)) return null;
   if (typeof o.type !== "string" || !LANE_TYPES.includes(o.type as LaneType)) return null;
   const pat = (o.pattern ?? {}) as Record<string, unknown>;
   if (melody) return parseMelodyLoop(o, pat);
   if (fx) return parseFxLoop(o, pat);
-  // Phase 7 slice 2: a drum row may repeat over 8 or 16 bars (what played in Make, W6); a bass keeps 1, 2 or 4.
-  const bars = (drum ? DRUM_BARS.find((b) => b === pat.bars) : pat.bars === 1 || pat.bars === 2 || pat.bars === 4 ? pat.bars : undefined) ?? null;
-  const notes = bars ? parseNotes(pat.notes, bars, drum ? MAX_DRUM_NOTES : undefined) : null;
+  // Phase 7 slice 2: a drum row may repeat over 8 or 16 bars (what played in Make, W6), and so may a bass (22 Dec).
+  const bars = DRUM_BARS.find((b) => b === pat.bars) ?? null;
+  const notes = bars ? parseNotes(pat.notes, bars, MAX_DRUM_NOTES) : null;
   if (!bars || !notes || (o.bars !== undefined && o.bars !== bars)) return null;
   if (typeof o.key !== "string" || pitchClass(o.key) === null || (o.scale !== "major" && o.scale !== "minor")) return null;
   if (typeof o.bpm !== "number" || !Number.isFinite(o.bpm) || o.bpm < 40 || o.bpm > 220) return null;
@@ -241,11 +242,12 @@ export function parseLibLoop(v: unknown): LibLoop | null {
       key: o.key.trim(), scale: o.scale, bpm: o.bpm,
     };
   }
-  const preset = o.preset as MakePresetId;
+  const preset = o.preset as MakePresetId, bassBuilt = isBuiltBass(preset) ? parseBuiltBass(pat.built) : null;
+  if (isBuiltBass(preset) && !bassBuilt) return null;
   return {
-    id: o.id, source: "lib", name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : MAKE_PRESETS[preset].name,
-    bars: bars as 1 | 2 | 4, type, lane: legacyTrack(type), libId: typeof o.libId === "string" && o.libId.length <= 40 ? o.libId : null,
-    preset, macros: clampMacros(preset, (o.macros ?? {}) as Partial<Macros>), pattern: { bars: bars as 1 | 2 | 4, notes },
+    id: o.id, source: "lib", name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : bassPreset(preset).name,
+    bars, type, lane: legacyTrack(type), libId: typeof o.libId === "string" && o.libId.length <= 40 ? o.libId : null,
+    preset, macros: clampMacros(preset, (o.macros ?? {}) as Partial<Macros>), pattern: { bars, notes, ...(bassBuilt ? { built: bassBuilt } : {}) },
     key: o.key.trim(), scale: o.scale, bpm: o.bpm,
   };
 }

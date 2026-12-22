@@ -9,9 +9,10 @@ export const HIT_LO = 60, HIT_HI = 18000, HIT_BANDS = 26;
 export const HIT_MS = [0, 2, 4, 7, 11, 16, 23, 32, 45, 62, 85, 115, 155, 210, 280, 370, 490, 640];
 /** Times (ms) the tone's phase and level are read at. */
 export const TONE_MS = [0, 0.5, 1, 1.5, 2, 3, 4, 5, 6.5, 8, 10, 12.5, 15, 18, 22, 27, 33, 40, 48, 57, 67, 78, 90, 104, 120, 138, 158, 180, 205, 235, 270, 310, 360, 420, 500, 600];
-const RATE = 44100, N = 32768;
+const RATE = 44100;
+export const N = 32768;
 /** Lead kept in front of a hit while measuring, so the filters' ringing has room (samples). */
-const PRE = 4096;
+export const PRE = 4096;
 
 export type HitRecipe = {
   v: 1;
@@ -64,7 +65,7 @@ export function splitBands(x: Float32Array): Float32Array[] {
 }
 
 /** A band's level (linear power) round each of HIT_MS, from its samples after `at`. */
-function levelsAt(x: Float32Array, at: number): number[] {
+export function levelsAt(x: Float32Array, at: number): number[] {
   return HIT_MS.map((ms, i) => {
     const lo = i ? (HIT_MS[i - 1] + ms) / 2 : 0, hi = i + 1 < HIT_MS.length ? (ms + HIT_MS[i + 1]) / 2 : ms * 1.1;
     const a = at + Math.round((lo * RATE) / 1000), b = Math.max(a + 24, at + Math.round((hi * RATE) / 1000));
@@ -138,13 +139,13 @@ function noise(): Float32Array[] {
   noiseBands = splitBands(x).map((b) => { let e = 0; for (const v of b) e += v * v; const g = 1 / Math.sqrt(e / N); return b.map((v) => v * g); });
   return noiseBands;
 }
-function renderNoise(db: number[][], len: number): Float32Array {
+export function renderNoise(db: number[][], len: number): Float32Array {
   const o = new Float32Array(len), nb = noise();
   db.forEach((row, b) => {
     if (row.every((v) => v <= FLOOR)) return;
     const p = { i: 0 };
     const lv = row.map((v) => (v <= FLOOR ? 0 : lin(v)));
-    for (let i = 0; i < len; i++) o[i] += nb[b][i] * curve(HIT_MS, lv, (i / RATE) * 1000, p);
+    for (let i = 0; i < len; i++) o[i] += nb[b][i % N] * curve(HIT_MS, lv, (i / RATE) * 1000, p); // the noise is made in one circle, so it can go round
   });
   return o;
 }

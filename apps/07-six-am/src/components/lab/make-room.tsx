@@ -21,8 +21,10 @@ import { gainToLevel } from "@/lib/make/level";
 import { notesForLoop } from "@/lib/make/pattern";
 import { gateNotes } from "@/lib/make/gate";
 import { MakeClient } from "@/lib/make/make-client";
+import { bassRecipe, builtBassId, registerBuiltBass, type BuiltBass } from "@/lib/make/built-bass";
+import { loopScore } from "@/lib/make/heard";
 import { isBassSound, saveAction, soundId, suggestName, suggestTags, type BassSound } from "@/lib/make/library";
-import { BASS_FAMILIES, MACRO_IDS, MAKE_PRESETS, MAKE_PRESET_IDS, type MacroId, type Macros, type MakePresetId } from "@/lib/make/presets";
+import { BASS_FAMILIES, MACRO_IDS, MAKE_PRESETS, bassPreset, MAKE_PRESET_IDS, isBuiltBass, type BuiltBassId, type MacroId, type Macros, type MakePresetId } from "@/lib/make/presets";
 import { hasKitSample } from "@/lib/make/kit-samples";
 import { bassSampleIds, loadSamples, previewBass } from "@/lib/make/kit-load";
 import { InHead } from "./ab-slot";
@@ -46,6 +48,11 @@ const FAMILIES: { id: Exclude<Family, "vocals">; name: string; color: string }[]
   { id: "bass", name: "Bass", color: "#ef5b37" }, { id: "drums", name: "Drums", color: "#f2b134" },
   { id: "melody", name: "Melody", color: "#23b3a5" }, { id: "fx", name: "FX", color: "#cdbfa8" },
 ];
+
+/** The bass Six AM built from this loop, how the original sounds (to score Mine), and the usual sounds nearest to it. */
+type BuiltHere = { loopKey: string; id: BuiltBassId | null; b: BuiltBass | null; heard: Float32Array[]; distance: number | null; library: { id: MakePresetId; macros: Macros; distance: number }[] };
+/** The usual sounds a built bass is measured beside: a few that came nearest on the test songs. */
+const COMPARE: MakePresetId[] = ["round-sub", "fm-glass", "organ-house"];
 
 type Reading = { loopKey: string; r: PartReading; levelDb: number; lufs: number; active: boolean[]; samples: number; rate: number };
 type ReadState = "idle" | "reading" | "ready" | "nonotes" | "error";
@@ -80,6 +87,13 @@ export function useMake(o: MakeOpts) {
   // The original's drums under both A and B (L213): judge the bass beside the kick, as producers do.
   const [drums, setDrums] = useState(true);
   const [readingS, setReading] = useState<Reading | null>(null);
+  const [builtS, setBuilt] = useState<BuiltHere | null>(null);
+  const [buildingFor, setBuildingFor] = useState<string | null>(null);
+  const [distance, setDistance] = useState<{ key: string; d: number | null } | null>(null);
+  // The last sound Six AM put here itself: only that one is replaced by a newly built one.
+  const auto = useRef<string>(soundId("round-sub", MAKE_PRESETS["round-sub"].macros));
+  const macrosRef = useRef(macros);
+  useEffect(() => { macrosRef.current = macros; }, [macros]);
   // What was read for which loop: a state belongs to one loop (a new loop starts over).
   const [read, setRead] = useState<{ loopKey: string; state: ReadState; error?: string } | null>(null);
   const [suggesting, setSuggesting] = useState(false);
@@ -106,6 +120,7 @@ export function useMake(o: MakeOpts) {
   const scale: Scale | null = o.scale === "major" || o.scale === "minor" ? o.scale : null;
   // Everything below belongs to the loop in memory now; the transport drops Mine with its loop.
   const reading = readingS && readingS.loopKey === loopKey ? readingS : null;
+  const builtHere = builtS && builtS.loopKey === loopKey ? builtS : null;
   const readState: ReadState = read && read.loopKey === loopKey ? read.state : "idle";
   const readError = read?.error ?? null;
   const mineKey = mineKeyS && loopKey && mineKeyS.startsWith(`${loopKey}|`) ? mineKeyS : null;
@@ -124,7 +139,7 @@ export function useMake(o: MakeOpts) {
       const res = await cl().suggest({ reading: r.r, preset: p, bpm: o.bpm, start }, bassSampleIds(p));
       console.info(`[make] suggest ${p}: ${res.suggestion.renders} renders in ${res.ms} ms (${Math.round(performance.now() - t0)} ms round trip), distance ${res.suggestion.distance.toFixed(2)} (preset ${res.suggestion.presetDistance.toFixed(2)})`);
       setTicks(res.suggestion.macros);
-      setTicksFor(soundId(p, start ?? MAKE_PRESETS[p].macros));
+      setTicksFor(soundId(p, start ?? bassPreset(p).macros));
       setMoved(before === undefined ? null : ticksMoved(before, res.suggestion.macros));
     } catch (e) {
       console.warn("[make] suggest failed", e);
@@ -132,6 +147,31 @@ export function useMake(o: MakeOpts) {
       setSuggesting(false);
     }
   }, [o.bpm]);
+
+  /** 22 Dec: builds the bass from the loop (numbers only come back) and puts it in, or the nearest usual sound when that's closer. */
+  const build = useCallback(async (r: Reading) => {
+    const held = tr.current?.loopPart(1);
+    if (!held) return;
+    setBuildingFor(r.loopKey);
+    try {
+      const res = await cl().bassBuild({ left: held.left.slice(), right: held.right.slice(), rate: held.rate, bpm: o.bpm, reading: r.r, active: r.active, compare: COMPARE });
+      const id = res.built ? builtBassId(res.built) : null, near = res.library[0];
+      console.info(`[make] bass built in ${res.ms} ms: distance ${res.distance ?? "none"}; nearest usual sound ${near?.id} ${near?.distance}`);
+      if (id && res.built) registerBuiltBass(id, res.built, false);
+      setBuilt({ loopKey: r.loopKey, id, b: res.built, heard: res.heard, distance: res.distance, library: res.library });
+      if (soundId(presetRef.current, macrosRef.current) !== auto.current) return; // the owner has chosen a sound: leave it
+      const best = id && (res.distance ?? Infinity) <= (near?.distance ?? Infinity) ? { id, macros: bassPreset(id).macros } : near;
+      if (!best) return;
+      auto.current = soundId(best.id, best.macros);
+      setPresetS(best.id);
+      setMacros(best.macros);
+      setTicks(null);
+    } catch (e) {
+      console.warn("[make] building the bass failed", e);
+    } finally {
+      setBuildingFor(null);
+    }
+  }, [o.bpm, tr]);
 
   // Read the looped part once it's in memory (bass only): a copy goes to the worker, which zeroes it.
   const readFor = read?.loopKey ?? null;
@@ -149,9 +189,9 @@ export function useMake(o: MakeOpts) {
       const r: Reading = { loopKey, r: res.reading, levelDb: res.levelDb, lufs: res.lufs, active: res.active, samples, rate };
       setReading(r);
       setRead({ loopKey, state: "ready" });
-      void suggest(r, presetRef.current);
+      void build(r);
     }, (e) => setRead({ loopKey, state: "error", error: `Make couldn't read the bass: ${e instanceof Error ? e.message : String(e)}` }));
-  }, [o.keyName, scale, o.bpm, tr, suggest]);
+  }, [o.keyName, scale, o.bpm, tr, build]);
   useEffect(() => {
     if (!o.active || !isBass || !loopKey || readFor === loopKey) return;
     const t = setTimeout(() => startRead(loopKey), 0);
@@ -166,28 +206,29 @@ export function useMake(o: MakeOpts) {
     // Phase 5: Mine is one buffer for every family; render again when another family took it meanwhile.
     if (key === mineKey && (tr.current?.mineOwner ?? "bass") === "bass") return;
     // Phase 7: a sampled bass renders once its recordings are in (the first pick loads them).
-    const need = bassSampleIds(preset).filter((id) => !hasKitSample(id));
+    const need = isBuiltBass(preset) ? [] : bassSampleIds(preset).filter((id) => !hasKitSample(id));
     if (need.length) { void loadSamples(need).then(() => setSamplesV((v) => v + 1)); return; }
     const t = setTimeout(() => {
       const t0 = performance.now();
-      cl().render({ reading: reading.r, active: reading.active, preset, macros, bpm: o.bpm, rate: reading.rate, levelDb: reading.levelDb, lufs: reading.lufs, samples: reading.samples }, bassSampleIds(preset)).then(({ res, stale }) => {
+      cl().render({ reading: reading.r, active: reading.active, preset, macros, bpm: o.bpm, rate: reading.rate, levelDb: reading.levelDb, lufs: reading.lufs, samples: reading.samples, built: isBuiltBass(preset) ? bassRecipe(preset) : null, heard: builtHere?.heard ?? null }, bassSampleIds(preset)).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== reading.loopKey) return;
         renderMs.current = Math.round(performance.now() - t0);
         tr.current?.setMine(res);
         setMineKey(key);
+        setDistance({ key, d: res.distance });
         setTap((x) => (x && x.id === preset && x.heardMs === null ? { ...x, heardMs: Math.round(performance.now() - x.at) } : x));
       }, (e) => console.warn("[make] render failed", e));
     }, 60);
     return () => clearTimeout(t);
-  }, [o.active, reading, preset, macros, words, mineKey, o.bpm, tr, samplesV]);
+  }, [o.active, reading, preset, macros, words, mineKey, o.bpm, tr, samplesV, builtHere]);
 
   const setPreset = useCallback((p: MakePresetId) => {
     setWords(null);
     setPresetS(p);
-    setMacros(MAKE_PRESETS[p].macros);
+    setMacros(bassPreset(p).macros);
     setTicks(null);
     setMoved(null);
-    if (reading) void suggest(reading, p);
+    if (reading && !isBuiltBass(p)) void suggest(reading, p);
   }, [reading, suggest]);
 
   // S5-2: the sounds already made from this track (numbers only), and loading one back.
@@ -199,20 +240,21 @@ export function useMake(o: MakeOpts) {
   }, [o.code, o.url]);
   const loadSound = (x: BassSound) => {
     setWords(null);
+    if (isBuiltBass(x.preset) && x.pattern.built) registerBuiltBass(x.preset, x.pattern.built, false);
     setPresetS(x.preset);
     setMacros(x.macros);
     setName(x.name);
     setLast({ id: x.id, sound: soundId(x.preset, x.macros), name: x.name });
     setTicks(null);
     setMoved(null);
-    if (reading) void suggest(reading, x.preset);
+    if (reading && !isBuiltBass(x.preset)) void suggest(reading, x.preset);
   };
   /** Phase 7: a tap on the bass shelf: plays it in the loop (B · Mine) when the loop plays, else one note on its own. */
   const pick = (p: MakePresetId, playing: boolean) => {
     setTap({ id: p, at: performance.now(), heardMs: null });
     if (words || p !== preset) setPreset(p);
     if (playing && reading) setAb("b");
-    else void previewBass(p).then(() => setTap((x) => (x && x.id === p && x.heardMs === null ? { ...x, heardMs: Math.round(performance.now() - x.at) } : x)));
+    else { if (isBuiltBass(p) && bassRecipe(p)) registerBuiltBass(p, bassRecipe(p)!); void previewBass(p).then(() => setTap((x) => (x && x.id === p && x.heardMs === null ? { ...x, heardMs: Math.round(performance.now() - x.at) } : x))); }
   };
   const setMacro = useCallback((id: MacroId, v: number) => setMacros((m) => (m[id] === v ? m : { ...m, [id]: v })), []);
 
@@ -268,7 +310,7 @@ export function useMake(o: MakeOpts) {
         ? await api.patchSound(action.id, { name: nameNow })
         : await api.addSound({
           name: nameNow, part: "bass", preset, macros,
-          pattern: { bars: reading.r.pattern.bars, notes: reading.r.pattern.notes },
+          pattern: { bars: reading.r.pattern.bars, notes: reading.r.pattern.notes, ...(isBuiltBass(preset) && bassRecipe(preset) ? { built: bassRecipe(preset)! } : {}) },
           key: o.keyName, scale, bpm: o.bpm, source: { title: o.title, url: o.url }, tags,
         });
       setLast({ id: snd.id, sound, name: snd.name });
@@ -285,7 +327,7 @@ export function useMake(o: MakeOpts) {
   const loopNotes = useMemo(() => (reading ? gateNotes(notesForLoop(reading.r.pattern, reading.r.loopSteps).map((n, i, all) => ({ ...n, dur: Math.min(n.dur, reading.r.pattern.notes.find((x) => x.step === n.step % (reading.r.pattern.bars * 16))?.dur ?? n.dur, (all[i + 1]?.step ?? reading.r.loopSteps) - n.step) })), reading.active) : null), [reading]);
 
   return {
-    keyOk, isBass, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
+    keyOk, isBass, built: builtHere, building: !!buildingFor && buildingFor === loopKey, score: distance && distance.key === mineKey && distance.d !== null ? loopScore(distance.d) : null, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
     suggestAgain: () => { if (reading) void suggest(reading, preset, macros, ticks); },
     /** The ticks were worked out from exactly these knobs: nothing new to suggest (S3-2). */
     suggestedNow: !!ticks && ticksFor === sound, moved,
@@ -294,7 +336,7 @@ export function useMake(o: MakeOpts) {
     name: nameField, setName, tags, save, saved,
     /** What the Lab Mentor gets with a question asked in Make. */
     labMake: (isBass && !words ? { preset, macros, ticks } : null) as LabMake | null,
-    debug: () => ({ preset, name: MAKE_PRESETS[preset].name, family: MAKE_PRESETS[preset].family, feel: MAKE_PRESETS[preset].feel, loaded: bassSampleIds(preset).every(hasKitSample), tap, macros, ticks, ab, readState, mineKey, renderMs: renderMs.current, active: reading?.active ?? null, sounds: sounds.map((x) => x.name), words: words?.text ?? null, pattern: reading?.r.pattern ?? null, levelDb: reading?.levelDb ?? null, features: reading?.r.features ?? null, saved }),
+    debug: () => ({ built: builtHere && { id: builtHere.id, distance: builtHere.distance, library: builtHere.library.map((x) => [x.id, x.distance]) }, distance: distance?.d ?? null, preset, name: bassPreset(preset).name, family: bassPreset(preset).family, feel: bassPreset(preset).feel, loaded: bassSampleIds(preset).every(hasKitSample), tap, macros, ticks, ab, readState, mineKey, renderMs: renderMs.current, active: reading?.active ?? null, sounds: sounds.map((x) => x.name), words: words?.text ?? null, pattern: reading?.r.pattern ?? null, levelDb: reading?.levelDb ?? null, features: reading?.r.features ?? null, saved }),
   };
 }
 export type MakeModel = ReturnType<typeof useMake>;
@@ -504,8 +546,10 @@ function SynthControls({ m, part, loop, ready, playing }: { m: MakeModel; part: 
   const moves = m.ticks ? movesTo(m.macros, m.ticks) : [];
   let line: React.ReactNode;
   if (wait) line = <span className={s.faintLine}>The knobs and B · Mine come alive once the loop is in memory.</span>;
+  else if (m.building) line = "Building your bass from the song…";
+  else if (!m.words && isBuiltBass(m.preset)) line = soundId(m.preset, m.macros) === soundId(m.preset, bassPreset(m.preset).macros) ? "Six AM built this from the song. Compare A and B, then turn a knob if you hear a difference." : "Your version of the built sound. Double-click a knob to put it back.";
   else if (m.words) line = <>Mine is a loop Stable Audio made from your words and the track&apos;s tempo and key.<br /><span className={s.faintLine}>The knobs work on presets. Pick one to go back.</span></>;
-  else if (!m.ticks) line = <>{m.suggesting ? `Measuring the bass against ${MAKE_PRESETS[m.preset].name}…` : "Mentor: press Suggest settings to compare this preset with the bass."}</>;
+  else if (!m.ticks) line = <>{m.suggesting ? `Measuring the bass against ${bassPreset(m.preset).name}…` : "Mentor: press Suggest settings to compare this preset with the bass."}</>;
   // U7-4 / A/B clearance: one line, the ticks note inline.
   else line = <>Mentor: {suggestLine(m.macros, m.ticks)}{(moves.length > 0 || m.moved) && <> <span className={s.faintLine}>{m.moved ?? "Gold ticks mark those."}</span></>}</>;
   return (
@@ -515,13 +559,13 @@ function SynthControls({ m, part, loop, ready, playing }: { m: MakeModel; part: 
       <div className={s.macros} data-off={off ? "" : undefined}>
         {wait && <p className={s.makeWait} role="status">{wait}</p>}
         {MACRO_IDS.map((id) => (
-          <Knob key={id} id={id} value={m.macros[id]} sug={m.ticks?.[id]} color={part.color} disabled={off} onChange={(v) => m.setMacro(id, v)} reset={MAKE_PRESETS[m.preset].macros[id]} size={short === 2 ? 56 : short === 1 ? 64 : 72} />
+          <Knob key={id} id={id} value={m.macros[id]} sug={m.ticks?.[id]} color={part.color} disabled={off} onChange={(v) => m.setMacro(id, v)} reset={bassPreset(m.preset).macros[id]} size={short === 2 ? 56 : short === 1 ? 64 : 72} />
         ))}
       </div>
       <div className={s.suggestRow}>
         <p className={s.suggest} aria-live="polite">{line}</p>
         {/* Suggest settings (L157, T85): local patch matching; it only moves the gold ticks. */}
-        <button className={s.ghost} onClick={m.suggestAgain} disabled={off || m.suggesting || m.suggestedNow} aria-describedby="suggest-hint">{m.suggesting ? "Suggesting…" : m.suggestedNow ? "Suggested" : "Suggest settings"}</button>
+        {!isBuiltBass(m.preset) && <button className={s.ghost} onClick={m.suggestAgain} disabled={off || m.suggesting || m.suggestedNow} aria-describedby="suggest-hint">{m.suggesting ? "Suggesting…" : m.suggestedNow ? "Suggested" : "Suggest settings"}</button>}
         <span id="suggest-hint" hidden>Places gold ticks where the knobs come closest to the original; it never turns a knob</span>
         {/* Polish round: A/B is in the one bottom bar (as Drums); the original drums under both sits here. */}
         {!blind && <button className={s.ghost} aria-pressed={m.drums} onClick={() => m.setDrums(!m.drums)} title="Plays the original drums under both A and B, so you judge the bass beside the kick">{m.drums ? "Drums playing: on" : "Drums playing: off"}</button>}
@@ -552,7 +596,7 @@ function PresetHead({ m, partName, meta }: { m: MakeModel; partName: string; met
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const current = m.words ? "From your words" : MAKE_PRESETS[m.preset].name;
+  const current = m.words ? "From your words" : bassPreset(m.preset).name;
   const canWords = m.readState === "ready";
   return (
     <div className={s.preset} ref={box}>
@@ -578,7 +622,7 @@ function PresetHead({ m, partName, meta }: { m: MakeModel; partName: string; met
                   <button key={x.id} role="menuitem" className={s.menuItem} onClick={() => { setOpen(false); setAsking(false); m.loadSound(x); }}>
                     <span className={s.menuCheck} aria-hidden>{m.saved.savedAs === x.name && m.preset === x.preset ? "✓" : ""}</span>
                     <span className={s.menuName}>{x.name}</span>
-                    <small>{MAKE_PRESETS[x.preset].name} · {new Date(x.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small>
+                    <small>{bassPreset(x.preset).name} · {new Date(x.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</small>
                   </button>
                 ))}
               </div>
@@ -612,25 +656,26 @@ const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
  * plays it in the loop (B · Mine), or one note alone when the loop is stopped. "Hide sounds" folds it.
  */
 function BassShelf({ m, playing, partName }: { m: MakeModel; playing: boolean; partName: string }) {
-  const p = MAKE_PRESETS[m.preset];
+  const p = bassPreset(m.preset);
   return (
     <section className={s.shelf} aria-label="Bass sounds">
       <div className={s.shelfHead}>
         <div className={s.shelfWhere}>
           {/* Sound credits are in the settings menu (⚙), fidelity round. */}
-          <span className={s.lbl}>Bass · {MAKE_PRESET_IDS.length} sounds</span>
+          <span className={s.lbl}>Bass</span>
         </div>
         <div className={s.shelfNow}>
           <PresetHead m={m} partName={partName} meta={!m.words && <span className={s.lbl}>{cap1(p.family)} · {p.feel}</span>} />
         </div>
-        <button className={s.textBtn} aria-expanded={m.shelf} onClick={() => m.setShelf(!m.shelf)}>{m.shelf ? "Hide sounds" : `Show ${MAKE_PRESET_IDS.length} sounds`}</button>
+        {m.built?.id && m.built.id !== m.preset && <button className={s.textBtn} onClick={() => m.pick(m.built!.id!, playing)}>Back to the built sound</button>}
+        <button className={s.textBtn} aria-expanded={m.shelf} onClick={() => m.setShelf(!m.shelf)}>{m.shelf ? "Hide sounds" : isBuiltBass(m.preset) ? "Try other sounds" : `Show ${MAKE_PRESET_IDS.length} sounds`}</button>
       </div>
       <p className={s.shelfAbout} title={m.words ? undefined : p.about}>{m.words ? "A loop Stable Audio made from your words; pick a sound below to go back." : p.about}</p>
       {m.shelf && (
-        <ShelfGroups compact label="Bass sounds" families={BASS_FAMILIES.map((f) => ({
+        <ShelfGroups compact label="Bass sounds" families={[...(m.built?.id ? [{ label: "From the song", items: [{ id: m.built.id, name: "Built bass", feel: "from the song", about: bassPreset(m.built.id).about, pressed: !m.words && m.preset === m.built.id, onPick: () => m.pick(m.built!.id!, playing) }] }] : []), ...BASS_FAMILIES.map((f) => ({
           label: cap1(f),
-          items: MAKE_PRESET_IDS.filter((id) => MAKE_PRESETS[id].family === f).map((id) => ({ id, name: MAKE_PRESETS[id].name, feel: MAKE_PRESETS[id].feel, about: MAKE_PRESETS[id].about, pressed: !m.words && m.preset === id, onPick: () => m.pick(id, playing) })),
-        }))} />
+          items: MAKE_PRESET_IDS.filter((id) => bassPreset(id).family === f).map((id) => ({ id, name: bassPreset(id).name, feel: bassPreset(id).feel, about: bassPreset(id).about, pressed: !m.words && m.preset === id, onPick: () => m.pick(id, playing) })),
+        }))]} />
       )}
     </section>
   );
@@ -727,6 +772,7 @@ function SaveBar({ m, partName }: { m: MakeModel; partName: string }) {
           <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineReady} title={m.mineReady ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>B · Mine</button>
         </div>
       </InHead>
+      {m.score !== null && !m.words && <span className={s.drScore} title="How close your bass sounds to the original over the whole loop, moment by moment. Your ear has the last word.">closeness <b>{m.score}</b> / 100</span>}
       <input id="save-name" name="sound-name" aria-label="Name for the saved sound" autoComplete="off" className={s.input} value={m.name} maxLength={60} onChange={(e) => m.setName(e.target.value)} disabled={!!m.words} title={m.tags.join(" · ")} />
       {why && <span className={s.saved} role="status">{why}</span>}
       <button className={s.gold} onClick={() => void m.save()} disabled={!can}>{m.saved.state === "saving" ? "Saving…" : done ? "Saved" : "Save to library"}</button>

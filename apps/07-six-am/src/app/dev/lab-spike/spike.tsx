@@ -14,7 +14,7 @@ import { makePlan, playDelay, step } from "@/lib/lab/stream";
 import { LabTransport, type TransportState } from "@/lib/lab/transport";
 import { barToMs, loopBars, msToBar } from "@/lib/lab/timing";
 import { readPart, renderMine, suggestFor, type PartReading } from "@/lib/make/from-part";
-import { MAKE_PRESET_IDS, MAKE_PRESETS, macroWord, MACRO_IDS, type MakePresetId } from "@/lib/make/presets";
+import { MAKE_PRESET_IDS, MAKE_PRESETS, bassPreset, macroWord, MACRO_IDS, type MakePresetId } from "@/lib/make/presets";
 
 const PARTS = ["Drums", "Bass", "Other", "Vocals"] as const;
 
@@ -202,13 +202,13 @@ export function LabSpike({ url, hop, guard, auto, bpm, origin, durS }: { url: st
     const t0 = performance.now();
     const x = suggestFor(reading, preset, bpm);
     const text = MACRO_IDS.map((id) => `${id} ${x.macros[id]} (${macroWord(id, x.macros[id])})`).join(", ");
-    setSugg(`${MAKE_PRESETS[preset].name}: ${text} · distance ${x.distance.toFixed(2)} vs preset ${x.presetDistance.toFixed(2)} · ${Math.round(performance.now() - t0)} ms`);
+    setSugg(`${bassPreset(preset).name}: ${text} · distance ${x.distance.toFixed(2)} vs preset ${x.presetDistance.toFixed(2)} · ${Math.round(performance.now() - t0)} ms`);
     api.current.make = { ...api.current.make, [preset]: { ...x, ms: Math.round(performance.now() - t0) } };
   };
   const playMine = () => {
     const part = tr.current?.loopPart(1);
     if (!reading || !part) return;
-    const m = (api.current.make?.[preset] as { macros?: typeof MAKE_PRESETS["round-sub"]["macros"] } | undefined)?.macros ?? MAKE_PRESETS[preset].macros;
+    const m = (api.current.make?.[preset] as { macros?: typeof MAKE_PRESETS["round-sub"]["macros"] } | undefined)?.macros ?? bassPreset(preset).macros;
     const r = renderMine(reading, preset, m, bpm, part);
     mineCtx.current?.close();
     const ctx = new AudioContext({ sampleRate: r.rate });
@@ -220,7 +220,7 @@ export function LabSpike({ url, hop, guard, auto, bpm, origin, durS }: { url: st
     const g = ctx.createGain(); g.gain.value = auto.includes("mute") ? 0 : 1;
     src.connect(g).connect(ctx.destination); src.start();
     tr.current?.setParts([false, false, false, false]); // B · Mine alone
-    say(`make: playing Mine (${MAKE_PRESETS[preset].name}), gain ${r.gainDb} dB to match the original bass`);
+    say(`make: playing Mine (${bassPreset(preset).name}), gain ${r.gainDb} dB to match the original bass`);
   };
   const stopMine = () => { mineCtx.current?.close(); mineCtx.current = null; tr.current?.setParts(on); };
 
@@ -267,7 +267,7 @@ export function LabSpike({ url, hop, guard, auto, bpm, origin, durS }: { url: st
         <p>
           Key <input style={inp} value={key} onChange={(e) => setKey(e.target.value)} aria-label="Key" /> minor
           <button style={btn} onClick={readBass}>Read bass</button>
-          <select value={preset} onChange={(e) => setPreset(e.target.value as MakePresetId)} style={{ ...inp, width: 140 }} aria-label="Preset">{MAKE_PRESET_IDS.map((id) => <option key={id} value={id}>{MAKE_PRESETS[id].name}</option>)}</select>
+          <select value={preset} onChange={(e) => setPreset(e.target.value as MakePresetId)} style={{ ...inp, width: 140 }} aria-label="Preset">{MAKE_PRESET_IDS.map((id) => <option key={id} value={id}>{bassPreset(id).name}</option>)}</select>
           <button style={btn} onClick={suggest} disabled={!reading}>Suggest settings</button>
           <button style={btn} onClick={playMine} disabled={!reading}>B · Mine</button><button style={btn} onClick={stopMine}>A · Original</button>
         </p>

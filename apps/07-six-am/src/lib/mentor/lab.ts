@@ -12,7 +12,7 @@ import { midiName, pitchClass, usesFlats } from "@/lib/synths/theory";
 import { drumKnobSpec, drumKnobWord, drumSoundAbout, drumSoundName, drumSoundRowName, isDrumPreset, isDrumSoundId, knobsOf, type DrumKnobId, type DrumSoundId } from "@/lib/make/drum-synth";
 import { MELODY_ROW_NAMES, POLY_KNOBS, POLY_KNOB_SPECS, isMelodyPreset, melodyPreset, melodyRowOf, polyKnobWord, type MelodyPresetId, type PolyKnobId } from "@/lib/make/poly-synth";
 import { FX_KNOBS, FX_KNOB_SPECS, FX_PRESETS, FX_ROW_NAMES, fxKnobWord, fxRowOf, isFxPreset, type FxKnobId, type FxPresetId } from "@/lib/make/fx-synth";
-import { MACRO_IDS, MACRO_SPECS, MAKE_PRESETS, clampMacros, macroWord, type Macros, type MakePresetId } from "@/lib/make/presets";
+import { MACRO_IDS, MACRO_SPECS, bassPreset, isBassPreset, clampMacros, macroWord, type Macros, type MakePresetId } from "@/lib/make/presets";
 import type { MentorAnswer } from "./answer";
 import { chordFacts, chordFactsLines } from "./chord-facts";
 import { normalChord } from "@/lib/make/chords-mine";
@@ -135,7 +135,7 @@ export function parseLabAsk(raw: unknown, bars: number): LabAsk | null {
   const hw = hr ? win(hr.part) : undefined;
   const heard: LabHeard | null = hw ? { part: hw, ...(win(hr!.kick) ? { kick: win(hr!.kick) } : {}), ...(win(hr!.hats) ? { hats: win(hr!.hats) } : {}) } : null;
   const mk = (r.make ?? null) as Record<string, unknown> | null;
-  const preset = mk && typeof mk.preset === "string" && mk.preset in MAKE_PRESETS ? (mk.preset as MakePresetId) : null;
+  const preset = mk && isBassPreset(mk.preset) ? mk.preset : null;
   const make: LabMake | null = preset ? {
     preset, macros: clampMacros(preset, (mk!.macros ?? {}) as Partial<Macros>),
     ticks: mk!.ticks && typeof mk!.ticks === "object" ? clampMacros(preset, mk!.ticks as Partial<Macros>) : null,
@@ -333,7 +333,7 @@ export function chordFactsLine(c: LabChord, map: Pick<TrackMap, "key" | "scale">
 function makeLines(mk: LabMake, name: string): string[] {
   // FX-F8: knob values in the words the knobs show on screen, never as percentages.
   const at = (m: Macros) => MACRO_IDS.map((id) => `${MACRO_SPECS[id].name} ${macroWord(id, m[id])}`).join(", ");
-  const p = MAKE_PRESETS[mk.preset];
+  const p = bassPreset(mk.preset);
   return [
     `[make] They are in Make, building their own ${name.toLowerCase()} on Six AM's synth beside the looped part, comparing A (the original part) and B (theirs) at the same loudness. Preset ${p.name} (${p.tags.join(", ")}): ${p.about} Knobs as shown: ${at(mk.macros)}.\n${MACRO_IDS.map((id) => `- ${MACRO_SPECS[id].name}: ${MACRO_SPECS[id].explain}`).join("\n")}`,
     mk.ticks

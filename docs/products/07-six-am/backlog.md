@@ -165,3 +165,4 @@ previous gate is passed. Full detail in `kickoff-source.md`.
 - "What's left in the top" line in Make's tab bar (chords ✓ · lead – · pads –), filling as rows are saved (U9 slice 2 test, 15 Dec).
 - Owned songs: "carry on in Make" from the row, and a "17 to fill → 9 to fill" cell per song from its rebuild (U10 slice 3 test, 15 Dec).
 - Owned songs' parts as FLAC in a worker (about 40–55 % smaller, lossless) if the ~1.4 MB per second bites (15 Dec).
+- Songs whose tempo wanders (KI/KI remix reads 145–148 BPM across its length): one steady bar grid can't fit them, so their bars drift; needs a grid that follows the beat (22 Dec).

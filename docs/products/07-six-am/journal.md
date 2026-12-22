@@ -1008,3 +1008,10 @@ and progressive disclosure (Nielsen Norman Group): show the core, reveal detail 
 - Slice 4 polish, then the critic scored the build 6/10 (Make's round-6 simplification hadn't been built, T285); two fidelity rounds brought it to 8 and 9 (T287, T289).
 - Final regression: no regressions; stopped split storage and bass masking fixed (T290).
 - Blob store for the drum model blocked by the permission check; asked the owner once. PR 114 (draft), preview, eval report `evals-runs/2026-12-16-phase8-eval-report.md`.
+
+### 22 Dec: the owner's first look, a guided session, a built kick
+
+- The owner found the preview too confusing to start with and asked for a guided session. It ran live in their Chrome on "Lost in The Loop"; findings OR8-1 to OR8-12 in `feedback.md`. Matching a kick by hand felt like "mission impossible".
+- Bet: Six AM builds the first version from measurements and the owner finishes it by ear. Blind test against three library kicks, alone and in the song: **the built kick won both rounds** (`evals-runs/2026-12-22-built-kick-spike.md`). One kick, one song.
+- The owner wants one way of working for every layer. PM's answer: one flow (measure, first version, adjust in the song), with a different sound engine per layer; prove each by ear, bass next. Not decided yet.
+- Tempo bug OR8-7 found and fixed (T292), checked on seven songs (`evals-runs/2026-12-22-tempo-fix.md`). PM first blamed a disturbed listen; a fresh listen gave the same wrong number, so it was the code.

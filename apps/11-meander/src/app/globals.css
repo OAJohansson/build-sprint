@@ -279,6 +279,15 @@ svg.threads path.focus.mixed { stroke-dasharray: 9 4 1.5 4; }
 .near em { display: block; font-style: normal; font-size: 14px; line-height: 1.2; color: var(--bone); margin-top: 3px; }
 .near b { display: block; font: 400 18px/1.2 var(--serif); margin-top: 2px; overflow-wrap: anywhere; }
 .field-list b { display: block; font: 400 20px/1.2 var(--serif); }
+/* the laptop card's "One thread away" on the timeline (slice 2 user test F4): the phone's list, sized for the card */
+.dnear .near { margin: 0 0 0 2px; }
+.dnear .near button { grid-template-columns: 9px 1fr; gap: 0 14px; min-height: 0; padding: 5px 0; border-radius: 8px; }
+.dnear .near i { width: 9px; height: 9px; box-shadow: 0 0 0 3px #15201e; }
+.dnear .near b { font: 400 16px/1.2 var(--serif); margin: 0; }
+.dnear .near em { font-size: 13px; color: var(--quiet); margin-top: 1px; }
+.dnear .nmore { display: inline-flex; align-items: center; min-height: 32px; margin: 0 0 2px 23px; font-size: 14px; color: var(--quiet); text-decoration: underline; text-decoration-color: var(--faint); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.dnear + .sec.first { border-top: 1px solid var(--faint); padding-top: 14px; margin-top: 12px; }
+@media (hover: hover) { .dnear .near button:hover b, .dnear .nmore:hover { color: var(--bone); text-decoration-color: var(--bone); } }
 .phone .pcard { margin-top: 26px; }
 .phone .who-name { font-size: 34px; }
 .phone .hist li { grid-template-columns: 96px 1fr; }
@@ -439,6 +448,15 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .famh:has(button[aria-pressed="true"]) { opacity: 1; }
 .famh button[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
 .famh button:focus-visible { outline: 1.5px dashed var(--brass); outline-offset: 2px; }
+/* slice 2 critic r2 gap 3: the phone's group list in the phone timeline's look: a title, serif group headings (still the
+   buttons that pick a group), the timeline's dots and line */
+.gt-phone { margin: 14px 0 0; }
+.gt-phone h2 { margin: 0; font: 400 24px/1.2 var(--serif); color: var(--bone); }
+.gt-phone p { margin: 3px 0 0; font-size: 13.5px; color: var(--quiet); }
+.phone .famh.psec { font: 400 20px/1.2 var(--serif); letter-spacing: 0; text-transform: none; color: var(--bone); opacity: 1; margin: 26px 0 6px; }
+.phone .fam:first-of-type .famh.psec { margin-top: 18px; }
+.phone .famh.psec button[aria-pressed="true"] { color: var(--brass); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.phone .famlist.tlp small { font-size: 13px; }
 .famlist .ct { font-size: 12.5px; }
 
 /* ---------- Further reading (#39): "Start here" and "Go deeper" as labelled lines */
@@ -455,7 +473,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .fx2 .rdl { font-size: 14.5px; }
 .fx2 .pub { font-size: 12.5px; }
 .fx2 .rd dt { white-space: nowrap; }
-.phone .rdl { display: inline-block; padding: 10px 0; margin: -10px 0; font-size: 16px; }
+/* the phone's reading links are 44 px tall at least (slice 2 user test: "Start here" was 62×42) */
+.phone .rdl { display: inline-block; min-height: 44px; padding: 11px 0; margin: -11px 0; font-size: 16px; }
 .phone .rdlist dt { font-size: 14px; padding-top: 3px; }
 
 /* ---------- Listen (L48): landmark recordings, each opening a search in a new tab; music only */
@@ -503,19 +522,34 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .tl-svg .lk.against { stroke-dasharray: 1.5 6; }
 .tl-svg .lk.mixed { stroke-dasharray: 9 4 1.5 4; }
 .tl-eras li { position: absolute; font-size: 12px; line-height: 1.3; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brass); opacity: 0.75; }
+.tl-eras li.narrow { letter-spacing: 0.05em; white-space: nowrap; }
+/* the axis break at the end of a compressed band: the axis stops for a moment under two short slashes */
+.tl-svg .brk rect { fill: var(--ground); }
+.tl-svg .brk line { stroke: rgba(233, 226, 212, 0.45); stroke-width: 1; }
+/* the bar key (slice 2 critic gap 2): the same marks as the rows, one quiet line under the axis */
+.tl-key { position: absolute; display: flex; gap: 22px; margin: 0; font-size: 12.5px; color: var(--quiet); white-space: nowrap; }
+.tl-key span { display: inline-flex; align-items: center; gap: 8px; }
+.tl-key i { display: inline-block; width: 22px; }
+.tl-key i.bar { height: 3px; border-radius: 2px; background: rgba(233, 226, 212, 0.42); }
+.tl-key i.tail { height: 2px; background: rgba(233, 226, 212, 0.36); }
+.tl-key i.roots { height: 0; border-top: 1px dashed rgba(233, 226, 212, 0.5); }
 .tl-ticks li { position: absolute; transform: translateX(-50%); font-size: 13px; color: var(--quiet); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* the rows' window (T102): at rest it is only a frame (nothing clips); with more rows than room it scrolls under the
    pinned band names and over the pinned axis, its edges fading so a cut row reads as "more" */
 .tl-win { position: absolute; left: 0; width: 1440px; }
-.tl-win.scrolls { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(233, 226, 212, 0.18) transparent;
-  mask-image: linear-gradient(transparent, #000 10px, #000 calc(100% - 26px), transparent); }
+/* slice 2 critic gap 5: both edges fade the same 26 px, each only while there is more beyond it */
+.tl-win.scrolls { --fu: 0px; --fd: 0px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(233, 226, 212, 0.18) transparent;
+  mask-image: linear-gradient(rgba(0, 0, 0, 0.02), #000 var(--fu), #000 calc(100% - var(--fd)), rgba(0, 0, 0, 0.02)); }
+.tl-win.scrolls.more-up { --fu: 26px; }
+.tl-win.scrolls.more-down { --fd: 26px; }
 .tl-inner { position: relative; }
 .tl-svg.tl-lks { width: 100%; }
 .tb { position: absolute; left: 0; width: 0; height: 0; padding: 0; }
 .tb:active { transform: none; }
 .tb:focus-visible { outline: none; }
 .tb > i, .tb .tl-lb { position: absolute; top: 0; }
-.tb .bar { height: 3px; margin-top: -1.5px; border-radius: 2px; background: rgba(233, 226, 212, 0.42); transition: background-color 160ms ease, opacity 160ms ease; }
+/* one line weight (slice 2 critic r4): a span is one line, to today when still played */
+.tb .bar { height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(233, 226, 212, 0.36); transition: background-color 160ms ease, opacity 160ms ease; }
 /* a span with no end ("from 335 BCE") fades out instead of stopping */
 .tb.open .bar { background: linear-gradient(90deg, rgba(233, 226, 212, 0.42) 60%, rgba(233, 226, 212, 0)); }
 /* a living tradition after its classical period: a faint tail on to the present */
@@ -540,7 +574,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .tb:focus-visible .tl-lb { outline: 2px solid var(--brass); outline-offset: 3px; border-radius: 4px; }
 /* hover, focus or an open school: its links light, everything else steps back */
 .timeline.has-cur .tb:not(.cur):not(.lit) .bar, .timeline.has-cur .tb:not(.cur):not(.lit) .mk, .timeline.has-cur .tb:not(.cur):not(.lit) .roots { opacity: 0.4; }
-.timeline.has-cur .tb:not(.cur):not(.lit) .tl-lb { opacity: 0.5; }
+/* slice 2 critic gap 4: a dimmed name steps back by colour, still 5:1 on the ground (was 3.1:1 by opacity) */
+.timeline.has-cur .tb:not(.cur):not(.lit) .tl-lb { color: rgba(233, 226, 212, 0.58); }
 .timeline .tb.lit .tl-lb { color: var(--bone); }
 .timeline .tb.cur .bar { background: var(--brass); }
 .timeline .tb.cur.open .bar { background: linear-gradient(90deg, var(--brass) 60%, rgba(211, 166, 108, 0)); }
@@ -591,12 +626,14 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin .n em.rb { font-size: 12.5px; color: rgba(233, 226, 212, 0.72); }
 /* a front school without room for its name: a dimmer dot, its name on hover or keyboard focus */
 .globe.spin .n.nolabel .lb { visibility: hidden; }
-.globe.spin .n.nolabel .dot { opacity: 0.45; }
+/* slice 2 critic gap 3: unlabelled dots (mostly near the rim) step further back, so the named ones lead */
+.globe.spin .n.nolabel .dot { opacity: 0.28; transform: translate(-50%, -50%) scale(0.8); }
 /* …and one that lands under a name that had to show steps aside while it does */
 .globe.spin .n.under { visibility: hidden; }
 /* …and an unrelated name a hovered school's thread runs behind steps aside while the hover lasts */
 .globe.spin .n.hushed .lb { visibility: hidden; }
 .globe.spin .n.nolabel:hover .lb, .globe.spin .n.nolabel:focus-visible .lb { visibility: visible; left: 12px !important; top: -10px !important; }
+.globe.spin .n.nolabel:hover .dot, .globe.spin .n.nolabel:focus-visible .dot { opacity: 1; transform: translate(-50%, -50%); }
 /* critic r1: quiet threads at rest; hover lights a school's own threads and names, everything else steps back */
 .globe.spin svg.threads path.th:not(.focus):not(.lit) { stroke-opacity: 0.06; }
 .globe.spin.hovering svg.threads path.th:not(.focus):not(.lit) { stroke-opacity: 0.03; }
@@ -614,7 +651,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .globe.spin.fam-lit svg.threads path.th:not(.grp) { stroke-opacity: 0.03; }
 /* hover (28 Nov): a linked school round the back, named just inside the rim while the hover lasts */
 .globe.spin .rimn { pointer-events: none; }
-.globe.spin .rimn b { font-size: 14px; color: var(--bone); }
+/* the same size as every other name (slice 2 critic r5) */
+.globe.spin .rimn b { font-size: 15px; color: var(--bone); }
 .globe.spin .rimn .dot { background: var(--bone); opacity: 0.7; }
 /* the picked group's name over its members (L68): brass small caps, a label only; the list is the control */
 .globe.spin .region { position: absolute; transform: translate(-50%, -50%); padding: 2px 4px; border-radius: 4px; font: 500 12.5px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); white-space: nowrap; pointer-events: none; }
@@ -644,6 +682,8 @@ svg.ov .bead { fill: var(--bone); transition: opacity 200ms ease; }
 .gindex .gl { margin: 2px 0 6px 10px; border-left: 1px solid rgba(233, 226, 212, 0.12); max-height: 212px; overflow-y: auto; overscroll-behavior: contain; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); padding-bottom: 18px; }
 .gindex .gl button { display: block; width: 100%; text-align: left; padding: 3px 12px; font-size: 14px; color: rgba(233, 226, 212, 0.8); border-radius: 6px; }
 .gindex .gl button.v { color: var(--brass); }
+.gindex .gl.two { display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; column-gap: 4px; width: 270px; max-height: none; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+.gindex .gl.two button { padding: 2px 8px 2px 12px; font-size: 13.5px; white-space: nowrap; }
 .gindex button:focus-visible { outline-offset: 1px; }
 @media (hover: hover) {
   .gindex .gh:hover, .gindex .gl button:hover { background: rgba(233, 226, 212, 0.07); color: var(--bone); }

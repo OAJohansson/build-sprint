@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ledeOf, splitName, traditionOf } from "@/lib/content";
 import { timelineRows } from "@/lib/timeline";
-import { SchoolSections, StepInside, ThinkerSections } from "./card-parts";
+import { NearList, SchoolSections, StepInside, ThinkerSections } from "./card-parts";
 import { ThreadPanel } from "./thread-panel";
 import { PhoneSkeleton } from "./skeleton";
 import { Mark } from "./mark";
@@ -21,7 +21,7 @@ import { vec, type Vec3 } from "@/lib/globe";
 
 export function PhoneView({ nav }: { nav: Nav }) {
   const { focus, thinker, threadOpen, inside, states, field } = nav;
-  const { getSchool, getThinker, metaLine, neighbours, schools, shortWhenOf, whenOf, words } = field;
+  const { getSchool, getThinker, metaLine, schools, shortWhenOf, whenOf, words } = field;
   const label = (id: string) => stateLabel(states.get(id), words.allSeen);
   /** "v" for started, "v xp" for explored: a brass ring, or filled brass. */
   const mark = (id: string) => {
@@ -32,8 +32,6 @@ export function PhoneView({ nav }: { nav: Nav }) {
   const thinkerData = focus && thinker ? getThinker(thinker) : undefined;
   const heading = useRef<HTMLHeadingElement>(null);
   const { nameOf } = field;
-  // Phone card (L56): the first three neighbours, then "N more"; opening another school folds them again.
-  const [moreFor, setMoreFor] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -86,8 +84,6 @@ export function PhoneView({ nav }: { nav: Nav }) {
   } else if (school && inside) {
     body = <PhoneSkeleton key={school.id} school={school} nav={nav} headingRef={heading} />;
   } else if (school) {
-    const all = neighbours(school.id);
-    const near = moreFor === school.id ? all : all.slice(0, 3);
     body = (
       <>
         {/* critic r2: no brass dot and no "you are here" on the phone; the screen is the school */}
@@ -95,38 +91,7 @@ export function PhoneView({ nav }: { nav: Nav }) {
         <p className="meta">{metaLine(school)}</p>
         {ledeOf(school) && <p className="plede">{ledeOf(school)}</p>}
         {school.themes.length > 0 && <StepInside school={school} nav={nav} />}
-        {near.length > 0 && (
-          <>
-            <h2 className="psec">One thread away</h2>
-            <ul className="near">
-              {near.map((n) => {
-                const v = mark(n.school.id);
-                return (
-                  <li key={n.school.id}>
-                    <button type="button" className={v} onClick={() => nav.openSchool(n.school.id)}>
-                      <i aria-hidden="true" />
-                      <span>
-                        <b>{nameOf(n.school)}</b>
-                        <em>{n.verb}</em>
-                        {/* critic r3: the phone shows name and relation, as the laptop ring does; the short reason read as a
-                            fragment on its own, so it is for screen readers only (the content text is unchanged) */}
-                        {n.reason && <span className="sr-only">: {n.reason}</span>}
-                        {v && <span className="sr-only">, {label(n.school.id)}</span>}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {all.length > 3 && (
-              moreFor === school.id ? (
-                <button type="button" className="nmore" onClick={() => setMoreFor(null)}>Fewer</button>
-              ) : (
-                <button type="button" className="nmore" onClick={() => setMoreFor(school.id)}>{all.length - near.length} more</button>
-              )
-            )}
-          </>
-        )}
+        <NearList school={school} nav={nav} phone />
         <SchoolSections school={school} nav={nav} phone />
       </>
     );
@@ -173,26 +138,35 @@ export function PhoneView({ nav }: { nav: Nav }) {
     body = (
       <>
         <h1 tabIndex={-1} ref={heading} className="sr-only">{words.listTitle}</h1>
+        {/* slice 2 critic r2 gap 3: the list reads as the whole map's groups, titled as on the laptop, in the phone
+            timeline's look (serif group headings, the same dots and lines) */}
+        <div className="gt-phone">
+          <h2>{field.families.length ? "Genre groups" : "Eras"}</h2>
+          <p>Tap one to find it on the globe</p>
+        </div>
         {groupsOf(field).map((g) => {
           const inGroup = [...g.schools].sort(byTime);
           if (!inGroup.length) return null;
           return (
-            <section key={g.id} className="fam" aria-label={g.name}>
-              <h2 className="famh">
+            <section key={g.id} className="fam tl-era" aria-label={g.name}>
+              <h3 className="psec famh">
                 <button type="button" aria-pressed={picked === g.id} data-group={g.id} onClick={() => pickGroup(g.id, g.schools.map((m) => m.id))}>
                   {g.name}<span className="sr-only">, show on the globe</span>
                 </button>
-              </h2>
-              <ul className="prog famlist">
+              </h3>
+              <ul className="field-list tlp famlist">
                 {inGroup.map((s) => {
-                  const st = states.get(s.id);
+                  const v = mark(s.id);
                   return (
                     <li key={s.id}>
-                      <button type="button" onClick={() => openSchool(s.id)}>
-                        <i className={st === "new" || !st ? "new" : st} aria-hidden="true" />
-                        <span className="nm">{nameOf(s)}{st && st !== "new" && <span className="sr-only">, {label(s.id)}</span>}</span>
-                        {/* the short range, always on its own line under the name (critic r3); the card keeps the full text */}
-                        <span className="ct long">{shortWhenOf(s)}</span>
+                      <button type="button" className={v} onClick={() => openSchool(s.id)}>
+                        <i aria-hidden="true" />
+                        <span>
+                          <b>{nameOf(s)}</b>
+                          {/* the short range, under the name (critic r3); the card keeps the full text */}
+                          <small>{shortWhenOf(s)}</small>
+                          {v && <span className="sr-only">, {label(s.id)}</span>}
+                        </span>
                       </button>
                     </li>
                   );

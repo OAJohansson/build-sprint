@@ -75,3 +75,53 @@ Gaps, in order:
 5. The scroll window's two edges disagree (hard clip at the top, fade at the bottom), and at the bottom the left 55% of the screen is empty.
 6. Naming: "Earlier" here but "Before 1900" there; mixed band-name forms; the 60s band misses its tick; no break mark at 1900; the Jazz card has no title.
 Keep: the Classical group view, and the phone timeline.
+
+## Slice 2, round 2 (15 Dec): 7/10 (+1)
+
+Clutter 1/2, hierarchy 1/2, legibility 2/2 (+1), feel 2/2, copy 1/2.
+- **Fixed:** the Jazz and House rings ("now the best screen"); the pre-1900 band; the band names; both scroll edges; the key.
+- **Not moved:** the globe overview.
+- **Worse:** the phone globe's line mesh.
+
+Gaps, most important first:
+1. The resting globe is a hairball on laptop and phone. Hide the lines at rest and give about 10–12 anchors more weight. This is the owner's call, because it changes the approved resting globe.
+2. On the timeline, the connector curves of an open card stop in mid-air.
+3. The phone globe and the list under it don't match: the list opens with Classical, and its heading and dot style differ from the timeline's.
+4. The timeline label rule changes three times.
+5. The key's wording; "BEFORE 1900" touches its divider and wraps.
+6. The empty left of the timeline when scrolled to the end (lowest priority).
+
+## Slice 2, round 3 (15 Dec): 8/10 (+1)
+
+Clutter 1/2, hierarchy 1/2, legibility 2/2, feel 2/2, copy 2/2 (+1).
+- **Fixed:** the timeline with a card open (no curves); the phone group list; the key; one label rule from 20th-century classical onward.
+- **Still holding clutter and hierarchy at 1:** the resting globe, which waits on the owner ("the single change that gets the slice to 9–10").
+
+Other gaps:
+2. Hover curves from rows out of view land on the wrong row.
+3. "20th-century classical" overflows the left edge, and a dash is left over beside Regional Mexican.
+4. The first band's names still interrupt their bars.
+5. The brass "CLASSICAL" eyebrow on the laptop globe.
+6. The empty left of the timeline at the end of the scroll (lowest priority).
+
+## Slice 2, round 4 (15 Dec): 8/10 (score stopped moving)
+
+Same points as round 3. Round 3's gaps 2–5 are all fixed. The critic says only the resting globe holds clutter and hierarchy at 1: "More rounds on the other screens will not move the score; this decision will." Rounds stop here, per decision 0028.
+
+Small truths left, fixed as toil without another critic pass:
+- 20th-century classical's name sits far from its dot.
+- The key's "first ten years" no longer holds for the first band.
+- Hover and the open card show the same link differently.
+
+Lowest priority: the empty left of the timeline at the end of the scroll.
+
+## Slice 2, round 5 (15 Dec, after L79): 9/10 (+1)
+
+Clutter 2/2 (+1), hierarchy 2/2 (+1), legibility 2/2, feel 2/2, copy 1/2 (−1). Hiding the resting lines "alone lifts clutter and hierarchy to 2". Copy dropped a point for two new lines. Target reached, so rounds end here.
+
+Fixed as toil after this round, with no further critic pass:
+- The hover caption "and 1 round the back".
+- Broken hover lines and the inconsistent dimming of non-neighbours.
+- The key's "still played today", which isn't true for rows that ended.
+
+Left for the backlog: unnamed phone dots, and the empty left of the timeline at the end of the scroll.

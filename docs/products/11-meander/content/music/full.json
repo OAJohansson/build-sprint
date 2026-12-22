@@ -1967,6 +1967,34 @@
       "section": "intro"
      }
     ]
+   },
+   {
+    "from": "regional-mexican-music",
+    "to": "country-music",
+    "kind": "fused_with",
+    "neighbour": "regional-mexican-music",
+    "neighbour_name": "Regional Mexican",
+    "direction": "in",
+    "label": "ranchera meets country",
+    "reason": "Mexican music, including ranchera and Tejano, had a formative influence on country, and Mexico in turn grew its own country scene, country en Español, which boomed in the 1990s.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Country_music",
+      "section": "intro"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Country_music",
+      "section": "Second generation (1930s–1940s)"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Country_music",
+      "section": "Southwest, Mexico, and Latin America"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+      "section": "1990s: Rise of several subgenres"
+     }
+    ]
    }
   ],
   "artists": [
@@ -10947,6 +10975,30 @@
       "section": "1970s: Songo in Cuba, salsa in NYC"
      }
     ]
+   },
+   {
+    "from": "salsa-music",
+    "to": "cumbia",
+    "kind": "fused_with",
+    "neighbour": "cumbia",
+    "neighbour_name": "Cumbia",
+    "direction": "out",
+    "label": "took in salsa",
+    "reason": "As cumbia spread, Mexican and Peruvian cumbia both took in salsa among many other rhythms, even though salsa's arrival had nearly pushed cumbia aside in 1970s Colombia.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+      "section": "Definitions and variations"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Cumbia_(Colombia)",
+      "section": "Peru"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Cumbia",
+      "section": "Expansion into Latin America"
+     }
+    ]
    }
   ],
   "artists": [
@@ -12689,6 +12741,26 @@
      {
       "url": "https://en.wikipedia.org/wiki/Reggaeton",
       "section": "Infobox"
+     }
+    ]
+   },
+   {
+    "from": "reggaeton",
+    "to": "latin-pop",
+    "kind": "fused_with",
+    "neighbour": "latin-pop",
+    "neighbour_name": "Latin pop",
+    "direction": "out",
+    "label": "took in reggaeton",
+    "reason": "Latin pop is counted apart from reggaeton but can borrow its elements, as in Shakira's reggaeton-influenced track \"Chantaje\".",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Latin_pop",
+      "section": "intro"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Latin_pop",
+      "section": "Recent popularity"
      }
     ]
    }
@@ -14806,14 +14878,18 @@
     "neighbour_name": "J-pop",
     "direction": "out",
     "label": "technopop in Japan",
-    "reason": "The Japanese band Yellow Magic Orchestra developed electropop, known in Japan as technopop, and helped pioneer synth-pop, and technopop became a popular J-pop style of the 1970s and 80s.",
+    "reason": "In the late 1970s the Japanese band Yellow Magic Orchestra developed technopop, Japan's name for electropop, while helping pioneer synth-pop, and they are credited with paving the way for the J-pop that followed.",
     "sources": [
      {
       "url": "https://en.wikipedia.org/wiki/J-pop",
       "section": "Emergence of Japanese rock and electronic music"
      },
      {
-      "url": "https://en.wikipedia.org/wiki/J-pop",
+      "url": "https://en.wikipedia.org/wiki/Yellow_Magic_Orchestra",
+      "section": "Japan"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Yellow_Magic_Orchestra",
       "section": "intro"
      }
     ]
@@ -23010,6 +23086,30 @@
       "section": "21st-century revival (2000s–present)"
      }
     ]
+   },
+   {
+    "from": "j-pop",
+    "to": "k-pop",
+    "kind": "fused_with",
+    "neighbour": "j-pop",
+    "neighbour_name": "J-pop",
+    "direction": "in",
+    "label": "J-pop's idol model",
+    "reason": "In the late 1990s Korean agencies adopted the idol business model used in J-pop, selecting and training young singers, and grew it into a trainee system described as unique in the world; the name K-pop is the Korean counterpart of J-pop.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/K-pop",
+      "section": "1990s: Development of modern K-pop"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/K-pop",
+      "section": "Trainee system"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/K-pop",
+      "section": "Etymology"
+     }
+    ]
    }
   ],
   "artists": [
@@ -27009,6 +27109,26 @@
      {
       "url": "https://en.wikipedia.org/wiki/Arsenio_Rodr%C3%ADguez",
       "section": "Clave-based structure and offbeat emphasis"
+     }
+    ]
+   },
+   {
+    "from": "son-cubano",
+    "to": "cumbia",
+    "kind": "fused_with",
+    "neighbour": "cumbia",
+    "neighbour_name": "Cumbia",
+    "direction": "out",
+    "label": "took in Cuban son",
+    "reason": "When cumbia reached Mexico in the early 1940s, orchestras added the brassy sound of Cuban music, and Mexican cumbia went on to mix in Cuban son among other Afro-Caribbean rhythms.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+      "section": "The origins of Mexican cumbia dance and instrument composition"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+      "section": "Definitions and variations"
      }
     ]
    }
@@ -38214,16 +38334,28 @@
    {
     "from": "tech-house",
     "to": "french-house",
-    "kind": "grew_out_of",
+    "kind": "fused_with",
     "neighbour": "french-house",
     "neighbour_name": "French house",
     "direction": "out",
-    "label": "fed into French house",
-    "reason": "French house lists tech house among its stylistic roots, alongside house and disco house.",
+    "label": "a listed influence",
+    "reason": "Tech house is named among French house's influences, but French house grew mainly from house and disco, with funk in the mix; later, acts like Daft Punk took a harder edge from techno and electro.",
     "sources": [
      {
       "url": "https://en.wikipedia.org/wiki/French_house",
       "section": "Infobox"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/French_house",
+      "section": "intro"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/French_house",
+      "section": "History and influences"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/French_house",
+      "section": "Terms, origins and variations"
      }
     ]
    }
@@ -38805,16 +38937,28 @@
    {
     "from": "tech-house",
     "to": "french-house",
-    "kind": "grew_out_of",
+    "kind": "fused_with",
     "neighbour": "tech-house",
     "neighbour_name": "Tech house",
     "direction": "in",
-    "label": "fed into French house",
-    "reason": "French house lists tech house among its stylistic roots, alongside house and disco house.",
+    "label": "a listed influence",
+    "reason": "Tech house is named among French house's influences, but French house grew mainly from house and disco, with funk in the mix; later, acts like Daft Punk took a harder edge from techno and electro.",
     "sources": [
      {
       "url": "https://en.wikipedia.org/wiki/French_house",
       "section": "Infobox"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/French_house",
+      "section": "intro"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/French_house",
+      "section": "History and influences"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/French_house",
+      "section": "Terms, origins and variations"
      }
     ]
    }
@@ -42046,6 +42190,26 @@
       "section": "Prog, heavy metal, and krautrock"
      }
     ]
+   },
+   {
+    "from": "psychedelic-rock",
+    "to": "hindi-film-music",
+    "kind": "fused_with",
+    "neighbour": "hindi-film-music",
+    "neighbour_name": "Hindi film music",
+    "direction": "out",
+    "label": "took in psychedelia",
+    "reason": "Psychedelic rock, which had borrowed heavily from Indian music, fed back into Bollywood songs by the early 1970s, and film producers later blended it with disco.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+      "section": "Disco"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+      "section": "Rock"
+     }
+    ]
    }
   ],
   "artists": [
@@ -43084,7 +43248,7 @@
     }
    ]
   },
-  "description": "Regional Mexican music is an umbrella term for the folk styles of Mexico's regions and their offshoots in the Southwestern United States, each subgenre tied to the place it comes from. Its roots go back to the 16th–19th centuries, when Indigenous, Spanish, African and other European instruments and traditions mixed. Mariachi, banda, norteño, corridos, tejano, duranguense and sierreño are among its major styles.",
+  "description": "Regional Mexican music is an umbrella term for the folk styles of Mexico's regions and their offshoots in the Southwestern United States, each subgenre tied to the place it comes from. Its roots go back to the 16th–19th centuries, when Indigenous, Spanish, African and other European instruments and traditions mixed. Mariachi, banda, norteño, corridos, tejano, duranguense and sierreño are among its major styles. Those older traditions, and dances like the polka and waltz that also fed it, are not on this map.",
   "debatable": "It is a grouping more than a single sound: separate regional styles were only gathered under the name 'regional Mexican' in the 1980s, as they grew popular in the United States.",
   "listen_for": [
    {
@@ -43266,6 +43430,54 @@
      {
       "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
       "section": "Subgenres and variations"
+     }
+    ]
+   },
+   {
+    "from": "regional-mexican-music",
+    "to": "latin-pop",
+    "kind": "fused_with",
+    "neighbour": "latin-pop",
+    "neighbour_name": "Latin pop",
+    "direction": "out",
+    "label": "Tejano fed Latin pop",
+    "reason": "Tejano music, a regional Mexican style from the Texas border, added synthesizers and slicker production to older styles like norteño, and its sound influenced the rise of Latin pop.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Latin_pop",
+      "section": "Influences and development"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+      "section": "intro"
+     }
+    ]
+   },
+   {
+    "from": "regional-mexican-music",
+    "to": "country-music",
+    "kind": "fused_with",
+    "neighbour": "country-music",
+    "neighbour_name": "Country music",
+    "direction": "out",
+    "label": "ranchera meets country",
+    "reason": "Mexican music, including ranchera and Tejano, had a formative influence on country, and Mexico in turn grew its own country scene, country en Español, which boomed in the 1990s.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Country_music",
+      "section": "intro"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Country_music",
+      "section": "Second generation (1930s–1940s)"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Country_music",
+      "section": "Southwest, Mexico, and Latin America"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+      "section": "1990s: Rise of several subgenres"
      }
     ]
    }
@@ -43654,7 +43866,7 @@
     }
    ]
   },
-  "description": "Cumbia is a family of rhythms and folk dances that began on Colombia's Caribbean coast, mixing American Indigenous, African and Spanish elements from colonial times. It started as working-class music, and from the 1940s orchestras restyled it and carried it across Colombia and into the rest of Latin America. Most Spanish-speaking countries in the Americas now have their own version, from Mexican and Peruvian cumbia to Argentina's cumbia villera.",
+  "description": "Cumbia is a family of rhythms and folk dances that began on Colombia's Caribbean coast, mixing American Indigenous, African and Spanish elements from colonial times. It started as working-class music, and from the 1940s orchestras restyled it and carried it across Colombia and into the rest of Latin America. Most Spanish-speaking countries in the Americas now have their own version, from Mexican and Peruvian cumbia to Argentina's cumbia villera. Those roots, the Indigenous, African and Spanish traditions of colonial Colombia, are not on this map.",
   "debatable": "Where cumbia comes from is argued: some, including the composer José Barros, place it among Indigenous peoples of the Mompox region, while others, such as the folklorist Delia Zapata Olivella, argue for an African origin among enslaved people around Cartagena.",
   "listen_for": [
    {
@@ -43841,6 +44053,50 @@
      {
       "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
       "section": "Subgenres and variations"
+     }
+    ]
+   },
+   {
+    "from": "son-cubano",
+    "to": "cumbia",
+    "kind": "fused_with",
+    "neighbour": "son-cubano",
+    "neighbour_name": "Son cubano (with mambo)",
+    "direction": "in",
+    "label": "took in Cuban son",
+    "reason": "When cumbia reached Mexico in the early 1940s, orchestras added the brassy sound of Cuban music, and Mexican cumbia went on to mix in Cuban son among other Afro-Caribbean rhythms.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+      "section": "The origins of Mexican cumbia dance and instrument composition"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+      "section": "Definitions and variations"
+     }
+    ]
+   },
+   {
+    "from": "salsa-music",
+    "to": "cumbia",
+    "kind": "fused_with",
+    "neighbour": "salsa-music",
+    "neighbour_name": "Salsa",
+    "direction": "in",
+    "label": "took in salsa",
+    "reason": "As cumbia spread, Mexican and Peruvian cumbia both took in salsa among many other rhythms, even though salsa's arrival had nearly pushed cumbia aside in 1970s Colombia.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Mexican_cumbia",
+      "section": "Definitions and variations"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Cumbia_(Colombia)",
+      "section": "Peru"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Cumbia",
+      "section": "Expansion into Latin America"
      }
     ]
    }
@@ -44444,6 +44700,46 @@
       "section": "International spread and crosspollination"
      }
     ]
+   },
+   {
+    "from": "regional-mexican-music",
+    "to": "latin-pop",
+    "kind": "fused_with",
+    "neighbour": "regional-mexican-music",
+    "neighbour_name": "Regional Mexican",
+    "direction": "in",
+    "label": "Tejano fed Latin pop",
+    "reason": "Tejano music, a regional Mexican style from the Texas border, added synthesizers and slicker production to older styles like norteño, and its sound influenced the rise of Latin pop.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Latin_pop",
+      "section": "Influences and development"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Regional_Mexican_music",
+      "section": "intro"
+     }
+    ]
+   },
+   {
+    "from": "reggaeton",
+    "to": "latin-pop",
+    "kind": "fused_with",
+    "neighbour": "reggaeton",
+    "neighbour_name": "Reggaeton",
+    "direction": "in",
+    "label": "took in reggaeton",
+    "reason": "Latin pop is counted apart from reggaeton but can borrow its elements, as in Shakira's reggaeton-influenced track \"Chantaje\".",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Latin_pop",
+      "section": "intro"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Latin_pop",
+      "section": "Recent popularity"
+     }
+    ]
    }
   ],
   "artists": [
@@ -44878,7 +45174,7 @@
     }
    ]
   },
-  "description": "Hindi film songs, or filmi songs, are the songs built into Hindi films, as central to the cinema as plot and dialogue, though the films are not musicals in the Western sense. A music director composes them, poets often write the lyrics, and professional playback singers record them for the actors to lip-sync. They draw on Indian classical and folk sources, Urdu poetry and Western music, and make up most of India's music industry.",
+  "description": "Hindi film songs, or filmi songs, are the songs built into Hindi films, as central to the cinema as plot and dialogue, though the films are not musicals in the Western sense. A music director composes them, poets often write the lyrics, and professional playback singers record them for the actors to lip-sync. They draw on Indian classical and folk sources, Urdu poetry and Western music, and make up most of India's music industry. Their older sources, classical music and stage traditions like nautanki, tamasha and Parsi theatre, are not on this map.",
   "debatable": "Many hit film songs of the 1990s copied other musicians' work without permission, notably music by the Pakistani qawwali singer Nusrat Fateh Ali Khan and the Guinean singer Mory Kanté.",
   "listen_for": [
    {
@@ -45040,6 +45336,26 @@
     "label": "took in rock",
     "reason": "From the mid-1960s Indian musicians fused rock with traditional Indian music in film songs.",
     "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+      "section": "Rock"
+     }
+    ]
+   },
+   {
+    "from": "psychedelic-rock",
+    "to": "hindi-film-music",
+    "kind": "fused_with",
+    "neighbour": "psychedelic-rock",
+    "neighbour_name": "Psychedelic rock (with prog)",
+    "direction": "in",
+    "label": "took in psychedelia",
+    "reason": "Psychedelic rock, which had borrowed heavily from Indian music, fed back into Bollywood songs by the early 1970s, and film producers later blended it with disco.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
+      "section": "Disco"
+     },
      {
       "url": "https://en.wikipedia.org/wiki/Hindi_film_music",
       "section": "Rock"
@@ -45644,19 +45960,19 @@
     "neighbour_name": "Synth-pop",
     "direction": "in",
     "label": "technopop in Japan",
-    "reason": "Yellow Magic Orchestra developed technopop, Japan's name for electropop, while pioneering synth-pop, and pushed Japanese pop toward electronic sounds.",
+    "reason": "In the late 1970s the Japanese band Yellow Magic Orchestra developed technopop, Japan's name for electropop, while helping pioneer synth-pop, and they are credited with paving the way for the J-pop that followed.",
     "sources": [
      {
       "url": "https://en.wikipedia.org/wiki/J-pop",
       "section": "Emergence of Japanese rock and electronic music"
      },
      {
-      "url": "https://en.wikipedia.org/wiki/J-pop",
-      "section": "intro"
+      "url": "https://en.wikipedia.org/wiki/Yellow_Magic_Orchestra",
+      "section": "Japan"
      },
      {
-      "url": "https://en.wikipedia.org/wiki/J-pop",
-      "section": "Emergence of Japanese rock and electronic music"
+      "url": "https://en.wikipedia.org/wiki/Yellow_Magic_Orchestra",
+      "section": "intro"
      }
     ]
    },
@@ -45673,6 +45989,30 @@
      {
       "url": "https://en.wikipedia.org/wiki/J-pop",
       "section": "Japanese hip-hop and urban pop"
+     }
+    ]
+   },
+   {
+    "from": "j-pop",
+    "to": "k-pop",
+    "kind": "fused_with",
+    "neighbour": "k-pop",
+    "neighbour_name": "K-pop",
+    "direction": "out",
+    "label": "J-pop's idol model",
+    "reason": "In the late 1990s Korean agencies adopted the idol business model used in J-pop, selecting and training young singers, and grew it into a trainee system described as unique in the world; the name K-pop is the Korean counterpart of J-pop.",
+    "sources": [
+     {
+      "url": "https://en.wikipedia.org/wiki/K-pop",
+      "section": "1990s: Development of modern K-pop"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/K-pop",
+      "section": "Trainee system"
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/K-pop",
+      "section": "Etymology"
      }
     ]
    }

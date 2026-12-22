@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { splitName, type Field } from "@/lib/content";
 import { vec, type Vec3 } from "@/lib/globe";
-import { arcPath, arcPoints, centroid, clampPitch, facingRot, graticule, lerpRot, ortho, placeSpinLabels, pullRing, rotate, type Box, type Rot } from "@/lib/spin";
+import { arcPath, arcPoints, centroid, clampPitch, facingRot, graticule, lerpRot, ortho, layoutRing, placeSpinLabels, ringThread, rotate, type Box, type RingSpot, type Rot } from "@/lib/spin";
 import { stateLabel, type SchoolState } from "@/lib/progress";
 import { timelineRows } from "@/lib/timeline";
 
@@ -195,47 +195,6 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   }, [hoverId, field.links, familyLit]);
 
   const P = Object.fromEntries(field.schools.map((s) => [s.id, ortho(V[s.id], rot, C, R)]));
-  // the ring: each neighbour's direction from the focus once the globe has finished turning, so it never wobbles
-  const ring = useMemo(() => {
-    if (!pullOn || !focus) return {};
-    const to = facingRot(V[focus]);
-    return pullRing([...near.keys()].map((id) => { const [x, y] = rotate(V[id], to); return { id, dx: x, dy: -y }; }), C, R * 0.68, R * 0.62);
-  }, [pullOn, focus, near, V, C[0], C[1], R]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pulled = (id: string) => pullOn && !!ring[id];
-  const kPull = ease(pull);
-  const Q = (id: string) => {
-    const p = P[id];
-    if (!pulled(id)) return p;
-    // a neighbour round the back starts from the rim in its direction
-    const dx = p.x - C[0], dy = p.y - C[1], l = Math.hypot(dx, dy) || 1;
-    const s = p.z > 0 ? p : { x: C[0] + (dx / l) * R, y: C[1] + (dy / l) * R, z: 0 };
-    const g = ring[id];
-    return { x: s.x + (g.x - s.x) * kPull, y: s.y + (g.y - s.y) * kPull, z: p.z > 0 ? 1 : kPull };
-  };
-  // Tab order: the ring first, clockwise from the top; then the rest nearest the centre first (at the last rest).
-  const tabRank = useMemo(() => {
-    const clock = (id: string) => { const [x, y] = ring[id].out; return (Math.atan2(x, -y) + TAU) % TAU; };
-    const ids = field.schools.map((s) => s.id);
-    const z = Object.fromEntries(ids.map((id) => [id, rotate(V[id], rest)[2]]));
-    ids.sort((a, b) => (ring[a] ? 0 : 1) - (ring[b] ? 0 : 1) || (ring[a] && ring[b] ? clock(a) - clock(b) : z[b] - z[a]));
-    return new Map(ids.map((id, i) => [id, i]));
-  }, [field, V, rest, ring]);
-  const front = field.schools
-    .filter((s) => s.id !== focus && (P[s.id].z > 0 || pulled(s.id)))
-    .sort((a, b) => tabRank.get(a.id)! - tabRank.get(b.id)!);
-  const back = field.schools.filter((s) => s.id !== focus && P[s.id].z <= 0 && !pulled(s.id));
-  // hover (owner, 28 Nov): every school linked to the hovered one gets its name, wherever it sits on the front
-  const hoverNb = hoverId && !familyLit && lit ? lit : null;
-  // A thread is drawn only when both its ends are dots you can see on the front (critic r3: no thread fading off to
-  // nowhere). A hovered school counts the links that therefore show no thread, so hover never looks dead.
-  const SEEN = 0.1;
-  const hoverLinks = hoverNb ? [...hoverNb].filter((id) => id !== hoverId) : [];
-  const roundBack = hoverLinks.filter((id) => P[id].z <= SEEN).length;
-  const roundBackText = !roundBack ? "" : roundBack === hoverLinks.length
-    ? `${roundBack === 1 ? "1 thread" : `${roundBack} threads`} round the back`
-    : `and ${roundBack} round the back`;
-  const rOf = (id: string) => (near.has(id) ? 6 : focus ? 2.5 : (compact ? 2.2 : 2.6) + 1.6 * P[id].z);
-
   // Label sizes are measured once per school and look, then reused while the globe turns.
   // A hidden copy of every label (in the look it has now) is measured after fonts load and whenever the focus changes.
   const measure = useRef<HTMLDivElement>(null);
@@ -272,9 +231,60 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
 
   const label = (id: string) => splitName(field.getSchool(id)!.name).short;
   // canvas comment 3: a long name pulled into the ring wraps to two lines, so it fits inside the globe without the title
-  const wrapIt = (id: string) => pulled(id) && label(id).length > 16;
+  const wrapIt = (id: string) => pullOn && near.has(id) && label(id).length > 16;
   const sizeKey = (id: string) => `${id}|${near.has(id) ? 1 : 0}`;
   const sizeOf = (id: string) => sizes.get(sizeKey(id)) ?? { w: label(id).length * (near.has(id) ? 11 : 7.6), h: near.has(id) ? 44 : 19 };
+  // the title (F7: and the thinker under it), padded; a guess until it has been measured
+  const tBox = titleBox?.t ?? { x: C[0] - 175, y: C[1] - 45, w: 350, h: 100 };
+  const pad = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
+  const title: Box[] = focus ? [pad(tBox, 8), ...(titleBox?.sat ? [pad(titleBox.sat, 8)] : [])] : [];
+  // A pulled-in neighbour's thread (critic 5, `ringThread`) starts just outside an oval round the title and thinker.
+  const tb = titleBox?.sat ? { x: Math.min(tBox.x, titleBox.sat.x), y: tBox.y, w: Math.max(tBox.x + tBox.w, titleBox.sat.x + titleBox.sat.w) - Math.min(tBox.x, titleBox.sat.x), h: titleBox.sat.y + titleBox.sat.h - tBox.y } : tBox;
+  // The ring (slice 2 critic gap 1): each neighbour's direction from the focus once the globe has finished turning, so
+  // it never wobbles; its dot, name and thread are laid out together, the name on the outer side of its own dot.
+  const fixedKey = JSON.stringify(fixed), tbKey = JSON.stringify(tb);
+  const ring = useMemo<Record<string, RingSpot>>(() => {
+    if (!pullOn || !focus) return {};
+    const to = facingRot(V[focus]);
+    return layoutRing([...near.keys()].map((id) => { const [x, y] = rotate(V[id], to); return { id, dx: x, dy: -y, ...sizeOf(id), r: 6 }; }),
+      C, R * 0.68, R * 0.62, { R, W, H, title: tb, fixed });
+  }, [pullOn, focus, near, V, C[0], C[1], R, sizes, tbKey, fixedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pulled = (id: string) => pullOn && !!ring[id];
+  const kPull = ease(pull);
+  const Q = (id: string) => {
+    const p = P[id];
+    if (!pulled(id)) return p;
+    // a neighbour round the back starts from the rim in its direction
+    const dx = p.x - C[0], dy = p.y - C[1], l = Math.hypot(dx, dy) || 1;
+    const s = p.z > 0 ? p : { x: C[0] + (dx / l) * R, y: C[1] + (dy / l) * R, z: 0 };
+    const g = ring[id];
+    return { x: s.x + (g.x - s.x) * kPull, y: s.y + (g.y - s.y) * kPull, z: p.z > 0 ? 1 : kPull };
+  };
+  // Tab order: the ring first, clockwise from the top; then the rest nearest the centre first (at the last rest).
+  const tabRank = useMemo(() => {
+    const clock = (id: string) => { const [x, y] = ring[id].out; return (Math.atan2(x, -y) + TAU) % TAU; };
+    const ids = field.schools.map((s) => s.id);
+    const z = Object.fromEntries(ids.map((id) => [id, rotate(V[id], rest)[2]]));
+    ids.sort((a, b) => (ring[a] ? 0 : 1) - (ring[b] ? 0 : 1) || (ring[a] && ring[b] ? clock(a) - clock(b) : z[b] - z[a]));
+    return new Map(ids.map((id, i) => [id, i]));
+  }, [field, V, rest, ring]);
+  const front = field.schools
+    .filter((s) => s.id !== focus && (P[s.id].z > 0 || pulled(s.id)))
+    .sort((a, b) => tabRank.get(a.id)! - tabRank.get(b.id)!);
+  const back = field.schools.filter((s) => s.id !== focus && P[s.id].z <= 0 && !pulled(s.id));
+  // hover (owner, 28 Nov): every school linked to the hovered one gets its name, wherever it sits on the front
+  const hoverNb = hoverId && !familyLit && lit ? lit : null;
+  // A thread is drawn only when both its ends are dots you can see on the front (critic r3: no thread fading off to
+  // nowhere). A hovered school counts the links that therefore show no thread, so hover never looks dead.
+  const SEEN = 0.1;
+  const hoverLinks = hoverNb ? [...hoverNb].filter((id) => id !== hoverId) : [];
+  const roundBack = hoverLinks.filter((id) => P[id].z <= SEEN).length;
+  // slice 2 critic r5: plain words for the links that run to the globe's far side
+  const roundBackText = !roundBack ? "" : roundBack === hoverLinks.length
+    ? `${roundBack === 1 ? "1 link" : `${roundBack} links`} on the far side`
+    : `${roundBack} more on the far side`;
+  const rOf = (id: string) => (near.has(id) ? 6 : focus ? 2.5 : (compact ? 2.2 : 2.6) + 1.6 * P[id].z);
+
   // Labels: neighbours (and a hovered school's links) first, then the nearest the front; none for the rim band, where
   // names would squash. A hovered school's link right at the edge (still fading in) is named only if there is room.
   const minZ = compact ? 0.42 : 0.34;
@@ -289,69 +299,96 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
       else kept.push(q);
     }
   }
+  // A long name's size on two lines (split at the space nearest its middle), for a hover with no one-line spot off the
+  // lines (slice 2 critic r5).
+  // shortcut: the wrapped size is a guess from the character count, measure it if a wrapped name ever misplaces
+  const wrapped = (id: string, z: { w: number; h: number }) => {
+    const t = label(id), sp = [...t.matchAll(/ /g)].map((m) => m.index!);
+    if (t.length < 14 || near.has(id) || !sp.length) return undefined;
+    const cut = sp.sort((a, b) => Math.abs(a - t.length / 2) - Math.abs(b - t.length / 2))[0];
+    return { w: Math.ceil((Math.max(cut, t.length - cut - 1) / t.length) * z.w) + 6, h: Math.round(z.h * 1.9) };
+  };
+  // The names the globe shows at rest (the same call as at rest), so a hover keeps every one of them.
+  const restNamed = new Set<string>();
+  if (hoverNb) {
+    const rw = front.filter((s) => !crowd.has(s.id) && P[s.id].z > minZ).sort((a, b) => P[b.id].z - P[a.id].z)
+      .filter((s, i) => !compact || i < 8)
+      .map((s) => { const q = Q(s.id), z = sizeOf(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), w: z.w, h: z.h, must: false }; });
+    const ids = new Set(rw.map((w) => w.id));
+    const rp = front.filter((s) => !ids.has(s.id) && !crowd.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
+    for (const id of Object.keys(placeSpinLabels(rw, [...fixed, ...title], C, W, H, R, rp, [], compact ? { sidesOnly: true, dotPad: 12 } : { dotPad: 10 }))) restNamed.add(id);
+  }
+  // Hover (slice 2 critic r5): every name the globe shows at rest keeps showing, dimmed, and must find a spot off the
+  // hovered school's lines; its linked schools are named first.
   const wanted = front
     .filter((s) => !crowd.has(s.id))
     .filter((s) => near.has(s.id) || hoverNb?.has(s.id) || (!focus && P[s.id].z > (familyLit ? 0.15 : minZ)))
+    .filter((s) => !hoverNb || hoverNb.has(s.id) || restNamed.has(s.id))
     // a picked group names only its own schools (the others' names are hidden), so only they take room (L68)
     .filter((s) => !familyLit || familyLit.has(s.id))
     .sort((a, b) => (near.has(a.id) || hoverNb?.has(a.id) ? 0 : 1) - (near.has(b.id) || hoverNb?.has(b.id) ? 0 : 1) || (a.id === hoverId ? -1 : b.id === hoverId ? 1 : 0) || P[b.id].z - P[a.id].z)
     // the phone shows at most 8 names at a time, the ones nearest the front (critic r2)
     .filter((s, i) => !compact || i < 8)
-    .map((s) => { const q = Q(s.id), z = sizeOf(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), w: s.id === hoverId && roundBack ? Math.max(z.w, 160) : z.w, h: z.h + (s.id === hoverId && roundBack ? 18 : 0), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15), out: pulled(s.id) ? ring[s.id].out : undefined }; });
+    .map((s) => { const q = Q(s.id), z = sizeOf(s.id); return { id: s.id, x: q.x, y: q.y, r: rOf(s.id), w: s.id === hoverId && roundBack ? Math.max(z.w, Math.ceil(roundBackText.length * 5.9)) : z.w, h: z.h + (s.id === hoverId && roundBack ? 18 : 0), must: near.has(s.id) || (!!hoverNb?.has(s.id) && P[s.id].z > 0.15) || (!!hoverNb && restNamed.has(s.id)), out: pulled(s.id) ? ring[s.id].out : undefined, far: s.id === hoverId, alt: hoverId && s.id !== hoverId ? wrapped(s.id, z) : undefined }; });
+  // the hovered school's lines, which names keep off (slice 2 critic r5: a line is never cut by a name)
+  const hoverPts = hoverId ? field.links.filter((l) => (l.from === hoverId || l.to === hoverId) && P[l.from].z > SEEN && P[l.to].z > SEEN)
+    .flatMap((l) => arcPoints(V[l.from], V[l.to], rot, C, R, 48)) : [];
   // Hover: a linked school round the back is named just inside the rim in its direction (canvas comment 3), so
   // nothing sits outside the globe. Laptop only; the phone has no hover.
+  // Slice 2 critic r5: each name keeps off the hovered school's lines and the rim names before it, trying the side
+  // towards the middle first, then over or under its dot, then the outer side.
+  const rimTaken: Box[] = [];
   const rim = !compact && hoverNb
     ? back.filter((s) => hoverNb.has(s.id) && s.id !== hoverId).map((s) => {
-      const p = P[s.id], dx = p.x - C[0], dy = p.y - C[1], l = Math.hypot(dx, dy) || 1;
+      const p = P[s.id], dx = p.x - C[0], dy = p.y - C[1], { w, h } = sizeOf(s.id), a0 = Math.atan2(dy, dx);
       // near the top or bottom the name goes under or over the dot, so it stays in too
-      const v = Math.abs(dy) > Math.abs(dx) * 1.4 ? (dy < 0 ? "below" : "above") : null;
-      const x = C[0] + (dx / l) * (R - 10), y = C[1] + (dy / l) * (R - 10), { w, h } = sizeOf(s.id);
-      // its name's box, so the other names keep off it
-      const box: Box = v ? { x: x - w / 2, y: v === "below" ? y + 8 : y - 28, w, h } : dx < 0 ? { x: x + 10, y: y - 9, w, h } : { x: x - 10 - w, y: y - 9, w, h };
-      return { s, x, y, right: dx < 0, v, box };
+      const vIn = Math.abs(dy) > Math.abs(dx) * 1.4 ? (dy < 0 ? "below" : "above") : null;
+      type Spot = { x: number; y: number; right: boolean; v: "below" | "above" | null; box: Box };
+      const spots: Spot[] = [];
+      // and if every side meets a line, the dot slides a little along the rim (it only shows the direction)
+      for (const da of [0, 0.05, -0.05, 0.1, -0.1, 0.16, -0.16]) {
+        const x = C[0] + Math.cos(a0 + da) * (R - 10), y = C[1] + Math.sin(a0 + da) * (R - 10);
+        const at = (right: boolean, v: "below" | "above" | null): Spot => ({ x, y, right, v, box: v ? { x: x - w / 2, y: v === "below" ? y + 8 : y - 28, w, h } : right ? { x: x + 10, y: y - 9, w, h } : { x: x - 10 - w, y: y - 9, w, h } });
+        spots.push(...(vIn ? [at(dx < 0, vIn), at(dx < 0, null), at(dx >= 0, null), at(dx < 0, vIn === "below" ? "above" : "below")]
+          : [at(dx < 0, null), at(dx < 0, "below"), at(dx < 0, "above"), at(dx >= 0, null)]));
+      }
+      const inG = (b: Box) => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]].every(([a, c]) => Math.hypot(a - C[0], c - C[1]) <= R - 2);
+      const cost = (b: Box) => hoverPts.filter((q) => q.x > b.x - 3 && q.x < b.x + b.w + 3 && q.y > b.y - 3 && q.y < b.y + b.h + 3).length * 100 +
+        [...rimTaken, ...fixed, ...title].filter((t) => b.x < t.x + t.w + 4 && t.x < b.x + b.w + 4 && b.y < t.y + t.h + 2 && t.y < b.y + b.h + 2).length * 1000 + (inG(b) ? 0 : 5000);
+      const best = spots.map((sp, i) => ({ sp, c: cost(sp.box) + i })).sort((a, b) => a.c - b.c)[0].sp;
+      rimTaken.push(best.box);
+      return { s, ...best };
     })
     : [];
 
-  // the title (F7: and the thinker under it), padded; a guess until it has been measured
-  const tBox = titleBox?.t ?? { x: C[0] - 175, y: C[1] - 45, w: 350, h: 100 };
-  const pad = (b: Box, d: number): Box => ({ x: b.x - d, y: b.y - d, w: b.w + 2 * d, h: b.h + 2 * d });
-  const title: Box[] = focus ? [pad(tBox, 8), ...(titleBox?.sat ? [pad(titleBox.sat, 8)] : [])] : [];
-  // A pulled-in neighbour's thread (critic 5): one unbroken light curve from just outside an oval round the title (and
-  // thinker) to just short of the neighbour's dot. Drawn outside the knock-out mask, so nothing breaks it; the names
-  // are placed off it instead.
-  const tb = titleBox?.sat ? { x: Math.min(tBox.x, titleBox.sat.x), y: tBox.y, w: Math.max(tBox.x + tBox.w, titleBox.sat.x + titleBox.sat.w) - Math.min(tBox.x, titleBox.sat.x), h: titleBox.sat.y + titleBox.sat.h - tBox.y } : tBox;
-  const ringThread = (other: string) => {
-    const o = Q(other), tc = [tb.x + tb.w / 2, tb.y + tb.h / 2], erx = tb.w / 2 + 12, ery = tb.h / 2 + 12;
-    const dx = o.x - tc[0], dy = o.y - tc[1], l0 = Math.hypot(dx, dy) || 1, ux = dx / l0, uy = dy / l0;
-    const k = 1 / Math.hypot(ux / erx, uy / ery);
-    const sx = tc[0] + ux * k, sy = tc[1] + uy * k, len = Math.hypot(o.x - sx, o.y - sy);
-    if (len < 24 || k >= l0) return null;
-    const ex = o.x - ((o.x - sx) / len) * (rOf(other) + 5), ey = o.y - ((o.y - sy) / len) * (rOf(other) + 5);
-    const cx = (sx + ex) / 2 - (ey - sy) * 0.1, cy = (sy + ey) / 2 + (ex - sx) * 0.1;
-    const pts = Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t; return { x: u * u * sx + 2 * u * t * cx + t * t * ex, y: u * u * sy + 2 * u * t * cy + t * t * ey }; });
-    return { d: `M${sx.toFixed(1)} ${sy.toFixed(1)}Q${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, pts };
-  };
-  const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(id)] as const) : []);
+  const ringThreads = new Map(pullOn ? [...near.keys()].filter(pulled).map((id) => [id, ringThread(tb, Q(id), rOf(id))] as const) : []);
   const wantedIds = new Set(wanted.map((w) => w.id));
   const plain = front.filter((s) => !wantedIds.has(s.id) && !crowd.has(s.id)).map((s) => ({ id: s.id, ...Q(s.id) }));
   // A name keeps 10 px off any other school's dot on the laptop (critic r4: "Drum and bass" ran into Techno's dot and
   // read as one line), 12 px on the phone.
-  const placed = placeSpinLabels(wanted, [...fixed, ...title, ...rim.map((r) => r.box)], C, W, H, R, plain, [...ringThreads.values()].flatMap((t) => t?.pts ?? []), compact ? { sidesOnly: true, dotPad: 12 } : { dotPad: 10 });
-  // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does.
-  const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - 3 && d.x < b.x + b.w + 3 && d.y > b.y - 3 && d.y < b.y + b.h + 3)).map((d) => d.id));
+  // A ring name (pulled in) keeps the spot the ring layout gave it, beside its own dot, and travels with the dot while it
+  // is pulled in; every other name is placed here.
+  const placed = placeSpinLabels(wanted.filter((w) => !pulled(w.id)), [...fixed, ...title, ...rim.map((r) => r.box), ...wanted.filter((w) => pulled(w.id)).map((w) => ring[w.id].label.rect)], C, W, H, R, plain, hoverPts, compact ? { sidesOnly: true, dotPad: 12 } : { dotPad: 10 });
+  for (const w of wanted) if (pulled(w.id)) { const l = ring[w.id].label; placed[w.id] = { ...l, rect: { ...l.rect, x: w.x + l.left, y: w.y + l.top } }; }
+  // A dot without a name of its own that still lands under a name (one that had to show) steps aside while it does; in
+  // an open ring also one just beside a name, so a faint dot never reads as part of it ("Afrobeat •").
+  const px = pullOn ? 14 : 3, py = pullOn ? 6 : 3;
+  const under = new Set(plain.filter((d) => [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box)].some((b) => d.x > b.x - px && d.x < b.x + b.w + px && d.y > b.y - py && d.y < b.y + b.h + py)).map((d) => d.id));
 
   const paths = field.links.map((l) => {
     const isF = l.from === focus || l.to === focus;
     const cls = ["th", isF && "focus", isF && l.type === "against" && "against", isF && l.type === "built-then-against" && "mixed", !!focus && !isF && "rest", lit && lit.has(l.from) && lit.has(l.to) && (hoverId === l.from || hoverId === l.to) && !familyLit && "lit", !!familyLit && familyLit.has(l.from) && familyLit.has(l.to) && "grp"]
       .filter(Boolean).join(" ");
     const key = `${l.from}-${l.to}`;
+    const hv = !focus && !!hoverId && (l.from === hoverId || l.to === hoverId);
     if (pullOn && isF) return { key, cls, free: true, d: ringThreads.get(l.from === focus ? l.to : l.from)?.d ?? "" };
+    // L79 (owner): the resting globe draws no link lines, on the laptop and the phone. A school's lines show only while it
+    // is hovered or focused (or open, above); a picked group lights its members with no lines between them.
+    if (!focus && !(hoverId && (l.from === hoverId || l.to === hoverId))) return { key, cls, d: "" };
     // threads that would run to a neighbour's old place on the sphere go while it is pulled in
     if (pullOn && (pulled(l.from) || pulled(l.to))) return { key, cls, d: "" };
     if (P[l.from].z <= SEEN || P[l.to].z <= SEEN) return { key, cls, d: "" };
-    // critic 2: a dense field's overview at rest draws only the threads between schools well round the front
-    if (field.dense && !focus && !lit && (P[l.from].z < 0.3 || P[l.to].z < 0.3)) return { key, cls, d: "" };
-    return { key, cls, d: arcPath(V[l.from], V[l.to], rot, C, R) };
+    return { key, cls, hv, d: arcPath(V[l.from], V[l.to], rot, C, R) };
   }).filter((p) => p.d);
 
   const grat = graticule(rot, C, R);
@@ -362,7 +399,9 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
   // and dot, off the group's threads where it can, and within reach of a member (70 px laptop, 40 px phone).
   let region: { id: string; name: string; x: number; y: number; w: number; h: number } | null = null;
   // A school under the pointer is the story while it lasts, so the name steps aside (L68: none on a school hover).
-  if (pickedGroup && !hoverId) {
+  // Slice 2 critic r3 gap 5: on the laptop the list beside the globe already names the picked group (and lights its
+  // schools), so the name over the globe goes; the phone, whose list sits under the globe, keeps it.
+  if (pickedGroup && !hoverId && compact) {
     const g = pickedGroup, ids = familyLit!;
     const on = front.filter((m) => ids.has(m.id) && P[m.id].z > 0.2 && !crowd.has(m.id) && !under.has(m.id));
     const names = Object.values(placed).map((p) => p.rect);
@@ -405,19 +444,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
     if (spot) region = { id: g.id, name: g.name, x: spot.x, y: spot.y, w, h };
   }
 
-  // Hover (critic r3): an unrelated name that a lit thread runs behind looked like the thread's end, so it steps aside
-  // while the hover lasts.
-  const hushed = new Set<string>();
-  if (hoverId && lit) {
-    const pts = field.links.filter((l) => (l.from === hoverId || l.to === hoverId) && P[l.from].z > SEEN && P[l.to].z > SEEN)
-      .flatMap((l) => arcPoints(V[l.from], V[l.to], rot, C, R));
-    for (const [id, pl] of Object.entries(placed)) {
-      if (lit.has(id)) continue;
-      const b = pl.rect;
-      if (pts.some((p) => p.x > b.x - 2 && p.x < b.x + b.w + 2 && p.y > b.y - 2 && p.y < b.y + b.h + 2)) hushed.add(id);
-    }
-  }
-  const knock: Box[] = [...Object.entries(placed).filter(([id]) => !hushed.has(id)).map(([, p]) => p.rect), ...rim.map((r) => r.box), ...(region ? [{ x: region.x - region.w / 2, y: region.y - region.h / 2, w: region.w, h: region.h }] : [])];
+  const knock: Box[] = [...Object.values(placed).map((p) => p.rect), ...rim.map((r) => r.box), ...(region ? [{ x: region.x - region.w / 2, y: region.y - region.h / 2, w: region.w, h: region.h }] : [])];
 
   // Phone (S4, F5): the buttons take no taps; a tap is resolved here. Within 22 px of a dot it is that dot's (dots are
   // at least 44 px apart, see `crowd`, so each has a 44 px disc nobody shares); then a tap on a name is its school's;
@@ -470,20 +497,30 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
         <circle className="rim" cx={C[0]} cy={C[1]} r={r1(R)} />
         {/* keyboard focus on the globe: a thin brass ring just outside the rim, gone while a school is hovered */}
         <circle className="fring" cx={C[0]} cy={C[1]} r={r1(R + 8)} />
-        {back.map((s) => (
+        {back.filter((s) => !rim.some((r) => r.s.id === s.id)).map((s) => (
           <circle key={s.id} className={["bk", lit?.has(s.id) && "lit", near.has(s.id) && "near"].filter(Boolean).join(" ")} cx={r1(P[s.id].x)} cy={r1(P[s.id].y)} r={compact ? 1.4 : 1.8} />
         ))}
         <g mask={`url(#${idPrefix}-ko)`}>
-          {paths.filter((p) => !p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+          {paths.filter((p) => !p.free && !("hv" in p && p.hv)).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
         </g>
-        {paths.filter((p) => p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+        {/* the hovered school's lines run unbroken, dot to dot; the names keep off them instead (slice 2 critic r5) */}
+        {paths.filter((p) => "hv" in p && p.hv).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+        {/* slice 2 critic gap 1: a ring thread never runs through a name; where the layout could not route one clear, the
+            name knocks it out (a tight box, so the thread reads as passing behind) */}
+        <mask id={`${idPrefix}-kr`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+          <rect width={W} height={H} fill="#fff" />
+          {Object.values(placed).map((p, i) => <rect key={i} x={r1(p.rect.x - 2)} y={r1(p.rect.y - 1)} width={r1(p.rect.w + 4)} height={r1(p.rect.h + 2)} rx="4" fill="#000" />)}
+        </mask>
+        <g mask={`url(#${idPrefix}-kr)`}>
+          {paths.filter((p) => p.free).map((p) => <path key={p.key} className={p.cls} d={p.d} />)}
+        </g>
       </svg>
       <main inert={inert}>
         {front.map((s) => {
           const p = Q(s.id), st = states.get(s.id), v = st === "started" || st === "explored", pl = placed[s.id], n = near.get(s.id);
           // a school lit by a hover or a group shows at full strength wherever it sits (critic r3: Afrobeats at the rim)
           const fade = pulled(s.id) || (lit?.has(s.id) && !familyLit) ? Math.min(1, pulled(s.id) ? 0.15 + p.z : 1) : Math.min(1, p.z / 0.18);
-          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel", (under.has(s.id) || crowd.has(s.id)) && "under", hushed.has(s.id) && "hushed"].filter(Boolean).join(" ");
+          const cls = ["n", n && "t1", !!focus && !n && "rest", v && "v", st === "explored" && "xp", lit?.has(s.id) && "lit", !pl && "nolabel", (under.has(s.id) || crowd.has(s.id)) && "under"].filter(Boolean).join(" ");
           const why = n ? n.link.reason || n.reason : "";
           return (
             <button key={s.id} type="button" className={cls} style={{ left: r1(p.x), top: r1(p.y), opacity: Math.round(fade * 100) / 100 }} data-id={s.id} data-group={groupOf.get(s.id)}
@@ -496,7 +533,7 @@ export function SpinGlobe({ field, focus, states, onOpen, onHover, C: C0, R: R0,
               <span className={pl ? "lb placed" : "lb"} aria-hidden="true"
                 style={pl ? { left: r1(pl.left), top: r1(pl.top), textAlign: pl.text, alignItems: pl.text === "right" ? "flex-end" : pl.text === "center" ? "center" : "flex-start" } : undefined}
               >
-                <b className={wrapIt(s.id) ? "wrap" : undefined}>{label(s.id)}</b>
+                <b className={wrapIt(s.id) || pl?.wrap ? "wrap" : undefined} style={pl?.wrap ? { maxWidth: pl.wrap } : undefined}>{label(s.id)}</b>
                 {n && <em>{n.verb}</em>}
                 {s.id === hoverId && roundBack > 0 && <em className="rb">{roundBackText}</em>}
               </span>
@@ -575,7 +612,9 @@ export function GlobeIndex({ field, onPick, onTurn, onOpen, onEdge, states }: {
               <span>{g.name}</span>
             </button>
             {open === g.id && (
-              <ul className="gl">
+              // slice 2 user test F6: a long group (music's Electronic, 20) lists in two columns, so all of it fits above the fold
+              // (filled down the first column, then the second, so reading and Tab order agree)
+              <ul className={g.schools.length > 10 ? "gl two" : "gl"} style={g.schools.length > 10 ? { gridTemplateRows: `repeat(${Math.ceil(g.schools.length / 2)}, auto)` } : undefined}>
                 {g.schools.map((s) => (
                   <li key={s.id}>
                     <button type="button" className={states.get(s.id) && states.get(s.id) !== "new" ? "v" : undefined}

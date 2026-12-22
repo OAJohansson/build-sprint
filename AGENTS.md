@@ -173,6 +173,11 @@ conflicts with the clean-and-minimal principle (decision 0007), the principle wi
   - `learnings.md`: lessons from this product, plus the retro at wrap-up (see `docs/PLAYBOOK.md`).
   - `story.md`: the interview story at wrap-up (STAR, headline, themes, assumptions vs reality,
     follow-ups); feeds the story bank page (`docs/interview-stories.md`).
+- Keep `docs/todo.md` current as you work: when a session starts, finishes, parks or drops a
+  piece of work, tick, add, move or remove its line in the same branch and commit it with the
+  rest. The owner's Command Centre (https://claude.ai/artifact/3CQDs2xMEfwa9yDLqgyLim) reads the
+  to-do list every morning to show what's in flight across all his projects, so a stale list
+  means a stale overview. Job hunt items still never go in it (see Job hunt).
 - After any change in `docs/`, run `pnpm sync` and commit it on your branch. To check how it
   looks, `pnpm notebook --preview` (writes `.notebook/preview.html`, which opens from disk, and the
   split copy in `.notebook/preview/`, served by the `notebook-preview` launch config; never publish

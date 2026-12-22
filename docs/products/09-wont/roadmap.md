@@ -44,7 +44,9 @@ Done when: The MVP works from start to finish on an Android phone.
 - [ ] Build sign-in, sync, export and account deletion | Claude |
 - [ ] Build the MVP features, one job at a time | Claude |
 - [ ] Rewrite Wonty's lines in your own voice | Andreas |
-- [ ] Put a simple wonty.app page live: what it is, tester sign-up and privacy policy | Both |
+- [ ] Design and build the wonty.app page: what Wonty is and a tester sign-up | Both |
+- [ ] Write the privacy policy and an account deletion page, live on wonty.app | Both |
+- [ ] Add basic usage numbers and crash reports, so we can tell if it works | Claude |
 - [ ] Keep posting, and invite followers to test | Andreas |
 - [ ] Use it daily on your own phone | Andreas |
 
@@ -54,6 +56,7 @@ Done when: At least 12 testers have been opted in for 14 days in a row.
 - [ ] Find at least 12 testers, starting during design | Andreas |
 - [ ] Write the store listing, using the words people search for | Both |
 - [ ] Write the test instructions | Both |
+- [ ] Fill in Google's app forms: data safety, content rating and a test login | Both |
 - [ ] Send the first build to Google (review can take 7 days or more) | Both |
 - [ ] Run the test for 14 days | Andreas |
 - [ ] Ask testers what they'd miss most, and what they'd pay for | Andreas |

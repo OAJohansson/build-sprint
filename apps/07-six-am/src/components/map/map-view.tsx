@@ -17,6 +17,7 @@ import { ApiError, mentorApi, useAccessCode } from "@/lib/mentor/client";
 import { LabView, type LabStart } from "@/components/lab/lab-view";
 import { OwnLab } from "@/components/own/own-lab";
 import { isOwnId } from "@/lib/own/store";
+import { misreadTempo } from "@/lib/map/build";
 import { listenWholeTrack, type MapRun } from "@/lib/map/listen";
 import type { TrackMap } from "@/lib/map/types";
 import { clock, rulerStep, viewLayers, viewSections, type Block } from "@/lib/map/view";
@@ -62,7 +63,13 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
     const api = mentorApi(code);
     const none = (e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; };
     Promise.all([api.analysis(id).catch(none), api.map(id).catch(none)]).then(
-      ([a, m]) => { if (!on) return; setAnalysis(a); setMap(m); setPhase({ is: "ready" }); report({ status: m ? "done" : "idle", map: m ?? undefined }); },
+      ([a, m]) => {
+        if (!on) return;
+        // OR8-7: a map on a misread tempo is out of time everywhere, so ask for one new listen instead.
+        const good = m && !misreadTempo(m) ? m : null;
+        if (m && !good) setProblem("Six AM may have got this song's tempo wrong last time, so its bars can drift. Listen once more to fix it.");
+        setAnalysis(a); setMap(good); setPhase({ is: "ready" }); report({ status: good ? "done" : "idle", map: good ?? undefined });
+      },
       (e) => { if (!on) return; setPhase(e instanceof ApiError && e.status === 401 ? { is: "locked", error: "That code didn't work." } : { is: "problem", text: e instanceof Error ? e.message : "Something went wrong." }); },
     );
     return () => { on = false; };

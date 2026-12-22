@@ -34,6 +34,10 @@ function soundStart(s: FrameSeries): number {
 /** Under this a tempo fits no better than its neighbours do by chance (0.08–0.15 on real songs). */
 const MIN_STEADY = 0.2;
 
+/** A map saved before OR8-7 was fixed, on a tempo that didn't fit: its bars drift, so it needs a new
+ *  listen. (A new map never matches: it keeps Ears' tempo when nothing fits.) */
+export const misreadTempo = (m: TrackMap) => m.tempo.refined && m.tempo.coherence < MIN_STEADY;
+
 /**
  * How much like a kick the sound just after `t` is: mids over highs, dB. A kick (or a clap on it) puts
  * its attack in the mids; between the beats house music has open hats, all highs.

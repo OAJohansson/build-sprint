@@ -83,4 +83,7 @@ describe("parseSoundCloudList", () => {
     expect(r.valid.map((v) => v.url)).toEqual(["https://soundcloud.com/a/b", "https://soundcloud.com/c/d"]);
     expect(r.invalid.map((i) => i.input)).toEqual(["nope"]);
   });
+  it("splits two links pasted with only a space between them", () => {
+    expect(parseSoundCloudList("https://soundcloud.com/a/b https://soundcloud.com/c/d").valid).toHaveLength(2);
+  });
 });

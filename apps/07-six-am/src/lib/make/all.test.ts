@@ -13,12 +13,16 @@ const at = (d: { regions: { lane?: string; start: number; length: number }[] }, 
 
 describe("everything built, over the whole song", () => {
   it("puts each part where the map hears its layer, and the riser before the drop", () => {
-    const { doc: d, filled } = layOut(doc(), [sound("k", "drums", "kick-909"), sound("b", "bass", "round-sub"), sound("c", "other", "chords-stab"), sound("l", "other", "lead-pluck"), sound("r", "other", "fx-riser-noise", 2)]);
+    const { doc: d, filled } = layOut(doc(), [sound("k", "drums", "kick-909-round"), sound("b", "bass", "round-sub"), sound("c", "other", "chords-stab"), sound("l", "other", "lead-pluck"), sound("r", "other", "fx-riser-noise", 2)]);
     expect(at(d, "bass")).toEqual([[17, 16], [33, 16]]);
     expect(at(d, "chords")).toEqual([[17, 16], [33, 16]]);
     expect(at(d, "lead")).toEqual([[17, 16], [33, 16]]);
     expect(at(d, "fx")).toEqual([[31, 2]]);
     expect(filled).toBe(d.regions.length);
+  });
+  it("always gives the section it was built in, and its siblings, the part", () => {
+    const { doc: d } = layOut(doc(), [sound("k", "drums", "kick-909-round")], 20);
+    expect(at(d, "kick")).toEqual([[1, 16], [17, 16], [33, 16]]);
   });
   it("never touches a slot that is filled or left empty on purpose", () => {
     const first = layOut(doc(), [sound("b", "bass", "round-sub")]).doc, left = { ...first, rebuild: { ...first.rebuild!, left: ["1:chords"] } };

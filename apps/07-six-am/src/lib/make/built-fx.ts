@@ -2,7 +2,9 @@
 // Noise fills every frequency while chords and voices sit on a few, so in each of 24 bands the quieter bins
 // are the effect's own level; what the section already had (its steady hiss) is taken off. Played back as
 // fresh noise with that shape. Numbers only (C2).
-// shortcut: tonal effects (a synth riser, a pitched sub drop) aren't noise, so only their airy part is built; the usual sounds stay the start there.
+// A note gliding up or down with it (a synth riser) is built beside it (built-tone.ts).
+// shortcut: a pitched sub drop is too low and too quick for either, so the usual Sub drop stays the start there.
+import { buildGlide, hearGlide, parseTone, renderGlide, type FxTone } from "./built-tone";
 import { fft, hann, toMono } from "./dsp";
 
 export const FX_BANDS = 24, FX_POINTS = 28;
@@ -17,6 +19,8 @@ export type FxRecipe = {
   width: number;
   /** Its loudness beside the loop's (RMS over the event), dB. */
   level: number;
+  /** The note gliding up or down in it, if there is one. */
+  tone?: FxTone;
 };
 /** Where each time point sits in the event, 0–1: close together at the hit, or at a riser's top. */
 export const fxAt = (row: FxRecipe["row"], i: number) => { const u = i / (FX_POINTS - 1); return row === "riser" ? 1 - Math.pow(1 - u, 1.6) : Math.pow(u, 2.2); };
@@ -65,6 +69,19 @@ export function hearFx(L: Float32Array, R: Float32Array, rate: number, row: FxRe
   // A hit or a fall starts at the join: it stands out from just before it (the loop goes round).
   if (!up) { let e = 0; const c = atS >= slot ? atS - slot / 2 : loopS - slot / 2, f = floorAt(mid, c * rate, rate, win); for (let b = 9; b < FX_BANDS; b++) e += f[b]; if (row === "impact" && top - 10 * Math.log10(e + 1e-12) < 6) return null; }
   return { bars: Math.max(0.5, len / 8), db: Math.round((top - low) * 10) / 10 };
+}
+
+/** Hears and builds in one go: the noise, the gliding note, or both. `atS` as in hearFx. */
+export function fxFromSong(L: Float32Array, R: Float32Array, rate: number, row: FxRecipe["row"], atS: number, barS: number, loopS: number, mixRmsDb: number): FxRecipe | null {
+  const up = row === "riser", h = hearFx(L, R, rate, row, atS, barS, loopS), mid = toMono(L, R), g = row === "impact" ? null : hearGlide(mid, rate, up, atS, barS, loopS);
+  const from = (bars: number) => (up ? atS - bars * barS : atS), noise = (bars: number) => buildFx(L, R, rate, row, from(bars), bars * barS, bars, mixRmsDb);
+  if (!g) return h ? noise(h.bars) : null;
+  const t = buildGlide(mid, rate, g.tone, from(g.bars), g.bars * barS), n = h ? noise(g.bars) : null;
+  if (!t) return h ? noise(h.bars) : null;
+  const nm = n ? Math.pow(10, (n.level + mixRmsDb) / 10) : 0, level = 10 * Math.log10(t.ms + nm + 1e-20) - mixRmsDb;
+  if (level < -45) return null;
+  const tone: FxTone = { hz: Math.round(g.tone.hz * 10) / 10, oct: Math.round(g.tone.oct * 1000) / 1000, shape: g.tone.shape, mix: Math.round((t.ms / (t.ms + nm)) * 1000) / 1000, parts: t.parts };
+  return { v: 1, row, bars: g.bars, width: n?.width ?? 0, level: Math.min(6, Math.round(level * 10) / 10), bands: n?.bands ?? Array.from({ length: FX_BANDS }, () => new Array<number>(FX_POINTS).fill(-60)), tone };
 }
 
 /** An effect's recipe from the parts that carry it, between `startS` and `startS + lenS`, or null when there's no noise of its own there. */
@@ -118,8 +135,9 @@ export function renderBuiltFx(r: FxRecipe, lenS: number, rate: number, o: { tilt
     for (let j = 0; j < S; j++) { const i = p + j; if (i < 0 || i >= n) continue; L[i] += win[j] * (re[j] + im[j]); R[i] += win[j] * (re[j] - im[j]); }
   }
   let e = 0; for (let i = 0; i < n; i++) e += L[i] * L[i] + R[i] * R[i];
-  const g = 0.1 / Math.sqrt(e / (2 * n) + 1e-20), fade = rate * 0.005;
-  for (let i = 0; i < n; i++) { const x = g * Math.min(1, (n - i) / fade, r.row === "impact" ? 1 : (i + 1) / fade); L[i] *= x; R[i] *= x; }
+  const mix = r.tone?.mix ?? 0, g = e > 0 ? (0.1 * Math.sqrt(1 - mix)) / Math.sqrt(e / (2 * n)) : 0, fade = rate * 0.005;
+  const line = r.tone && mix > 0 ? renderGlide(r.tone, lenS, rate, o.tilt) : null, tg = 0.1 * Math.sqrt(mix);
+  for (let i = 0; i < n; i++) { const x = Math.min(1, (n - i) / fade, r.row === "impact" ? 1 : (i + 1) / fade); const y = line ? line[i] * tg : 0; L[i] = (L[i] * g + y) * x; R[i] = (R[i] * g + y) * x; }
   return [L, R];
 }
 
@@ -128,5 +146,7 @@ export function parseFxRecipe(v: unknown): FxRecipe | null {
   const o = (v ?? {}) as Record<string, unknown>, ok = (x: unknown, lo: number, hi: number): x is number => typeof x === "number" && x >= lo && x <= hi;
   if (o.v !== 1 || (o.row !== "impact" && o.row !== "down" && o.row !== "riser") || !ok(o.bars, 0.1, 16) || !ok(o.width, 0, 1) || !ok(o.level, -60, 6)) return null;
   if (!Array.isArray(o.bands) || o.bands.length !== FX_BANDS || !o.bands.every((r) => Array.isArray(r) && r.length === FX_POINTS && r.every((x) => ok(x, -60, 0)))) return null;
-  return { v: 1, row: o.row, bars: o.bars, width: o.width, level: o.level, bands: o.bands as number[][] };
+  const tone = o.tone === undefined ? undefined : parseTone(o.tone);
+  if (tone === null) return null;
+  return { v: 1, row: o.row, bars: o.bars, width: o.width, level: o.level, bands: o.bands as number[][], ...(tone ? { tone } : {}) };
 }

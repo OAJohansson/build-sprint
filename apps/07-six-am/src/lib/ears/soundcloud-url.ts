@@ -74,12 +74,12 @@ export function parseSoundCloudUrl(input: string | null | undefined): ParsedSoun
   return { ok: true, kind: "track", url: `https://soundcloud.com/${path}`, user, slug: second, ...(inSet ? { inSet } : {}) };
 }
 
-/** Several links pasted at once (one per line, or comma-separated): parsed, de-duplicated by URL. */
+/** Several links pasted at once (one per line, comma- or space-separated): parsed, de-duplicated by URL. */
 export function parseSoundCloudList(text: string): { valid: Extract<ParsedSoundCloud, { ok: true }>[]; invalid: { input: string; message: string }[] } {
   const valid: Extract<ParsedSoundCloud, { ok: true }>[] = [];
   const invalid: { input: string; message: string }[] = [];
   const seen = new Set<string>();
-  for (const token of text.split(/[\n,]+/).map((t) => t.trim()).filter(Boolean)) {
+  for (const token of text.split(/[\n,]+|\s+(?=https?:\/\/)/).map((t) => t.trim()).filter(Boolean)) {
     const p = parseSoundCloudUrl(token);
     if (!p.ok) invalid.push({ input: token, message: p.message });
     else if (!seen.has(p.url)) { seen.add(p.url); valid.push(p); }

@@ -24,7 +24,7 @@ export type AllLayer = {
   /** Saves its sounds to the library; the saved sounds' ids. */
   save: () => Promise<(string | null)[]>;
 };
-type AllOpts = { tr: RefObject<LabTransport | null>; active: boolean; loop: LoopState | null; loopKey: string | null; code: string; mapId: string; layers: AllLayer[] };
+type AllOpts = { tr: RefObject<LabTransport | null>; active: boolean; loop: LoopState | null; loopKey: string | null; code: string; mapId: string; /** The bar the loop starts on. */ from: number | null; layers: AllLayer[] };
 
 export function useAll(o: AllOpts) {
   const { tr } = o;
@@ -68,7 +68,7 @@ export function useAll(o: AllOpts) {
       for (const x of o.layers) if (x.state === "ready" && !muted.includes(x.id)) for (const id of await x.save()) if (id) ids.push(id);
       if (!ids.length) throw new Error("There is nothing to save yet.");
       const all = await mentorApi(o.code).sounds({ source: o.mapId });
-      const filled = await layOutRebuild(o.code, o.mapId, ids.flatMap((id) => all.find((x) => x.id === id) ?? []));
+      const filled = await layOutRebuild(o.code, o.mapId, ids.flatMap((id) => all.find((x) => x.id === id) ?? []), o.from ?? undefined);
       if (filled === null) throw new Error("This song isn't mapped yet, so there is nothing to lay the parts out on.");
       location.href = `/?rebuild=${encodeURIComponent(o.mapId)}`;
     } catch (e) {

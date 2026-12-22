@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFx, hearFx, parseFxRecipe } from "./built-fx";
+import { buildFx, fxFromSong, hearFx, parseFxRecipe } from "./built-fx";
 import { fxPreset, registerFx, renderFxEvent } from "./fx-synth";
 import { heardFrames, loopDistance } from "./heard";
 import { libLoopFrom, parseLibLoop, renderLibPass } from "./lib-loop";
@@ -31,5 +31,17 @@ describe("effects built from the song", () => {
     expect(parseNewSound({ ...raw, pattern: { ...raw.pattern, built: undefined } })).toBeNull();
     const l = parseLibLoop(JSON.parse(JSON.stringify(libLoopFrom({ ...s!, id: "1", createdAt: "", updatedAt: "" } as never))))!;
     expect(renderLibPass(l, { key: "A", scale: "minor", bpm: 124 }).left.some((v) => Math.abs(v) > 0.005)).toBe(true);
+  });
+  it("hears a note gliding up into the join and builds it at its own pitch, and none in the chords alone", () => {
+    const [sl, sr] = renderFxEvent("fx-riser-synth", { rise: 0.5, tone: 0.6, width: 0.3 }, 2 * barS, 33, rate), A = chords.left.slice(), B = chords.right.slice();
+    for (let i = 0; i < sl.length && at + i < A.length; i++) { A[at + i] += sl[i]; B[at + i] += sr[i]; }
+    const r = fxFromSong(A, B, rate, "riser", loopS, barS, loopS, -20)!;
+    expect(r.bars).toBe(2);
+    expect(r.tone!.hz).toBeGreaterThan(400); // it starts on A4, 440 Hz
+    expect(r.tone!.hz).toBeLessThan(490);
+    expect(r.tone!.oct).toBeGreaterThan(0.8);
+    expect(r.tone!.oct).toBeLessThan(1.2);
+    expect(parseFxRecipe(JSON.parse(JSON.stringify(r)))).toEqual(r);
+    expect(fxFromSong(chords.left, chords.right, rate, "riser", loopS, barS, loopS, -20)).toBeNull();
   });
 });

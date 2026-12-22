@@ -1,5 +1,5 @@
 // Every layer of Mine together, and laid out over the whole song (night plan, step 8). Pure.
-import { REBUILD_LANES, fillSlot, partFits, slotHint, slotState, type RebuildSection } from "@/lib/rebuild";
+import { REBUILD_LANES, fillSlot, partFits, sectionIndexAt, slotHint, slotState, type RebuildSection } from "@/lib/rebuild";
 import { legacyTrack } from "@/lib/studio-lanes";
 import { newId, type Doc } from "@/lib/timeline";
 import { fxRowOf, isFxPreset } from "./fx-synth";
@@ -38,17 +38,19 @@ function placeFx(doc: Doc, part: LibrarySound): Doc {
 }
 
 /** The built parts over the whole song: each in the sections where the map hears its layer. A slot that is
- *  already filled, or left empty on purpose, is never touched. */
+ *  already filled, or left empty on purpose, is never touched. `homeBar` is where the parts were built: they were
+ *  heard there, so that section and its siblings (Drop 1, Drop 2) get them whatever the map's estimate says. */
 // shortcut: one part per lane, so an open hat beside a closed one is saved but not laid out; add a lane if it's missed.
-export function layOut(doc: Doc, parts: LibrarySound[]): { doc: Doc; filled: number } {
+export function layOut(doc: Doc, parts: LibrarySound[], homeBar?: number): { doc: Doc; filled: number } {
   const before = doc.regions.length;
+  const kind = (name: string) => name.replace(/\s*\d+$/, ""), r = doc.rebuild, home = r && homeBar ? kind(r.sections[sectionIndexAt(r, homeBar)].name) : null;
   let out = doc;
   for (const part of parts) {
     if (isFxPreset(part.preset)) { out = placeFx(out, part); continue; }
     const lane = REBUILD_LANES.find((l) => l.type !== "pads" && partFits(part, l.id)) ?? REBUILD_LANES.find((l) => partFits(part, l.id));
     if (!lane) continue;
     (out.rebuild?.sections ?? []).forEach((sec, i) => {
-      if (wanted(sec, lane.id) && slotState(out, i, lane.id).state === "empty") out = fillSlot(out, i, lane.id, part) ?? out;
+      if ((kind(sec.name) === home || wanted(sec, lane.id)) && slotState(out, i, lane.id).state === "empty") out = fillSlot(out, i, lane.id, part) ?? out;
     });
   }
   return { doc: out, filled: out.regions.length - before };

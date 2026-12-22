@@ -12,7 +12,7 @@ import { notesForLoop } from "./pattern";
 import { bassPreset, isBuiltBass, synthParams, type Macros, type MakePresetId } from "./presets";
 import { renderBass, secondsPer16th, type MakeNote } from "./render";
 import { builtBassId, registerBuiltBass, type BuiltBass } from "./built-bass";
-import { buildFx, hearFx, type FxRecipe } from "./built-fx";
+import { fxFromSong, type FxRecipe } from "./built-fx";
 import { registerFx } from "./fx-synth";
 import { buildNotes } from "./built-note";
 import { buildPoly, type PolyRecipe } from "./built-poly";
@@ -378,8 +378,8 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
       // An effect heard where a row sits (its noise, under the chords) is built from its numbers.
       const barS = 16 * secondsPer16th(m.bpm), loopS = Math.min(m.loopBars * barS, m.fxL.length / m.rate);
       const built = Object.fromEntries((["impact", "down", "riser"] as FxRow[]).map((row) => {
-        const p = m.plan[row], at = row === "riser" ? Math.min(loopS, (p.atBar + p.bars) * barS) : p.atBar * barS, h = hearFx(m.fxL, m.fxR, m.rate, row, at, barS, loopS);
-        return [row, h ? buildFx(m.fxL, m.fxR, m.rate, row, row === "riser" ? at - h.bars * barS : at, h.bars * barS, h.bars, level.bed.rmsDb) : null];
+        const p = m.plan[row], at = row === "riser" ? Math.min(loopS, (p.atBar + p.bars) * barS) : p.atBar * barS;
+        return [row, fxFromSong(m.fxL, m.fxR, m.rate, row, at, barS, loopS, level.bed.rmsDb)];
       })) as Record<FxRow, FxRecipe | null>;
       // One sound can't be both the hit and the fall: a hit that is heard takes it.
       if (built.impact && built.down) built.down = null;

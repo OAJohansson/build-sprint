@@ -449,7 +449,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
   /** The first layer still being built works; the ones after it wait. */
   const stateAt = (i: number) => (states[i] === "working" && states.slice(0, i).includes("working") ? "waiting" as const : states[i]);
   const all = useAll({
-    tr, active: allOn, loop: ts?.loop ?? null, code, mapId: map.id,
+    tr, active: allOn, loop: ts?.loop ?? null, code, mapId: map.id, from: loopBarsNow?.from ?? null,
     loopKey: ts?.loop?.state === "memory" ? `${Math.round(ts.loop.startMs)}-${Math.round(ts.loop.endMs)}` : null,
     layers: [
       { id: "bass", name: "Bass", color: "#ef5b37", out: make.out, state: stateAt(0), note: bassState === "none" ? make.readError ?? "No bass notes heard here" : bassPreset(make.preset).name, save: async () => [await make.save()] },

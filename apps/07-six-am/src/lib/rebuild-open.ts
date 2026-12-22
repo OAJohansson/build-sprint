@@ -32,10 +32,10 @@ export async function openRebuild(client: Api, code: string, mapId: string): Pro
 }
 
 /** Lays saved parts out over the song's rebuild (made if there is none) and saves it; how many blocks went in, null with no map. */
-export async function layOutRebuild(code: string, mapId: string, parts: LibrarySound[]): Promise<number | null> {
+export async function layOutRebuild(code: string, mapId: string, parts: LibrarySound[], homeBar?: number): Promise<number | null> {
   const client = api(code), t = await openRebuild(client, code, mapId);
   if (!t) return null;
-  const { doc, filled } = layOut(t.doc, parts);
+  const { doc, filled } = layOut(t.doc, parts, homeBar);
   if (filled) await client.save(t.id, t.name, doc);
   return filled;
 }

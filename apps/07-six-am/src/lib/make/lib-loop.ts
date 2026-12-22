@@ -8,11 +8,12 @@ import { legacyTrack, type LaneType } from "@/lib/studio-lanes";
 import { inScale, pitchClass, type Scale } from "@/lib/synths/theory";
 import { DRUM_BARS, MAX_DRUM_NOTES, MAX_MELODY_NOTES, MELODY_BARS, parseChordMarks, parseNotes, type DrumBars, type LibPart, type LibrarySound } from "./library";
 import type { ChordMark } from "./chords-mine";
-import { clampFxMacros, fxPassBars, fxRowOf, isFxPreset, renderFxRow, FX_PRESETS, type FxMacros, type FxPresetId } from "./fx-synth";
+import { clampFxMacros, fxPassBars, fxPreset, fxRowOf, isBuiltFx, isFxPreset, registerFx, renderFxRow, type FxMacros, type FxPresetId } from "./fx-synth";
 import { builtPolyId, clampPolyMacros, isBuiltPoly, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, registerPoly, renderPolyRow, type MelodyPresetId, type PolyMacros } from "./poly-synth";
 import { parseBuilt, registerBuilt } from "./built";
 import { parseBuiltBass, registerBuiltBass, type BuiltBass } from "./built-bass";
 import { isBuiltId } from "./built-ids";
+import { parseFxRecipe, type FxRecipe } from "./built-fx";
 import { parsePoly, type PolyRecipe } from "./built-poly";
 import type { BuiltHit } from "./built-hit";
 import { clampDrumMacros, drumSoundName, isDrumSoundId, isKitId, laneRowOf, renderDrumRow, type DrumLaneRow, type DrumMacros, type DrumSoundId } from "./drum-synth";
@@ -45,7 +46,7 @@ export type DrumLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: DrumBars;
  *  `key` (moved to the track's key on play, as a bass); a pass of up to 16 bars (a progression). */
 export type MelodyLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: 1 | 2 | 4 | 8 | 16; pattern: { bars: 1 | 2 | 4 | 8 | 16; notes: MakeNote[]; chords?: ChordMark[]; built?: PolyRecipe }; preset: MelodyPresetId; macros: PolyMacros };
 /** Slice 3: one FX row, one event per pass, on the track's root; always on an FX lane. */
-export type FxLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: 1 | 2 | 4 | 8; pattern: { bars: 1 | 2 | 4 | 8; notes: MakeNote[] }; preset: FxPresetId; macros: FxMacros };
+export type FxLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: 1 | 2 | 4 | 8; pattern: { bars: 1 | 2 | 4 | 8; notes: MakeNote[]; built?: FxRecipe }; preset: FxPresetId; macros: FxMacros };
 export type LibLoop = BassLoop | DrumLoop | MelodyLoop | FxLoop;
 export const isFxLoop = (l: LibLoop): l is FxLoop => isFxPreset(l.preset);
 export const isDrumLoop = (l: LibLoop): l is DrumLoop => isDrumSoundId(l.preset);
@@ -80,7 +81,7 @@ export function editLibLoop(l: LibLoop, edit: { preset?: MakePresetId | DrumSoun
     const macros = clampFxMacros(preset, { ...l.macros, ...edit.macros });
     // The pass grows or shrinks with the event's length (a 4-bar riser needs a 4-bar block).
     const bars = fxPassBars(preset, macros);
-    return { ...l, preset, macros, bars, pattern: { bars, notes: l.pattern.notes.map((n) => ({ ...n, dur: bars * 16 })) } };
+    return { ...l, preset, macros, bars, pattern: { ...l.pattern, bars, notes: l.pattern.notes.map((n) => ({ ...n, dur: bars * 16 })) } };
   }
   if (isMelodyLoop(l)) {
     // A melody row stays on its row; its lane stays as dropped.
@@ -156,6 +157,7 @@ export function renderLibPass(l: LibLoop, track: { key: string; scale: Scale; bp
   if (isDrumLoop(l)) return renderDrumRow(l.preset, l.macros, l.pattern.notes, { bpm: track.bpm, steps, rate });
   // A melody row: its notes moved to the track's key (as a bass), at their steps and offsets, held as read.
   // An FX row: its event at its note's step (a riser ending at the pass's end), on the track's root.
+  if (isFxLoop(l) && l.pattern.built) registerFx(l.pattern.built);
   if (isFxLoop(l)) return renderFxRow(l.preset, l.macros, { bpm: track.bpm, steps, key: track.key, atStep: l.pattern.notes[0]?.step ?? 0, rate });
   if (isMelodyLoop(l)) { if (l.pattern.built) registerPoly(builtPolyId(melodyRowOf(l.preset), l.pattern.built), l.pattern.built); return renderPolyRow(l.preset, l.macros, notesInKey(l, track.key, track.scale), { bpm: track.bpm, steps, rate }); }
   const notes = notesForLoop({ bars: l.bars, notes: notesInKey(l, track.key, track.scale) }, steps, isBuiltBass(l.preset));
@@ -279,11 +281,13 @@ function parseFxLoop(o: Record<string, unknown>, pat: Record<string, unknown>): 
   if (!bars || !notes || (o.bars !== undefined && o.bars !== bars)) return null;
   if (typeof o.key !== "string" || pitchClass(o.key) === null || (o.scale !== "major" && o.scale !== "minor")) return null;
   if (typeof o.bpm !== "number" || !Number.isFinite(o.bpm) || o.bpm < 40 || o.bpm > 220) return null;
-  const preset = o.preset as FxPresetId, type = o.type as LaneType;
+  const preset = o.preset as FxPresetId, type = o.type as LaneType, built = parseFxRecipe(pat.built);
+  if (isBuiltFx(preset) && !built) return null;
+  if (built) registerFx(built);
   return {
-    id: o.id as string, source: "lib", name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : FX_PRESETS[preset].name,
+    id: o.id as string, source: "lib", name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : fxPreset(preset).name,
     bars, type, lane: legacyTrack(type), libId: typeof o.libId === "string" && o.libId.length <= 40 ? o.libId : null,
-    preset, macros: clampFxMacros(preset, (o.macros ?? {}) as Record<string, unknown>), pattern: { bars, notes },
+    preset, macros: clampFxMacros(preset, (o.macros ?? {}) as Record<string, unknown>), pattern: { bars, notes, ...(built ? { built } : {}) },
     key: o.key.trim(), scale: o.scale, bpm: o.bpm,
   };
 }

@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { LabTransport, LoopState } from "@/lib/lab/transport";
 import { MakeClient } from "@/lib/make/make-client";
 import type { FxMeasure } from "@/lib/make/fx-make";
-import { FX_KNOBS, FX_KNOB_SPECS, FX_NOUN, FX_PRESETS, FX_ROWS, FX_ROW_ABOUT, FX_ROW_DEFAULT, FX_ROW_NAMES, FX_TYPICAL, clampFxMacros, fxKnobWord, fxPassBars, fxPlan, fxRowOf, fxRowPresets, rootMidiOf, type FxKnobId, type FxMacros, type FxPlan, type FxPresetId, type FxRow } from "@/lib/make/fx-synth";
+import { FX_KNOBS, FX_KNOB_SPECS, FX_NOUN, fxPreset, FX_ROWS, FX_ROW_ABOUT, FX_ROW_DEFAULT, FX_ROW_NAMES, FX_TYPICAL, clampFxMacros, fxKnobWord, fxPassBars, fxPlan, fxRowOf, fxRowPresets, fxRecipe, isBuiltFx, registerFx, rootMidiOf, type FxKnobId, type FxMacros, type FxPlan, type FxPresetId, type FxRow } from "@/lib/make/fx-synth";
 import { isFxSound, saveAction, soundId, suggestFxName, suggestFxTags, type FxSound } from "@/lib/make/library";
 import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { Knob } from "@/components/ui/knob";
@@ -22,7 +22,7 @@ import s from "./lab.module.css";
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
 type ReadState = "idle" | "reading" | "ready" | "error";
 type Level = { rmsDb: number; lufs: number; blocks: number[] };
-type Read = { loopKey: string; measures: Record<FxRow, FxMeasure>; level: { bed: Level; noBed: Level }; samples: number; rate: number };
+type Read = { loopKey: string; /** The effects heard in the song, built from their numbers. */ built: Record<FxRow, FxPresetId | null>; measures: Record<FxRow, FxMeasure>; level: { bed: Level; noBed: Level }; samples: number; rate: number };
 type Sound = { preset: FxPresetId; macros: FxMacros };
 const fresh = (p: FxPresetId): Sound => ({ preset: p, macros: clampFxMacros(p, undefined) });
 const perRow = <T,>(f: (r: FxRow) => T) => Object.fromEntries(FX_ROWS.map((r) => [r, f(r)])) as Record<FxRow, T>;
@@ -71,10 +71,15 @@ export function useFx(o: FxOpts) {
     const fxL = mk(), fxR = mk(), mixL = mk(), mixR = mk();
     for (let i = 0; i < n; i++) { fxL[i] = ot.left[i] + vo.left[i]; fxR[i] = ot.right[i] + vo.right[i]; mixL[i] = fxL[i] + bs.left[i]; mixR[i] = fxR[i] + bs.right[i]; }
     setState({ loopKey: key, state: "reading" });
-    const plan0 = fxPlan(o.from, o.loopBars, o.sectionStarts, perRow((r) => FX_PRESETS[FX_ROW_DEFAULT[r]].macros));
+    const plan0 = fxPlan(o.from, o.loopBars, o.sectionStarts, perRow((r) => fxPreset(FX_ROW_DEFAULT[r]).macros));
     cl().fxRead({ fxL, fxR, mixL, mixR, drL: dr.left.slice(), drR: dr.right.slice(), rate: dr.rate, bpm: o.bpm, plan: plan0, loopBars: o.loopBars, fromBar: o.from }).then((res) => {
       console.info(`[make] fx measured in ${res.ms} ms: ${FX_ROWS.map((r) => `${r} ${res.measures[r].ticks ? "ticks" : "none"}`).join(", ")}; drop ${res.level.bed.lufs} LUFS`);
-      setReadS({ loopKey: key, measures: res.measures, level: res.level, samples: n, rate: dr.rate });
+      const built = perRow((r) => (res.built[r] ? registerFx(res.built[r]!) : null));
+      // An effect the song has starts as the one Six AM built from it.
+      setSounds((x) => perRow((r) => (built[r] ? fresh(built[r]!) : isBuiltFx(x[r].preset) ? fresh(FX_ROW_DEFAULT[r]) : x[r])));
+      const first = FX_ROWS.filter((r) => built[r]);
+      if (first.length) setOpen((r) => (built[r] ? r : first[0]));
+      setReadS({ loopKey: key, built, measures: res.measures, level: res.level, samples: n, rate: dr.rate });
       setState({ loopKey: key, state: "ready" });
     }, (e) => setState({ loopKey: key, state: "error", error: `Make couldn't measure the drop: ${e instanceof Error ? e.message : String(e)}` }));
   }, [o.bpm, o.from, o.loopBars, o.sectionStarts, tr]);
@@ -97,7 +102,7 @@ export function useFx(o: FxOpts) {
         mixL = new Float32Array(read.samples); mixR = new Float32Array(read.samples);
         parts.forEach((p, i) => { if (i === 0 && !bed) return; for (let j = 0; j < read.samples; j++) { mixL![j] += p!.left[j]; mixR![j] += p!.right[j]; } });
       }
-      cl().fxRender({ plan, sounds: perRow((r) => ({ ...sounds[r], on: true })), rootMidi: rootMidiOf(o.keyName || "A"), bpm: o.bpm, rate: read.rate, samples: read.samples, mixRmsDb: lv.rmsDb, blocksA: lv.blocks, mixL, mixR }).then(({ res, stale }) => {
+      cl().fxRender({ plan, sounds: perRow((r) => { const x = fxRecipe(sounds[r].preset); return { ...sounds[r], on: true, ...(x ? { levelDb: read.level.bed.rmsDb + x.level } : {}) }; }), built: FX_ROWS.flatMap((r) => fxRecipe(sounds[r].preset) ?? []), rootMidi: rootMidiOf(o.keyName || "A"), bpm: o.bpm, rate: read.rate, samples: read.samples, mixRmsDb: lv.rmsDb, blocksA: lv.blocks, mixL, mixR }).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== read.loopKey) return;
         tr.current?.setMine(res, "fx");
         setMine({ key: mineKeyNow, partsDb: res.partsDb, ms: res.ms });
@@ -119,6 +124,7 @@ export function useFx(o: FxOpts) {
   const tryTypical = (row: FxRow) => setSounds((x) => ({ ...x, [row]: { preset: FX_TYPICAL[row].preset, macros: clampFxMacros(FX_TYPICAL[row].preset, FX_TYPICAL[row].macros) } }));
   const setKnob = (row: FxRow, id: FxKnobId, v: number) => setSounds((x) => (x[row].macros[id] === v ? x : { ...x, [row]: { ...x[row], macros: { ...x[row].macros, [id]: v } } }));
   const loadSound = (x: FxSound) => {
+    if (x.pattern.built) registerFx(x.pattern.built);
     const row = fxRowOf(x.preset), snd = { preset: x.preset, macros: clampFxMacros(x.preset, x.macros) };
     setSounds((s0) => ({ ...s0, [row]: snd }));
     setNames((n) => ({ ...n, [row]: x.name }));
@@ -150,7 +156,7 @@ export function useFx(o: FxOpts) {
       const res = act.kind === "patch"
         ? await api.patchSound(act.id, { name: nm })
         : await api.addSound({
-          name: nm, part: "other", preset: snd.preset, macros: snd.macros, pattern: { bars, notes: [{ step: 0, midi: rootMidiOf(o.keyName), dur: bars * 16, vel: 1 }] },
+          name: nm, part: "other", preset: snd.preset, macros: snd.macros, pattern: { bars, notes: [{ step: 0, midi: rootMidiOf(o.keyName), dur: bars * 16, vel: 1 }], ...(fxRecipe(snd.preset) ? { built: fxRecipe(snd.preset)! } : {}) },
           key: o.keyName, scale, bpm: o.bpm, source: { title: o.title, url: o.url }, tags: suggestFxTags(snd.preset, o.keyName, scale, o.bpm, o.title, snd.macros),
         });
       setLast((l) => ({ ...l, [row]: { id: res.id, sound: id, name: res.name } }));
@@ -243,6 +249,7 @@ export function FxMiddle({ m, loop, from, playing, heardMs, onJump }: { m: FxMod
   const row = m.open, snd = m.sounds[row], ticks = m.ticks[row] ?? undefined, meas = m.measures?.[row];
   let line: React.ReactNode;
   if (!meas) line = null;
+  else if (isBuiltFx(snd.preset)) line = <>Six AM heard this in the song and built it. Compare A and B, then turn a knob if you hear a difference.<br /><span className={s.faintLine}>B plays yours on top of the song, which still has its own.</span></>;
   // FX-F3: nothing measured still leaves something to aim for: a typical start for a house drop.
   else if (!meas.ticks) line = <>Mentor: {cap(meas.heard)}, so no ticks. A house drop often uses {FX_TYPICAL[row].say}.{" "}
     <button className={s.textBtn} onClick={() => m.tryTypical(row)}>Try it</button><br /><span className={s.faintLine}>Then shape it by ear with A/B.</span></>;
@@ -262,7 +269,7 @@ export function FxMiddle({ m, loop, from, playing, heardMs, onJump }: { m: FxMod
             <div key={r} className={s.drRow} data-lit={lit ? "" : undefined}>
               <button className={s.drName} aria-pressed={lit} onClick={() => m.setOpen(r)}>{FX_ROW_NAMES[r]}</button>
               <div className={s.drTrack}><Shape row={r} place={m.plan?.[r] ?? null} bars={bars} lit={lit} /></div>
-              <div className={s.drSlot}>{!lit && <span className={s.drPreset}>{FX_PRESETS[m.sounds[r].preset].name}</span>}{m.savedRows[r] && <span className={s.drSaved}>saved</span>}</div>
+              <div className={s.drSlot}>{!lit && <span className={s.drPreset}>{fxPreset(m.sounds[r].preset).name}</span>}{m.savedRows[r] && <span className={s.drSaved}>saved</span>}</div>
             </div>
           );
         })}
@@ -303,16 +310,16 @@ function FxPreset({ m, row }: { m: FxModel; row: FxRow }) {
   const cur = m.sounds[row].preset, mine = m.mySounds.filter((x) => fxRowOf(x.preset) === row);
   return (
     <div className={s.preset} ref={box}>
-      <button className={s.drPresetName} aria-haspopup="menu" aria-expanded={openMenu} onClick={() => setOpenMenu(!openMenu)} aria-label={`Preset: ${FX_PRESETS[cur].name}. Change preset`}>
-        {FX_PRESETS[cur].name} <span aria-hidden>▾</span>
+      <button className={s.drPresetName} aria-haspopup="menu" aria-expanded={openMenu} onClick={() => setOpenMenu(!openMenu)} aria-label={`Preset: ${fxPreset(cur).name}. Change preset`}>
+        {fxPreset(cur).name} <span aria-hidden>▾</span>
       </button>
       {openMenu && (
         <div className={s.menu} role="menu" aria-label={`${FX_ROW_NAMES[row]} presets`}>
-          {fxRowPresets(row).map((id) => (
+          {[...(m.read?.built[row] ? [m.read.built[row]!] : []), ...fxRowPresets(row)].map((id) => (
             <button key={id} role="menuitemradio" aria-checked={id === cur} className={s.menuItem} onClick={() => { setOpenMenu(false); m.setPreset(row, id); }}>
               <span className={s.menuCheck} aria-hidden>{id === cur ? "✓" : ""}</span>
-              <span>{FX_PRESETS[id].name}</span>
-              <small>{FX_PRESETS[id].tags.join(" · ")}</small>
+              <span>{fxPreset(id).name}</span>
+              <small>{fxPreset(id).tags.join(" · ")}</small>
             </button>
           ))}
           {mine.length > 0 && (
@@ -324,7 +331,7 @@ function FxPreset({ m, row }: { m: FxModel; row: FxRow }) {
                   <button key={x.id} role="menuitem" className={s.menuItem} onClick={() => { setOpenMenu(false); m.loadSound(x); }}>
                     <span className={s.menuCheck} aria-hidden />
                     <span className={s.menuName}>{x.name}</span>
-                    <small>{FX_PRESETS[x.preset].name}</small>
+                    <small>{fxPreset(x.preset).name}</small>
                   </button>
                 ))}
               </div>

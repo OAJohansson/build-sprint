@@ -6,7 +6,7 @@
 // track's key on play, L197).
 import { ChevronDown, X } from "lucide-react";
 import { editLibLoop, isDrumLoop, isFxLoop, isMelodyLoop, type BassLoop, type DrumLoop, type FxLoop, type LibLoop, type MelodyLoop } from "@/lib/make/lib-loop";
-import { FX_KNOBS, FX_KNOB_SPECS, FX_PRESETS, clampFxMacros, fxKnobWord, fxRowOf, fxRowPresets, type FxPresetId } from "@/lib/make/fx-synth";
+import { FX_KNOBS, FX_KNOB_SPECS, fxPreset, clampFxMacros, fxKnobWord, fxRowOf, fxRowPresets, registerFx, type FxPresetId } from "@/lib/make/fx-synth";
 import { builtPolyId, POLY_KNOBS, POLY_KNOB_SPECS, clampPolyMacros, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, type MelodyPresetId } from "@/lib/make/poly-synth";
 import { DRUM_PRESETS, ROW_PRESETS, clampDrumMacros, drumKnobDetail, drumKnobSpec, drumKnobWord, drumSoundAbout, drumSoundName, isDrumPreset, kitRowOf, knobsOf, laneRowOf, type DrumSoundId } from "@/lib/make/drum-synth";
 import { builtIdFor } from "@/lib/make/built";
@@ -47,11 +47,12 @@ function FxDrawer({ t, sound, color, onClose }: { t: Timeline; sound: FxLoop; co
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as FxPresetId }))} aria-label="Preset">
-              {fxRowPresets(row).map((id) => <option key={id} value={id}>{FX_PRESETS[id].name}</option>)}
+              {sound.pattern.built && <optgroup label="From the song"><option value={registerFx(sound.pattern.built)}>{fxPreset(registerFx(sound.pattern.built)).name}</option></optgroup>}
+              {fxRowPresets(row).map((id) => <option key={id} value={id}>{fxPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />
           </label>
-          <p className={s.dim}>{FX_PRESETS[sound.preset].about}</p>
+          <p className={s.dim}>{fxPreset(sound.preset).about}</p>
           <p className={s.dim}>{sound.name}: plays on the track&apos;s root and tempo.</p>
         </section>
         <section className={s.shape} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 4 }}>

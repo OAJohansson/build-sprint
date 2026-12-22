@@ -6,7 +6,7 @@
 import { pitchClass, type Scale } from "@/lib/synths/theory";
 import { bassPreset, clampMacros, isBassPreset, isBuiltBass, macroWord, type Macros, type MakePresetId } from "./presets";
 import type { MakeNote } from "./render";
-import { FX_KNOBS, FX_NOUN, FX_PRESETS, clampFxMacros, fxLengthWord, fxRowOf, isFxPreset, type FxKnobId, type FxMacros, type FxPresetId } from "./fx-synth";
+import { FX_KNOBS, FX_NOUN, clampFxMacros, fxPreset, isBuiltFx, registerFx, fxLengthWord, fxRowOf, isFxPreset, type FxKnobId, type FxMacros, type FxPresetId, type StaticFxId } from "./fx-synth";
 import { POLY_KNOBS, clampPolyMacros, isBuiltPoly, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, registerPoly, type MelodyPresetId, type PolyKnobId, type PolyMacros } from "./poly-synth";
 import { normalChord, type ChordMark, type Hit } from "./chords-mine";
 import { clampDrumMacros, drumSoundName, drumSoundTags, isDrumPreset, isDrumSoundId, kitRowOf, knobsOf, laneRowOf, rowOf, type DrumKnobId, type DrumMacros, type DrumPresetId, type DrumSoundId } from "./drum-synth";
@@ -14,6 +14,7 @@ import { kitSound } from "./kit-drum";
 import { parseBuilt } from "./built";
 import { parseBuiltBass, type BuiltBass } from "./built-bass";
 import { isBuiltId } from "./built-ids";
+import { parseFxRecipe, type FxRecipe } from "./built-fx";
 import { parsePoly, type PolyRecipe } from "./built-poly";
 import type { BuiltHit } from "./built-hit";
 
@@ -50,7 +51,7 @@ export const MAX_DRUM_NOTES = 256;
 export type MelodySound = Omit<SoundBase, "pattern"> & { part: "other"; preset: MelodyPresetId; macros: PolyMacros; pattern: { bars: 1 | 2 | 4 | 8 | 16; notes: MakeNote[]; chords?: ChordMark[]; /** A built sound's recipe: numbers only (built-poly.ts). */ built?: PolyRecipe } };
 /** Phase 5 slice 3: one FX row (part "other"; the preset says which: fx-impact-…, fx-down-…, fx-riser-…),
  *  one event per pass (its note carries the step it starts on and the key's root). */
-export type FxSound = Omit<SoundBase, "pattern"> & { part: "other"; preset: FxPresetId; macros: FxMacros; pattern: { bars: 1 | 2 | 4 | 8; notes: MakeNote[] } };
+export type FxSound = Omit<SoundBase, "pattern"> & { part: "other"; preset: FxPresetId; macros: FxMacros; pattern: { bars: 1 | 2 | 4 | 8; notes: MakeNote[]; /** A built effect's recipe: numbers only (built-fx.ts). */ built?: FxRecipe } };
 export type LibrarySound = BassSound | DrumSound | MelodySound | FxSound;
 type DistOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type NewSound = DistOmit<LibrarySound, "id" | "createdAt" | "updatedAt">;
@@ -252,15 +253,18 @@ function parseFxSound(r: Record<string, unknown>, preset: FxPresetId): NewSound 
   const bars = ([1, 2, 4, 8] as const).find((b) => b === pat.bars) ?? null;
   const notes = bars ? parseNotes(pat.notes, bars, 4) : null;
   if (r.part !== "other" || !scale || !key || bpm === null || !bars || !notes) return null;
+  const built = isBuiltFx(preset) ? parseFxRecipe(pat.built) : null;
+  if (isBuiltFx(preset) && !built) return null; // a built sound is nothing without its recipe
+  if (built) registerFx(built);
   const source = sourceOf(r.source as Record<string, unknown> | null | undefined);
   const macros = clampFxMacros(preset, (r.macros ?? {}) as Record<string, unknown>);
   const name = cleanName(r.name) || suggestFxName(preset, macros, source?.title);
   const tags = normalizeTags(Array.isArray(r.tags) ? r.tags : suggestFxTags(preset, key, scale, bpm, source?.title, macros));
-  return { name, part: "other", preset, macros, pattern: { bars, notes }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
+  return { name, part: "other", preset, macros, pattern: { bars, notes, ...(built ? { built } : {}) }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
 }
 
 /** FX names, preset first: "Sub drop", "Dark fall", "Bright noise riser", then a knob word (T132). */
-const FX_NAME: Record<FxPresetId, string> = {
+const FX_NAME: Record<StaticFxId, string> = {
   "fx-impact-big": "Big hit", "fx-impact-subdrop": "Sub drop", "fx-impact-crash": "Crash hit", "fx-down-dark": "Dark fall", "fx-down-noise": "Noise fall",
   "fx-riser-noise": "Bright noise riser", "fx-riser-revcrash": "Reverse crash", "fx-riser-synth": "Synth riser",
 };
@@ -271,13 +275,13 @@ export function fxWord(preset: FxPresetId, m: FxMacros): string | null {
   return far && Math.abs(far.d) >= NAME_MOVE ? FX_KNOB_WORD[far.id][far.d > 0 ? 0 : 1] : null;
 }
 export function suggestFxName(preset: FxPresetId, m: FxMacros, songTitle?: string | null): string {
-  const w = fxWord(preset, m), base = w ? `${FX_NAME[preset]}, ${w}` : FX_NAME[preset];
+  const nameOf = isBuiltFx(preset) ? fxPreset(preset).name : FX_NAME[preset as StaticFxId], w = fxWord(preset, m), base = w ? `${nameOf}, ${w}` : nameOf;
   const s = songTitle ? shortTitle(songTitle) : "";
   return (s ? `${base}, from ${s}` : base).slice(0, MAX_NAME);
 }
 export function suggestFxTags(preset: FxPresetId, key: string, scale: Scale, bpm: number, songTitle?: string | null, m?: FxMacros): string[] {
   // FX-F4: the length as the knob shows it ("2.6 bars"), not the block's rounded-up pass.
-  return normalizeTags(["fx", FX_NOUN[fxRowOf(preset)], ...FX_PRESETS[preset].tags, (m && fxWord(preset, m)) ?? "", fxLengthWord(preset, m ?? {}), `${key} ${scale}`, `${Math.round(bpm)} bpm`, songTitle ? shortTitle(songTitle) : ""]);
+  return normalizeTags(["fx", FX_NOUN[fxRowOf(preset)], ...fxPreset(preset).tags, (m && fxWord(preset, m)) ?? "", fxLengthWord(preset, m ?? {}), `${key} ${scale}`, `${Math.round(bpm)} bpm`, songTitle ? shortTitle(songTitle) : ""]);
 }
 
 /** A melody sound's name, preset first: "Stab chords", "Pluck lead", then a knob word (as drums, T132). */
@@ -364,7 +368,7 @@ export function parseSoundPatch(raw: unknown, current: Pick<LibrarySound, "prese
   if (Array.isArray(r.tags)) out.tags = normalizeTags(r.tags);
   if (isFxPreset(current.preset)) {
     const row = fxRowOf(current.preset);
-    const preset = isFxPreset(r.preset) && fxRowOf(r.preset) === row ? r.preset : null;
+    const preset = isFxPreset(r.preset) && fxRowOf(r.preset) === row && (!isBuiltFx(r.preset) || r.preset === current.preset) ? r.preset : null;
     if (preset) out.preset = preset;
     if (r.macros && typeof r.macros === "object") out.macros = clampFxMacros(preset ?? current.preset, r.macros as Record<string, unknown>);
     return out;

@@ -11,7 +11,7 @@ import type { TrackMap } from "@/lib/map/types";
 import { midiName, pitchClass, usesFlats } from "@/lib/synths/theory";
 import { drumKnobSpec, drumKnobWord, drumSoundAbout, drumSoundName, drumSoundRowName, isDrumPreset, isDrumSoundId, knobsOf, type DrumKnobId, type DrumSoundId } from "@/lib/make/drum-synth";
 import { MELODY_ROW_NAMES, POLY_KNOBS, POLY_KNOB_SPECS, isMelodyPreset, melodyPreset, melodyRowOf, polyKnobWord, type MelodyPresetId, type PolyKnobId } from "@/lib/make/poly-synth";
-import { FX_KNOBS, FX_KNOB_SPECS, FX_PRESETS, FX_ROW_NAMES, fxKnobWord, fxRowOf, isFxPreset, type FxKnobId, type FxPresetId } from "@/lib/make/fx-synth";
+import { FX_KNOBS, FX_KNOB_SPECS, fxPreset, FX_ROW_NAMES, fxKnobWord, fxRowOf, isFxPreset, type FxKnobId, type FxPresetId } from "@/lib/make/fx-synth";
 import { MACRO_IDS, MACRO_SPECS, bassPreset, isBassPreset, clampMacros, macroWord, type Macros, type MakePresetId } from "@/lib/make/presets";
 import type { MentorAnswer } from "./answer";
 import { chordFacts, chordFactsLines } from "./chord-facts";
@@ -354,7 +354,7 @@ function makeRowLines(r: LabMakeRow): string[] {
     word = (id, v) => polyKnobWord(r.preset as MelodyPresetId, id as PolyKnobId, v); label = (id) => POLY_KNOB_SPECS[id as PolyKnobId].name;
     what = "their own chords and lead on Six AM's poly synth, the original's notes copied, comparing A (the original melody part) and B (theirs) at the same loudness";
   } else if (r.family === "fx" && isFxPreset(r.preset)) {
-    row = FX_ROW_NAMES[fxRowOf(r.preset)]; name = FX_PRESETS[r.preset].name; about = FX_PRESETS[r.preset].about;
+    row = FX_ROW_NAMES[fxRowOf(r.preset)]; name = fxPreset(r.preset).name; about = fxPreset(r.preset).about;
     word = (id, v) => fxKnobWord(r.preset as FxPresetId, id as FxKnobId, v); label = (id) => FX_KNOB_SPECS[id as FxKnobId].name;
     what = "their own FX timed to the section (a hit on the drop's first beat, a fall after it, a riser into the next section), comparing A (the drop as is) and B (with their FX) at the same loudness; there's no closeness score for FX";
   } else return [];

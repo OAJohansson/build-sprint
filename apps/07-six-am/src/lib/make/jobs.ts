@@ -12,6 +12,8 @@ import { notesForLoop } from "./pattern";
 import { bassPreset, isBuiltBass, synthParams, type Macros, type MakePresetId } from "./presets";
 import { renderBass, secondsPer16th, type MakeNote } from "./render";
 import { builtBassId, registerBuiltBass, type BuiltBass } from "./built-bass";
+import { buildFx, hearFx, type FxRecipe } from "./built-fx";
+import { registerFx } from "./fx-synth";
 import { buildNotes } from "./built-note";
 import { buildPoly, type PolyRecipe } from "./built-poly";
 import { heardFrames, loopDistance } from "./heard";
@@ -63,7 +65,7 @@ export type MakeRequest = (
   | { type: "lead-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; key?: { key: string; scale: Scale }; chords: ChordsReading }
   // Phase 5 slice 3, FX: measure the drop (its FX-carrying parts, its loudness), render Mine's FX.
   | { type: "fx-read"; id: number; fxL: Float32Array; fxR: Float32Array; mixL: Float32Array; mixR: Float32Array; drL: Float32Array; drR: Float32Array; rate: number; bpm: number; plan: FxPlan; loopBars: number; fromBar?: number }
-  | { type: "fx-render"; id: number; plan: FxPlan; sounds: Record<FxRow, FxRowSound>; rootMidi: number; bpm: number; rate: number; samples: number; mixRmsDb: number; blocksA: number[]; mixL?: Float32Array; mixR?: Float32Array }) & WithSamples;
+  | { type: "fx-render"; id: number; plan: FxPlan; sounds: Record<FxRow, FxRowSound>; built?: FxRecipe[]; rootMidi: number; bpm: number; rate: number; samples: number; mixRmsDb: number; blocksA: number[]; mixL?: Float32Array; mixR?: Float32Array }) & WithSamples;
 
 export type MakeResponse =
   | { type: "read"; id: number; reading: PartReading | null; levelDb: number; lufs: number; active: boolean[]; ms: number }
@@ -82,7 +84,7 @@ export type MakeResponse =
   | { type: "melody-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; /** The whole of Mine against the original (heard.ts). */ distance?: number | null; ms: number }
   | { type: "melody-build"; id: number; built: Record<MelodyRow, PolyRecipe | null>; vels: Record<MelodyRow, number[]>; heard: Float32Array[]; distance: number | null; library: { kind: StaticKind; macros: Record<MelodyRow, PolyMacros | null>; distance: number }[]; ms: number }
   | { type: "melody-suggest"; id: number; suggestion: MelodySuggestion; ms: number }
-  | { type: "fx-read"; id: number; measures: Record<FxRow, FxMeasure>; level: { bed: { rmsDb: number; lufs: number; blocks: number[] }; noBed: { rmsDb: number; lufs: number; blocks: number[] } }; ms: number }
+  | { type: "fx-read"; id: number; measures: Record<FxRow, FxMeasure>; /** The effects heard in the song, as numbers to build them from. */ built: Record<FxRow, FxRecipe | null>; level: { bed: { rmsDb: number; lufs: number; blocks: number[] }; noBed: { rmsDb: number; lufs: number; blocks: number[] } }; ms: number }
   | { type: "fx-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; partsDb: number; ms: number }
   | { type: "error"; id: number; message: string };
 
@@ -360,10 +362,19 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
       // Numbers only: the level, the loudness, and its 400 ms block energies (for B's loudness with FX on top).
       const lv = (l: Float32Array, r: Float32Array) => ({ rmsDb: Math.round(rmsDb({ left: l, right: r, rate: m.rate }) * 100) / 100, lufs: Math.round(lufs({ left: l, right: r, rate: m.rate }) * 100) / 100, blocks: kBlocks({ left: l, right: r, rate: m.rate }) });
       const level = { bed: lv(bl, br), noBed: lv(m.mixL, m.mixR) };
+      // An effect heard where a row sits (its noise, under the chords) is built from its numbers.
+      const barS = 16 * secondsPer16th(m.bpm), loopS = Math.min(m.loopBars * barS, m.fxL.length / m.rate);
+      const built = Object.fromEntries((["impact", "down", "riser"] as FxRow[]).map((row) => {
+        const p = m.plan[row], at = row === "riser" ? Math.min(loopS, (p.atBar + p.bars) * barS) : p.atBar * barS, h = hearFx(m.fxL, m.fxR, m.rate, row, at, barS, loopS);
+        return [row, h ? buildFx(m.fxL, m.fxR, m.rate, row, row === "riser" ? at - h.bars * barS : at, h.bars * barS, h.bars, level.bed.rmsDb) : null];
+      })) as Record<FxRow, FxRecipe | null>;
+      // One sound can't be both the hit and the fall: a hit that is heard takes it.
+      if (built.impact && built.down) built.down = null;
       for (const x of [m.fxL, m.fxR, m.mixL, m.mixR, m.drL, m.drR, bl, br]) x.fill(0); // the copies of the original are dropped here (C2)
-      return { res: { type: "fx-read", id: m.id, measures, level, ms: ms() }, transfer: [] };
+      return { res: { type: "fx-read", id: m.id, measures, built, level, ms: ms() }, transfer: [] };
     }
     if (m.type === "fx-render") {
+      for (const r of m.built ?? []) registerFx(r);
       const r = renderFxMine(m.plan, m.sounds, { rootMidi: m.rootMidi, bpm: m.bpm, rate: m.rate, samples: m.samples, mixRmsDb: m.mixRmsDb, blocksA: m.blocksA, mix: m.mixL && m.mixR ? { left: m.mixL, right: m.mixR } : undefined });
       m.mixL?.fill(0); m.mixR?.fill(0); // the copy of the parts heard under B is dropped here (C2)
       const left = r.left as Float32Array<ArrayBuffer>, right = r.right as Float32Array<ArrayBuffer>;

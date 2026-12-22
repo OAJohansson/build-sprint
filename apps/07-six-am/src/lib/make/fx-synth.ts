@@ -5,6 +5,8 @@
 // Make's worker, the Studio and the tests; noise is seeded, so a sound renders the same every time.
 import { midiToHz, pitchClass } from "@/lib/synths/theory";
 import { secondsPer16th, type Rendered } from "./render";
+import { renderBuiltFx, type FxRecipe } from "./built-fx";
+import { hash8 } from "./built-ids";
 import { WIDTH_WORDS, ladder } from "./drum-synth";
 
 export type FxRow = "impact" | "down" | "riser";
@@ -19,7 +21,7 @@ export const FX_TYPICAL: Record<FxRow, { preset: FxPresetId; macros: FxMacros; s
   riser: { preset: "fx-riser-noise", macros: { rise: 0.5, tone: 0.7, width: 0.5 }, say: "a Bright noise riser over the last 2 bars" },
 };
 /** FX-F4: an event's length as the knob shows it ("2.6 bars"), for tags and labels. */
-export const fxLengthWord = (id: FxPresetId, m: FxMacros) => { const r = FX_PRESETS[id].row, k = r === "impact" ? "tail" : r === "down" ? "length" : "rise"; return fxKnobWord(id, k, clampFxMacros(id, m)[k] ?? 0.5).split(" · ")[0]; };
+export const fxLengthWord = (id: FxPresetId, m: FxMacros) => { const r = fxPreset(id).row, k = r === "impact" ? "tail" : r === "down" ? "length" : "rise"; return fxKnobWord(id, k, clampFxMacros(id, m)[k] ?? 0.5).split(" · ")[0]; };
 
 /** What the save button and names call a row's sound. */
 export const FX_NOUN: Record<FxRow, string> = { impact: "impact", down: "downlifter", riser: "riser" };
@@ -28,9 +30,11 @@ export type FxKnobId = "size" | "tone" | "tail" | "drop" | "length" | "rise" | "
 export const FX_KNOBS: Record<FxRow, FxKnobId[]> = { impact: ["size", "tone", "tail"], down: ["drop", "tone", "length"], riser: ["rise", "tone", "width"] };
 export type FxMacros = Partial<Record<FxKnobId, number>>;
 
-export type FxPresetId = "fx-impact-big" | "fx-impact-subdrop" | "fx-impact-crash" | "fx-down-dark" | "fx-down-noise" | "fx-riser-noise" | "fx-riser-revcrash" | "fx-riser-synth";
+export type StaticFxId = "fx-impact-big" | "fx-impact-subdrop" | "fx-impact-crash" | "fx-down-dark" | "fx-down-noise" | "fx-riser-noise" | "fx-riser-revcrash" | "fx-riser-synth";
+/** 23 Dec: an effect built from the song (built-fx.ts); the hash finds its recipe again. */
+export type FxPresetId = StaticFxId | `fx-${FxRow}-built${string}`;
 type FxPreset = { id: FxPresetId; row: FxRow; name: string; tags: string[]; about: string; macros: FxMacros; gainDb: number };
-export const FX_PRESETS: Record<FxPresetId, FxPreset> = {
+export const FX_PRESETS: Record<StaticFxId, FxPreset> = {
   "fx-impact-big": { id: "fx-impact-big", row: "impact", name: "Big hit", tags: ["impact", "hit"], about: "A wide hit on the drop's first beat: a burst of noise, a low thump and a room that rings out.", macros: { size: 0.7, tone: 0.5, tail: 0.5 }, gainDb: -6 },
   "fx-impact-subdrop": { id: "fx-impact-subdrop", row: "impact", name: "Sub drop", tags: ["impact", "sub drop"], about: "A low boom that falls in pitch under the drop's first beat, landing on the track's root.", macros: { size: 0.7, tone: 0.4, tail: 0.6 }, gainDb: -4 },
   "fx-impact-crash": { id: "fx-impact-crash", row: "impact", name: "Crash", tags: ["impact", "crash"], about: "A crash cymbal on the drop's first beat: bright metal that rings and fades.", macros: { size: 0.5, tone: 0.65, tail: 0.55 }, gainDb: -10 },
@@ -40,15 +44,29 @@ export const FX_PRESETS: Record<FxPresetId, FxPreset> = {
   "fx-riser-revcrash": { id: "fx-riser-revcrash", row: "riser", name: "Reverse crash", tags: ["riser", "reverse crash"], about: "A crash cymbal played backwards: a swell that sucks into the next beat, the organic riser.", macros: { rise: 0.35, tone: 0.6, width: 0.4 }, gainDb: -10 },
   "fx-riser-synth": { id: "fx-riser-synth", row: "riser", name: "Synth riser", tags: ["riser", "synth"], about: "A sawtooth rising an octave from the track's root, its filter opening into the next section.", macros: { rise: 0.5, tone: 0.5, width: 0.4 }, gainDb: -16 },
 };
-export const FX_PRESET_IDS = Object.keys(FX_PRESETS) as FxPresetId[];
-export const fxRowPresets = (row: FxRow) => FX_PRESET_IDS.filter((id) => FX_PRESETS[id].row === row);
+export const FX_PRESET_IDS = Object.keys(FX_PRESETS) as StaticFxId[];
+const BUILT_FX = /^fx-(impact|down|riser)-built[0-9a-f]{8}$/;
+export const isBuiltFx = (v: unknown): v is FxPresetId => typeof v === "string" && BUILT_FX.test(v);
+const recipes = new Map<string, FxRecipe>();
+export const fxRecipe = (id: string): FxRecipe | null => recipes.get(id) ?? null;
+/** Makes a built effect known here; its id. */
+export const registerFx = (r: FxRecipe): FxPresetId => { const id = `fx-${r.row}-built${hash8(r)}` as FxPresetId; recipes.set(id, r); return id; };
+const barsKnob = (bars: number) => Math.min(1, Math.max(0, (Math.log2(Math.max(0.5, bars)) + 1) / 4));
+/** Any FX preset: one of the eight, or a built one, which starts as measured. */
+export function fxPreset(id: FxPresetId): FxPreset {
+  if (!isBuiltFx(id)) return FX_PRESETS[id as StaticFxId];
+  const row = BUILT_FX.exec(id)![1] as FxRow, r = fxRecipe(id), len = barsKnob(r?.bars ?? 2);
+  return { id, row, name: { impact: "Built hit", down: "Built fall", riser: "Built riser" }[row], tags: ["built"], about: "Six AM measured this effect in the song and built its own version: no recording of the original is in it.", gainDb: 0,
+    macros: row === "impact" ? { size: 0.5, tone: 0.5, tail: len } : row === "down" ? { drop: 0.5, tone: 0.5, length: len } : { rise: len, tone: 0.5, width: r?.width ?? 0.3 } };
+}
+export const fxRowPresets = (row: FxRow): FxPresetId[] => FX_PRESET_IDS.filter((id) => FX_PRESETS[id].row === row);
 export const FX_ROW_DEFAULT: Record<FxRow, FxPresetId> = { impact: "fx-impact-subdrop", down: "fx-down-dark", riser: "fx-riser-noise" };
-export const isFxPreset = (v: unknown): v is FxPresetId => typeof v === "string" && Object.prototype.hasOwnProperty.call(FX_PRESETS, v);
-export const fxRowOf = (id: FxPresetId): FxRow => FX_PRESETS[id].row;
+export const isFxPreset = (v: unknown): v is FxPresetId => typeof v === "string" && (Object.prototype.hasOwnProperty.call(FX_PRESETS, v) || isBuiltFx(v));
+export const fxRowOf = (id: FxPresetId): FxRow => fxPreset(id).row;
 
 const clamp01 = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : null);
 export function clampFxMacros(id: FxPresetId, v: Partial<Record<string, unknown>> | undefined): Required<Pick<FxMacros, FxKnobId>> & FxMacros {
-  const p = FX_PRESETS[id], out: FxMacros = {};
+  const p = fxPreset(id), out: FxMacros = {};
   for (const k of FX_KNOBS[p.row]) out[k] = clamp01(v?.[k]) ?? p.macros[k] ?? 0.5;
   return out as Required<Pick<FxMacros, FxKnobId>> & FxMacros;
 }
@@ -74,7 +92,8 @@ export const FX_KNOB_SPECS: Record<FxKnobId, { name: string; explain: string }> 
 
 /** The word under an FX knob, fine enough that a drag shows a change. */
 export function fxKnobWord(id: FxPresetId, k: FxKnobId, v: number): string {
-  void id;
+  // A built effect's knobs start in the middle: as the song has it.
+  if (isBuiltFx(id) && Math.abs(v - 0.5) < 0.02 && (k === "size" || k === "tone" || k === "drop")) return "as in the song";
   // C4: a real unit where there is one (bars, octaves), else words in ten steps; never a bare number.
   switch (k) {
     case "size": return ladder(v, ["tiny", "small", "modest", "medium", "solid", "large", "big", "huge", "massive", "wall of sound"]);
@@ -138,10 +157,11 @@ const METAL = [205.3, 304.4, 369.6, 522.7, 540, 800].map((f) => f * 2.4);
  * Seeded per preset, so it renders the same every time.
  */
 export function renderFxEvent(id: FxPresetId, macros: FxMacros, lenS: number, rootMidi: number, rate: number): [Float32Array, Float32Array] {
-  const m = clampFxMacros(id, macros), p = FX_PRESETS[id];
+  const m = clampFxMacros(id, macros), p = fxPreset(id), made = fxRecipe(id);
+  if (made) return renderBuiltFx(made, lenS, rate, { tilt: ((m.tone ?? 0.5) - 0.5) * 2, low: ((m.size ?? 0.5) - 0.5) * 2, fall: made.row === "down" ? ((m.drop ?? 0.5) - 0.5) * 3 : 0, width: m.width });
   const n = Math.max(1, Math.round(lenS * rate));
   const L = new Float32Array(n), R = new Float32Array(n);
-  const rnd = noise(0x5eed + FX_PRESET_IDS.indexOf(id) * 977), rnd2 = noise(0xbeef + FX_PRESET_IDS.indexOf(id) * 131);
+  const rnd = noise(0x5eed + FX_PRESET_IDS.indexOf(id as StaticFxId) * 977), rnd2 = noise(0xbeef + FX_PRESET_IDS.indexOf(id as StaticFxId) * 131);
   const fL = svf(), fR = svf(), f2 = svf();
   const g = Math.pow(10, p.gainDb / 20), tone = m.tone ?? 0.5;
   let ph = 0, ph2 = 0;

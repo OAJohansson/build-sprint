@@ -8,6 +8,7 @@
 // being built.
 import { useEffect, useRef, type RefObject } from "react";
 import { FIELD_IDS, getField, type FieldId } from "@/lib/content";
+import { useRecallDue } from "@/lib/use-thread";
 import type { Nav } from "./meander";
 
 const SHELVES: { name: string; items: (FieldId | string)[] }[] = [
@@ -35,17 +36,13 @@ export function TopicButton({ name, open, onClick }: { name: string; open: boole
   );
 }
 
-/**
- * Your thread's way in. The hook for the Your thread workstream (L67, L70 onwards): today it opens the thread view
- * as it is; replace what `onOpen` does and the two lines of copy here when the new design is approved.
- */
-// shortcut: one entry, but it opens the current topic's thread (each topic keeps its own today), so the copy names
-// the topic (F3); the Your thread design (L70+) decides the cross-topic model and this copy with it.
-function YourThreadEntry({ topic, onOpen }: { topic: string; onOpen: () => void }) {
+/** Your thread's way in: one entry across every topic, with how many questions are waiting today (L76). */
+function YourThreadEntry({ onOpen }: { onOpen: () => void }) {
+  const n = useRecallDue();
   return (
     <button type="button" className="smthread" onClick={onOpen}>
-      <b>Your thread</b>
-      <em>Everything you&apos;ve explored in {topic}</em>
+      <b>Your thread{n > 0 && <span className="smdue"><i aria-hidden="true" />{n} to recall</span>}</b>
+      <em>Everything you&apos;ve explored</em>
     </button>
   );
 }
@@ -90,7 +87,7 @@ export function SideMenu({ nav, open, onClose, returnTo }: { nav: Nav; open: boo
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
           </button>
         </div>
-        <YourThreadEntry topic={nav.field.words.field.toLowerCase()} onOpen={thread} />
+        <YourThreadEntry onOpen={thread} />
         {SHELVES.map((s) => (
           <section key={s.name} className="smshelf" aria-label={s.name}>
             <h3>{s.name}</h3>

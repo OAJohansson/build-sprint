@@ -99,6 +99,8 @@ export type Link = {
   /** The same gloss as read from the older school ("from"); when missing, `label` is used from both ends. */
   labelFromOlder?: string;
   reason?: string;
+  /** An influence, not a root (L171): drawn on the card as usual, but recall never asks it as "grew out of". */
+  notRoot?: boolean;
   sources: Source[];
   sample?: boolean;
 };
@@ -407,8 +409,9 @@ export function ledeOf(s: School): string {
  * Western schools have none, since the field was all Western until now. */
 export const traditionOf = (s: School): string => s.traditionTag ?? "";
 
-/** A sentence ends at . ! or ? followed by a space and a capital, opening quote or bracket. */
-const SENTENCE_END = /(?<=[.!?])\s+(?=['"‘“(]?[A-Z])/;
+/** A sentence ends at . ! or ? followed by a space and a capital, opening quote or bracket; not after an initial or a
+ * short title ("B. B. King", "Thomas A. Dorsey", "G. E. Moore", "a St. Louis", "Dr. Dre"). */
+const SENTENCE_END = /(?<!(?:^|[\s.(‘“'"])(?:[A-Z]|St|Dr|Mr|Mrs|Ms|Jr|Sr|Mt)\.)(?<=[.!?])\s+(?=['"‘“(]?[A-Z])/;
 export const firstSentence = (text: string) => text.trim().split(SENTENCE_END)[0] ?? "";
 
 /** "Kierkegaard, Sartre and Beauvoir". */

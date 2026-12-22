@@ -34,7 +34,21 @@
 | Timeline hover links: calmer or different (#45) | They look messy | Next phase |
 | A proper menu (#46) | Room for fields, settings, about | Next phase |
 
-## Next phase: a globe you spin (owner idea, 28 Nov)
+## Next iteration (from the 22 Dec wrap-up)
+
+The owner called this "a good first MVP" with "a lot of things we need to fix". **First step: collect the owner's own list**, then rank it with the known gaps below.
+
+- **Confirm or undo L78:** on the laptop, a picked group's name no longer shows over the globe.
+- **Check two late-2026 facts by hand:** La Monte Young's death (4 Dec 2026) and the dropped accusation against Julio Iglesias. Also decide whether a music card should mention the accusation at all.
+- **Search for a school or genre:** reaching something in another topic takes 3 actions (S1).
+- **Timeline with Jazz open:** its link curves vanish where they cross the earliest genre names.
+- **Timeline scrolled to the end:** the left side is empty.
+- **Phone globe:** some dots have no names.
+- **Accessibility:** 200% zoom and a real screen reader are unchecked.
+- **One week of use:** read T7 and T8 (recall answered, recall kept) before adding to Your thread.
+- **Your thread, "This week you recalled …":** progress over time (Y14).
+
+## Built in phase 5: a globe you spin (owner idea, 28 Nov)
 
 - **The idea:** draw the globe as a real sphere: the front half shows, you drag to spin it, and the back side waits round the curve. Calmer (about half the labels on screen at once) and more fun to wander. Wanted alongside classical, tech house and the other missing genres, so the extra room carries more genres without crowding.
 - **What it costs:** today `project()` in `src/lib/globe.ts` flattens the whole sphere onto one disc so every genre shows at once (job 1, eval M1). A real globe gives that up (Munzner's "no unjustified 3D": anything hidden is a cost). Ideas to keep an overview: the family list as the whole map, faint dots for the back side.

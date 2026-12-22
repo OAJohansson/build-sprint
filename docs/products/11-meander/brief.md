@@ -125,4 +125,6 @@ One: **counting days and areas from the visit history** (feeds "where I've been"
 | Orientation | Simulated user answered all three Existentialism questions correctly in about 1.5 minutes, but scored "whole shape at a glance" 3/5: the overview has no sense of time until you click. |
 | Guardrail: accuracy | Raised from a 20-claim spot check to every claim (L14): 0 wrong and 0 unsupported of 855 items after four grading rounds (from 3 wrong and 282 unsupported). Caveat: ~195 items graded in-session, not by the API judge. |
 
+**Update, 22 Dec (phases 2–5):** the missing nudge is now built as Your thread (at most two recall questions a day). Still to measure in my own use: answering at least half the questions on 3+ days (T8) and remembering at least 60% after a week (T7).
+
 **Did it solve the problem?** Not proven yet. The map answers "where does this fit" well and the content can be trusted, but the riskiest bet (that it makes me hop and keep going for weeks) needs my own week of use. The tester's sharpest note points at the gap: "Your thread" shows where I've been but doesn't nudge me anywhere next, which is the next thing to build.

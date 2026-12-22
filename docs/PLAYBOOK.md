@@ -266,6 +266,8 @@ Deploying in the morning means the rest of the day is iterating on a live app, w
   citation, and have a separate grader check each claim against its cited section (supported,
   unsupported, wrong), plus a hand spot-check of 20. Estimate the cost and check the API key's
   usage limit before a big grading run.
+  Before any writing, have a grader who didn't build the list compare it with at least three
+  outside references (what's missing?), and try the screens at the full count with stand-in names.
 - Full method: [`user-testing/README.md`](user-testing/README.md).
 
 ## 4. Wrap up (≈30 min)

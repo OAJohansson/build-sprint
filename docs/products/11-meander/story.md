@@ -44,7 +44,7 @@ I kept diving into one school of philosophy, staying for weeks, getting bored an
 
 - **How do you know the grader is right?** A hand spot-check of 20 random claims each round, and the grader's verdicts sampled by hand. Some of the later rounds were graded in-session after the API hit its limit; I'd re-run those through the separate judge.
 - **Why not generate maps live for any topic?** That would bet on two things at once. I wanted to test value first; live maps are the next rung.
-- **What would you build next?** "Next on your thread": suggest a connected school from where I've been, with a reason. It's the most direct test of the hop.
+- **What did you build next?** Music as a second topic (69 genres), a globe you spin, and "Your thread": at most two recall questions a day, because counting what I opened measured browsing, not learning. The music map also taught me that 0 wrong claims isn't enough: it had no pop, so the list itself now gets checked.
 - **What did it cost?** About $28 of grading calls, against two days of work.
 
 ## Theme prompts

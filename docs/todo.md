@@ -13,10 +13,10 @@ end of any session that changes something.
 | Field | Current |
 |---|---|
 | Status | On track |
-| Last session | 17 Dec: to-do refreshed, Products at a glance added |
-| Next step | Run the Wonty framing session (core job, core loop, where AI is core) |
-| Due | 18 Dec |
-| Last updated | 17 Dec |
+| Last session | 22 Dec: Wonty planning started; its roadmap, PRD and decisions now live on one page |
+| Next step | Edit the Wonty discovery board and sort the features into MVP, Later and No |
+| Due | 23 Dec |
+| Last updated | 22 Dec |
 
 Status is On track, Behind or Blocked. Last session is a date plus one line on what happened. Next
 step starts with a verb.
@@ -25,7 +25,7 @@ step starts with a verb.
 
 | Product | Status | Next step | Due | Last touched |
 |---|---|---|---|---|
-| Wonty (09, was Wont) | **Focus.** v2 design rounds on `claude/09-wonty-v2-ideas` (no PR yet) | Framing (core job, loop, where AI is core), then core screens and build; test with a few users | Users 23 Dec, AI feature week of 28 Dec | 15 Dec |
+| Wonty (09, was Wont) | **Focus.** Discovery; plan on the [Wonty roadmap](https://claude.ai/artifact/2LLXfYCiN1D2kD1UF8P37E) | Sort the features on the Miro board, then set the test and launch dates | Features 23 Dec; launch target early Feb | 22 Dec |
 | Meander (11) | Parked. Two PRs waiting on me | Review #110 (phase 5, spinning globe), then #113 (Your thread); merge or park both | When Wonty is tested | 15 Dec |
 | Six AM (07) | Parked. PR waiting on me | #114 (Phase 8, every layer apart): say yes or no to the free Vercel Blob store, then merge or park | When Wonty is tested | 16 Dec |
 | Selvedge (08) | Live, no active work | AI style read (see Later) | | 19 Oct |
@@ -37,9 +37,7 @@ Shipped and done: Scribble (03), Inkling (05), Folio (06), Magpie (10).
 
 **Job hunt:** see [Focus](https://claude.ai/artifact/EBNLSbWYvYyf7moz26PCuV#focus) for interviews, deadlines and what's next. Job Coach keeps it current each morning.
 
-- [ ] Wonty: framing session (core job, core loop, where AI is truly core), then sketch the core screens *(me)*
-- [ ] Wonty: build the core screens, then test with a few users *(me)*
-- [ ] Wonty: ship the AI feature
+**Wonty:** tasks and dates are on the [Wonty roadmap](https://claude.ai/artifact/2LLXfYCiN1D2kD1UF8P37E), the single source. Don't copy them here.
 
 ## Next
 

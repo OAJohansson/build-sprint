@@ -46,31 +46,32 @@ Status: `open` · `fixing` · `fixed` · `parked` · `won't do`
 | 40 | Owner idea (27 Nov) | Expand beyond philosophy: a music globe (all genres, with house inside), switched from the menu. Longer term, make it public and maybe paid; start thinking about where the value is | open, product strategy; backlog |
 | 41 | Owner idea (27 Nov) | "Where did it all start?" The globe shows no path. Add a second mode to switch between the globe and a timeline: it starts with ancient philosophy and Socrates and builds from there | built (L37), in review |
 | 42 | Owner idea (27 Nov) | Cover more than Western philosophy: Eastern traditions such as Buddhism and Hinduism (the owner is in Cambodia, immersed in both). After the first batch of feedback | first 4 built (L40), in review |
-| 43 | Owner, phase 3 review (27 Nov) | The globe looks busy now; you can't easily tell ancient from modern or East from West. Explore a design where schools are grouped by theme or tradition on the globe (it might get too busy) | open, next phase (design exploration) |
-| 44 | Owner, phase 3 review | Your thread should move into its own place, not sit next to Globe and Timeline; the whole card needs a redesign, including the wording ("3 of 27 schools begun", "started") | open, next phase |
+| 43 | Owner, phase 3 review (27 Nov) | The globe looks busy now; you can't easily tell ancient from modern or East from West. Explore a design where schools are grouped by theme or tradition on the globe (it might get too busy) | built in phase 5: spin globe with eras and genre groups |
+| 44 | Owner, phase 3 review | Your thread should move into its own place, not sit next to Globe and Timeline; the whole card needs a redesign, including the wording ("3 of 27 schools begun", "started") | built in phase 5: Your thread as daily recall (PR 113) |
 | 45 | Owner, phase 3 review | Likes the timeline: it helps place the schools. Unsure about the hover links: they look messy | open, next phase |
-| 46 | Owner, phase 3 review | Still wants a proper menu (beyond the three items in the bar) | open, next phase |
+| 46 | Owner, phase 3 review | Still wants a proper menu (beyond the three items in the bar) | built in phase 5: side menu (M1 Shelves) |
 | 47 | Owner, phase 3 review | "A good first MVP"; needs a proper sit-down test of the whole thing, then a planning session for the next phase | noted |
-| 48 | Owner, phase 4 review (27 Nov) | Pop and indie are missing from the music map; "what else have we forgotten?" Root cause: the genre list (L45) was picked by the PM and never checked against an outside reference; every eval graded the cards, none graded the list | fixed: audit against 7 outside references, 16 genres added (L59), new eval M8; re-test passed |
+| 48 | Owner, phase 4 review (27 Nov) | Pop and indie are missing from the music map; "what else have we forgotten?" Root cause: the genre list (L45) was picked by the PM and never checked against an outside reference; every eval graded the cards, none graded the list | fixed in phase 4 (16 genres) and phase 5 (20 more); M8 added |
 | 49 | Owner, phase 4 review (27 Nov) | Check philosophy the same way: did we miss any big schools, do we cover all the main ones? Same independent coverage check against outside references (M8) | open, next philosophy phase |
+| 50 | Owner, phase 5 review (22 Dec) | "A good first MVP. There are a lot of things we need to fix": wrap up, then a new iteration | open: collect the owner's list at the next kickoff |
 
 ## Your thread (numbered Y to stay clear of the main session)
 
 | # | Source | Finding | Status |
 |---|---|---|---|
-| Y1 | User test 12 Dec F1 | "Next from here" shows the answer under an unrevealed question | fixed (89264c1), re-check pending |
-| Y2 | User test F2 | No nudge on the map; the menu entry says nothing is due | fixed (89264c1), re-check pending |
-| Y3 | User test F3 | A just-kept school shows under Fading the next day with its next question | fixed (89264c1), re-check pending |
-| Y4 | User test F4 | A first ask shows under Fading | fixed (89264c1), re-check pending |
-| Y5 | User test F5, critic r3 gap 3 | "asks again next time" / "back tomorrow" on waiting rows | fixed (89264c1), re-check pending |
-| Y6 | User test F6 | Menu subtitle names one topic | fixed (89264c1), re-check pending |
-| Y7 | User test F7, critic gap 4 | Folds can't close; fold row tap area; kept rows lack a topic word | fixed (89264c1), re-check pending |
-| Y8 | User test F8 | Ambiguous music names ("Hardcore") | fixed (89264c1), re-check pending |
-| Y9 | User test F9 | 6 px sideways overflow on phone | fixed (89264c1), re-check pending |
-| Y10 | User test F10 | No closing line after today's two | fixed (89264c1), re-check pending |
-| Y11 | Critic r3 gap 1 | Laptop: the open thread covers the globe's right side; left third empty | fixed (89264c1), re-check pending |
-| Y12 | Critic r3 gap 2 | Scrolled text collides with the fixed title (no top edge) | fixed (89264c1), re-check pending |
-| Y13 | Critic r3 gap 5 | Empty-state thread runs into the card's bottom edge | fixed (89264c1), re-check pending |
+| Y1 | User test 12 Dec F1 | "Next from here" shows the answer under an unrevealed question | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y2 | User test F2 | No nudge on the map; the menu entry says nothing is due | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y3 | User test F3 | A just-kept school shows under Fading the next day with its next question | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y4 | User test F4 | A first ask shows under Fading | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y5 | User test F5, critic r3 gap 3 | "asks again next time" / "back tomorrow" on waiting rows | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y6 | User test F6 | Menu subtitle names one topic | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y7 | User test F7, critic gap 4 | Folds can't close; fold row tap area; kept rows lack a topic word | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y8 | User test F8 | Ambiguous music names ("Hardcore") | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y9 | User test F9 | 6 px sideways overflow on phone | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y10 | User test F10 | No closing line after today's two | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y11 | Critic r3 gap 1 | Laptop: the open thread covers the globe's right side; left third empty | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y12 | Critic r3 gap 2 | Scrolled text collides with the fixed title (no top edge) | fixed (89264c1), confirmed by the 12 Dec re-test |
+| Y13 | Critic r3 gap 5 | Empty-state thread runs into the card's bottom edge | fixed (89264c1), confirmed by the 12 Dec re-test |
 | Y14 | User test value | A "This week you recalled …" line as progress over time | backlog |
 | Y15 | Re-test N1 | Tomorrow's promise breaks; the Fading school is never asked | fixed (73046ef), confirmed by re-test 3 and critic r5 |
 | Y16 | Re-test N2 | After Got it the row reads like Partly ("back tomorrow") | fixed (73046ef), confirmed by re-test 3 and critic r5 |

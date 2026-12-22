@@ -4,7 +4,7 @@ What happened, what was decided and why. Newest last.
 
 ## To carry over
 
-For the shared pages (knowledge bank, problems, learnings, process changes), written once at wrap-up (AGENTS.md). **Written 25 Nov** (wrap-up commit).
+For the shared pages (knowledge bank, problems, learnings, process changes), written once at wrap-up (AGENTS.md). **Written 25 Nov** (wrap-up commit); the 25 and 28 Nov additions and phase 5 **written 22 Dec**.
 
 - **Problems to solve:** add the row for this product (big fields, one-school deep dives, boredom) with status "Building: 11 Meander".
 - **Knowledge bank, design and UX:** Shneiderman's mantra "overview first, zoom and filter, then details on demand" (1996, information visualisation).
@@ -335,3 +335,11 @@ Separate design workstream (10 Dec), started from the phase 5 session after the 
 - **Critic round 6: 10/10** (copy 1→2). Design rounds stop. Left for the final pass: capture "partly", "not yet" and "one more tomorrow" rows (unjudged in stills); optional, topic beside the name on the just-recalled row and only when a group mixes topics. Waiting on phase 5's 69-genre import, then grade its questions, PR (base: the phase 5 branch), preview and eval report.
 - **15 Dec, grade 3 and PR.** Merged phase 5's 69 genres (042d968, then 5e5bad6). The bank grew to 288 questions. Grade 3 failed 17 sentence-name questions plus 2 "(with …)" who questions and 2 hallmark lines. Fixed in a0a1698 (T200–T202); R1 (philosophy names) fixed in 47b7660. Re-check: ready to ship, with philosophy byte-identical to before. PR https://github.com/OAJohansson/build-sprint/pull/113 (base: phase 5 branch). Preview https://meander-6p0x4q1j6-mimirswell.vercel.app. Critic r6 after the Y29 captures: holds 10/10; Not yet lands under Fading. Two copy tweaks were sent to the engineer: "not yet · asks again tomorrow", and a generic closing line when two schools are due. Eval report: evals/your-thread-eval-report.md.
 - **15 Dec, preview redeployed** with T203–T204: https://meander-cz1ahrlil-mimirswell.vercel.app
+
+## 22 Dec: phase 5 and Your thread wrapped up
+
+- **Final review (owner):** "Yeah, I think this is a good first MVP. There are a lot of things we need to fix, but let's just wrap this up, and then we start a new iteration." Taken as the yes to merge PR 113 into the phase 5 branch, then PR 110 into main. L78 and the two late-2026 facts weren't answered, so they ship as they are and lead the next iteration's list.
+- **The two branches joined (58e9573):** four conflicts, both sides' notes kept. The build then caught a missing import (`stateLabel` in the "One thread away" list) that git had merged without a conflict.
+- **Checked on the combined production build:** 56 tests, type check, lint and build pass; rim-spin, ring-threads, timeline-labels and hover-lines (69 of 69) at 0 problems; phone taps at least 57×49 px. A scripted walk (explore, jump 3 days, answer) worked on laptop and phone with no console errors.
+- **Recall questions:** phase 5's last link changes altered four questions (French house, regional Mexican, cumbia, Hindi film music). I compared them with the graded links by hand; they had no separate grading round.
+- **Next:** a new iteration in a fresh session, starting from the owner's own list. See "Next iteration" in the backlog.

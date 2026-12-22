@@ -26,7 +26,7 @@ step starts with a verb.
 | Product | Status | Next step | Due | Last touched |
 |---|---|---|---|---|
 | Wonty (09, was Wont) | **Focus.** v2 design rounds on `claude/09-wonty-v2-ideas` (no PR yet) | Framing (core job, loop, where AI is core), then core screens and build; test with a few users | Users 23 Dec, AI feature week of 28 Dec | 15 Dec |
-| Meander (11) | Parked. Two PRs waiting on me | Review #110 (phase 5, spinning globe), then #113 (Your thread); merge or park both | When Wonty is tested | 15 Dec |
+| Meander (11) | Live: spinning globe, 69 genres and Your thread (phase 5 wrapped up) | New iteration: list what feels wrong after using it, then rank it with the backlog's "Next iteration" *(me)* | When Wonty is tested | 22 Dec |
 | Six AM (07) | Parked. PR waiting on me | #114 (Phase 8, every layer apart): say yes or no to the free Vercel Blob store, then merge or park | When Wonty is tested | 16 Dec |
 | Selvedge (08) | Live, no active work | AI style read (see Later) | | 19 Oct |
 | Mallow (04) | Live, no active work | One real user for a week (see Later) | | 12 Oct |
@@ -43,7 +43,7 @@ Shipped and done: Scribble (03), Inkling (05), Folio (06), Magpie (10).
 
 ## Next
 
-- [ ] Meander: review PR #110 (phase 5 globe) and then #113 (Your thread); merge or park *(me)*
+- [ ] Meander: use it for a week, then write my list of what to fix for the next iteration *(me)*
 - [ ] Six AM: PR #114 (Phase 8): decide on the Vercel Blob store, then merge or park *(me)*
 - [ ] Inkling: check whether the kids-app pull request with `/demo` was merged *(me)*
 - [ ] Fill in the keyring: paste each key into `.env.secrets.local` in the main folder (the empty lines are there; values from each app's `.env.local`) *(me)*
@@ -64,6 +64,7 @@ Shipped and done: Scribble (03), Inkling (05), Folio (06), Magpie (10).
 
 ## Done
 
+- [x] Meander phase 5 and Your thread wrapped up as a first MVP (22 Dec)
 - [x] One place to stay on track (#10): the Command Centre board reads this page every morning (17 Dec)
 - [x] Cleared on 17 Dec as out of date: Wont daily use and its 21 Nov four-week check, Wont copy rewrite (superseded by Wonty v2), Selvedge in the Dock, the first Six AM Founder session and its `pnpm ship` step (phases 3 to 8 since), Scribble check on 17 Oct, Inkling demo rehearsal for Enthuse
 - [x] Wont shipped as product 09: wont-peach.vercel.app (25 Oct); v1.1 sync between phone and laptop live (26 Oct)

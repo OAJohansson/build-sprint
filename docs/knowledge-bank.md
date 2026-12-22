@@ -208,6 +208,12 @@ comes across in seconds on a phone", "creative design helps rather than gets in 
 *(David Bland and Alex Osterwalder, Testing Business Ideas, 2019; desirability, feasibility,
 viability from IDEO's design thinking)*
 
+#### Competitive alternatives
+List what people would use if your product didn't exist, including "do nothing" and "ask a
+chatbot", not only look-alike apps. *Why it matters:* you position against what people really do
+today, and the hardest rival is often a habit. *Where:* Meander's (11) market scan, where the
+real alternative was learning with Claude directly. *(April Dunford, Obviously Awesome, 2019)*
+
 #### Test assumptions, not whole ideas
 Break an idea into the assumptions that must be true, and test the riskiest one cheaply first.
 *(Teresa Torres, Continuous Discovery Habits)*
@@ -250,6 +256,9 @@ reaction. Where we met it: Scribble's light vs dark design (03), solved by follo
 setting. From: Jeff Bezos, Amazon shareholder letter (2015).
 
 ### Quiz
+
+**Q:** What belongs on a list of competitive alternatives besides similar apps?
+**A:** What people would do if you didn't exist: nothing, a spreadsheet, a friend, a chatbot (April Dunford).
 
 **Q:** Which limits does "it's only for me" remove, and which not?
 **A:** It removes limits that protect you selling (non-commercial licences); it doesn't remove ones protecting someone else's rights (a song owner's copyright, a service's terms).
@@ -755,6 +764,12 @@ evidence is strongest for maths and telling categories apart. *Why it matters:* 
 good for learning, not only for motivation. *Where:* Meander (11): small pieces across connected
 schools instead of weeks in one. *(Robert and Elizabeth Bjork)*
 
+#### Retrieval practice (the testing effect)
+Pulling something out of memory makes it stick better than reading it again, even when the attempt
+fails and you then see the answer. *Why it matters:* a learning product should ask, not only show;
+counting what someone opened measures browsing, not learning. *Where:* Meander's (11) Your thread
+went from a list of visited schools to at most two recall questions a day. *(Roediger and Karpicke, 2006)*
+
 #### Pre-training, signalling and expertise reversal
 Three findings for teaching a newcomer a big field. **Pre-training:** learn the names and parts first
 (here are the six big ideas), then the details. **Signalling:** make the structure visible with
@@ -767,6 +782,9 @@ matters:* a learning product's structure, not only its sentences, decides how lo
 al. 2003; Nesbit and Adesope 2006)*
 
 ### Quiz
+
+**Q:** Why ask a recall question instead of showing the summary again?
+**A:** Retrieval practice: trying to remember strengthens memory more than rereading (Roediger and Karpicke, 2006).
 
 **Q:** What are the three parts of COM-B, and why check them before designing?
 **A:** Capability, Opportunity, Motivation. If the gap is motivation or opportunity, giving people more information (capability) won't change the behaviour.
@@ -1586,7 +1604,16 @@ unsupported claim in ten. *Where:* Meander (11): 2,825 claims, from 3 wrong and 
 0 and 0 over four rounds, about $28 of judge calls. Budget the run and check the key's usage limit
 first: ours ran out halfway.
 
+#### Coverage evals vs accuracy evals
+An accuracy eval grades what is there; a coverage eval asks what is missing. Grading every claim
+says nothing about the list the claims came from, so have someone who didn't build the list compare
+it with several outside references. *Why it matters:* a set of true facts can still mislead by what
+it leaves out. *Where:* Meander's (11) music map passed its fact checks and had no pop or indie.
+
 ### Quiz
+
+**Q:** Your grader found 0 wrong claims. Why can the map still mislead?
+**A:** Accuracy says nothing about what's missing; the list itself needs a coverage check against outside references.
 
 **Q:** Why can an AI design critic get stuck at the same score, and what fixes it?
 **A:** It judges against requirements it never saw and keeps asking to remove them; give it the non-negotiables alongside the brief.

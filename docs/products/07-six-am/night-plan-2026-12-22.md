@@ -1,6 +1,6 @@
 # Overnight plan, 22–23 Dec: Six AM builds the first version of every layer
 
-**Status:** waiting for the owner's go. **Owner's ask (22 Dec):** build it for all layers without listening tests
+**Status:** started 22 Dec, late evening (owner: "start"). **Owner's ask (22 Dec):** build it for all layers without listening tests
 in between and without waiting for them; they review in the morning. This stands in for the design picks and
 canvas sign-off for this round only.
 

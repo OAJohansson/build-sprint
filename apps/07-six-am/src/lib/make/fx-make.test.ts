@@ -6,7 +6,7 @@ import { dropLibSound } from "@/lib/studio-drop";
 import { lanesOf } from "@/lib/studio-lanes";
 import type { Doc } from "@/lib/timeline";
 import { measureFx, renderFxMine } from "./fx-make";
-import { FX_KNOBS, FX_PRESET_IDS, FX_ROWS, clampFxMacros, fxKnobWord, fxPlan, fxRowPresets, renderFxEvent, renderFxRow, rootMidiOf, FX_PRESETS } from "./fx-synth";
+import { FX_KNOBS, FX_PRESET_IDS, FX_ROWS, clampFxMacros, fxKnobWord, fxPlan, fxRowPresets, renderFxEvent, renderFxRow, rootMidiOf, fxPreset } from "./fx-synth";
 import { kBlocks, kLoopEnergy, lufs } from "./level";
 import { editLibLoop, libLaneType, libLoopFrom, parseLibLoop, renderLibPass, type FxLoop } from "./lib-loop";
 import { parseNewSound, suggestFxName, type LibrarySound } from "./library";

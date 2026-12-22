@@ -1015,3 +1015,20 @@ and progressive disclosure (Nielsen Norman Group): show the core, reveal detail 
 - Bet: Six AM builds the first version from measurements and the owner finishes it by ear. Blind test against three library kicks, alone and in the song: **the built kick won both rounds** (`evals-runs/2026-12-22-built-kick-spike.md`). One kick, one song.
 - The owner wants one way of working for every layer. PM's answer: one flow (measure, first version, adjust in the song), with a different sound engine per layer; prove each by ear, bass next. Not decided yet.
 - Tempo bug OR8-7 found and fixed (T292), checked on seven songs (`evals-runs/2026-12-22-tempo-fix.md`). PM first blamed a disturbed listen; a fresh listen gave the same wrong number, so it was the code.
+
+### 22 Dec, night: every layer built from the song (paused at the owner's request)
+
+Distance from the original over the whole loop, lower is closer (`src/lib/make/heard.ts`; drums use their own per-hit measure). Measured by the builder, not yet by a separate grader.
+
+| Layer | Where | Built | Best usual sound compared |
+|---|---|---|---|
+| Kick / clap / hat | Lost in The Loop, Drop 1 | 2.5 / 2.4 / 1.4 | 6.5 / 8.0 / 8.0 |
+| Bass | Lost in The Loop, Drop 1 and Build 2 | 6.1 and 11.6 | 9.3 and 17.9 |
+| Chords and lead | Test loops riesling1, tgheer1 | 6.2 and 6.8 | 9.4 and 10.5 |
+| Chords and lead | Lost in The Loop, Build 2 | 9.5 | 12.0 |
+| Chords and lead | Lost in The Loop, Drop 1 | 14.4 (**a tie, doubtful**) | 14.4 |
+
+- The kick score puts the built one first, as the owner did by ear (75; 909 round 44, Subby 37, 808 boom 26, 808 rusty 25). "Underwater" is not checked by ear again.
+- Effects: hears 17 of 24 effects planted in our own loops (3 before), none in 40 empty places after one threshold was tightened on those same loops. Tonal risers are missed.
+- The map says Lost in The Loop is in G major, while the chord reader mostly hears G minor: look into it.
+- **To resume:** the test browsers made sound on the owner's speakers; find out why and mute them before running any again. The test server was stopped, so the sandbox's map of the song has to be made again. Then: Build it all, all layers together, preview, separate grader, small fixes, more songs, decision log and feedback statuses.

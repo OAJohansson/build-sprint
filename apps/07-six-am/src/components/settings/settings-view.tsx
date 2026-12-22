@@ -11,6 +11,8 @@ import { Logo } from "@/components/studio/logo";
 import { Notice, Unlock } from "@/components/studio/unlock";
 import { SettingsLink, ViewsNav } from "@/components/views-nav";
 import { ago } from "@/lib/ago";
+import { GUIDE_KEY } from "@/components/lab/guide";
+import { useLocalStorage } from "@/lib/use-local-storage";
 import { money } from "@/lib/mentor/client";
 import type { UsageSummary } from "@/lib/mentor/periods";
 
@@ -30,6 +32,7 @@ export function SettingsView() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const [editing, setEditing] = useState(false);
+  const [guideDone, setGuideDone] = useLocalStorage<boolean>(GUIDE_KEY, false);
 
   // The server's text, unless the owner is mid-edit.
   const serverText = data.profile?.text ?? null;
@@ -130,6 +133,12 @@ export function SettingsView() {
           )}
           {/* Reads playlists into the library (titles and artists only); they count toward unlocking. */}
           <button className={s.textBtn} onClick={() => setSetup(true)}>Import playlists</button>
+        </section>
+        <section>
+          <h2 className={s.h2}>How Make works</h2>
+          {guideDone
+            ? <button className={s.textBtn} onClick={() => setGuideDone(false)}>Show the short guide again</button>
+            : <p className={s.counts} role="status">The guide shows the next time you open a song in Make.</p>}
         </section>
         <p className={s.spend}>Mentor spend: <span className={s.num}>{usage ? `${money(usage.todayUsd)} today · ${money(usage.monthUsd)} in ${monthLong()}` : "–"}</span> <span className={s.est}>(estimate)</span></p>
       </main>

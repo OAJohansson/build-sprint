@@ -11,6 +11,7 @@ import { MakeClient } from "@/lib/make/make-client";
 import { mentorApi } from "@/lib/mentor/client";
 import { layOutRebuild } from "@/lib/rebuild-open";
 import { InHead } from "./ab-slot";
+import { Guide } from "./guide";
 import s from "./lab.module.css";
 import a from "./all.module.css";
 
@@ -105,6 +106,7 @@ export function AllMiddle({ m, loop, playing, onOpen }: { m: AllModel; loop: Loo
           );
         })}
       </ul>
+      <Guide />
       <div className={s.grow} />
       <div className={`${s.checkRow} ${s.drCheck}`}>
         <InHead>

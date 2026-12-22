@@ -50,6 +50,8 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
   const [map, setMap] = useState<TrackMap | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The name of a map that needs a new listen, so the page still says which song it is. */
+  const [oldName, setOldName] = useState<{ title: string; uploader: string } | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
   const capture = useRef<TabCapture | null>(null);
   const ears = useRef<EarsClient | null>(null);
@@ -67,6 +69,7 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
         if (!on) return;
         // OR8-7: a map on a misread tempo is out of time everywhere, so ask for one new listen instead.
         const good = m && !misreadTempo(m) ? m : null;
+        if (m && !good) setOldName({ title: m.title, uploader: m.uploader });
         if (m && !good) setProblem("Six AM may have got this song's tempo wrong last time, so its bars can drift. Listen once more to fix it.");
         setAnalysis(a); setMap(good); setPhase({ is: "ready" }); report({ status: good ? "done" : "idle", map: good ?? undefined });
       },
@@ -145,7 +148,7 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
   return (
     <>
       <MapScreen
-        map={map} analysis={analysis} live={live} problem={problem}
+        map={map} analysis={analysis} live={live} problem={problem} oldName={oldName}
         canListen={!!player} onListen={listen} onStop={stop}
       />
       <iframe ref={onIframe} className={s.player} title="SoundCloud player" src={widgetSrc(id)} allow="autoplay" tabIndex={-1} aria-hidden />
@@ -158,8 +161,8 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
  * live; once it is saved the Lab opens on it (its header has "Rebuild this song", L273d). "Explain the structure",
  * the section reference player and the layer legend were removed with the Lab (S1).
  */
-function MapScreen({ map, analysis, live, problem, canListen, onListen, onStop }: {
-  map: TrackMap | null; analysis: EarsAnalysis | null; live: Live | null; problem: string | null;
+function MapScreen({ map, analysis, live, problem, oldName, canListen, onListen, onStop }: {
+  map: TrackMap | null; analysis: EarsAnalysis | null; live: Live | null; problem: string | null; oldName: { title: string; uploader: string } | null;
   canListen: boolean; onListen: () => void; onStop: () => void;
 }) {
   const listening = !!live;
@@ -178,8 +181,8 @@ function MapScreen({ map, analysis, live, problem, canListen, onListen, onStop }
   const layers = shown ? viewLayers(shown) : [];
   const clip = (b: Block[]) => (listening ? b.filter((x) => x.from <= heard).map((x) => ({ ...x, to: Math.min(x.to, heard + 1) })) : b);
 
-  const title = analysis?.title || map?.title || live?.map?.title || (listening ? "Listening…" : "Untitled");
-  const uploader = analysis?.uploader || map?.uploader || live?.map?.uploader || "";
+  const title = analysis?.title || map?.title || live?.map?.title || oldName?.title || (listening ? "Listening…" : "Untitled");
+  const uploader = analysis?.uploader || map?.uploader || live?.map?.uploader || oldName?.uploader || "";
   const key = map?.key || analysis?.key ? keyLabel(map?.key || analysis!.key, map?.scale || analysis!.scale) : "";
   const pct = (bar: number) => `${((bar - 1) / Math.max(1, bars)) * 100}%`;
   const w = (a: number, b: number) => `${((b - a) / Math.max(1, bars)) * 100}%`;
@@ -250,8 +253,8 @@ function MapScreen({ map, analysis, live, problem, canListen, onListen, onStop }
         )}
         {empty && (
           <div className={s.empty}>
-            <h2>Not mapped yet</h2>
-            <p>Play the whole track once; the map fills in as it plays. Then the Lab opens on it, where you can hear each part.</p>
+            <h2>{oldName ? "One more listen" : "Six AM hasn’t heard this song yet"}</h2>
+            <p>It plays once from start to end, and the map fills in as it goes. Then you can hear each part, and Six AM builds its layers.</p>
             {problem ? <p className={s.problem} role="alert">{problem}</p> : null}
             <button className={s.start} onClick={onListen} disabled={!canListen}>Listen and map</button>
           </div>

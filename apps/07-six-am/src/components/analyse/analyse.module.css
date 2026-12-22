@@ -175,6 +175,7 @@
 .rowProg { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: transparent; }
 .rowProg i { display: block; height: 100%; background: var(--gold); transform-origin: left; transition: transform 1s linear; }
 @media (prefers-reduced-motion: reduce) { .rowProg i { transition: none; } }
+.build { display: inline-flex; align-items: center; text-decoration: none; color: var(--gold); }
 /* In-row actions not yet asked for (Analyse, Cancel): quiet until the row is pointed at */
 .quiet { color: var(--muted); font-weight: 400; }
 .row:hover .quiet, .row:focus-within .quiet, .quiet:focus-visible { color: var(--ink); }

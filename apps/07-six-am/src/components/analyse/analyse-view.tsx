@@ -551,7 +551,7 @@ function EmptySteps() {
   return (
     <div className={s.empty}>
       <p>Paste a SoundCloud track or playlist link above.</p>
-      <p className={s.muted}>Then Enable listening and Analyse: Six AM hears four 30&nbsp;s snippets and keeps the measurements, never the audio.</p>
+      <p className={s.muted}>Then Listen and build: Six AM hears the song once and builds its layers. It keeps the measurements, never the audio.</p>
     </div>
   );
 }
@@ -658,10 +658,14 @@ function TableRow({ r, n, m, selected, tabbable, onSelect, onEditGenre }: { r: R
   let prog: ReturnType<typeof trackProgress> | null = null;
   if (!a) {
     if (r.state === "new") {
+      // OR8-1: one listen is enough. The whole song is heard once, which gives its numbers and its map.
       status = (
-        <button className={cx(s.actBtn, s.quiet)} onClick={(e) => { e.stopPropagation(); m.analyse([r]); }} title={m.listening === "on" ? "Listen to 4 snippets of 30 s (about 2 min)" : "Queue it; it starts once listening is on"}>
+        <span className={s.now}>
+        {r.preview || m.demo ? null : <Link className={cx(s.actBtn, s.build)} href={`/map?url=${encodeURIComponent(r.url)}&mode=make`} onClick={(e) => e.stopPropagation()} title="Six AM hears the whole song once, then builds its layers">Listen and build</Link>}
+        <button className={cx(s.actBtn, s.quiet)} onClick={(e) => { e.stopPropagation(); m.analyse([r]); }} title={m.listening === "on" ? "Only its tempo, key and style, from 4 snippets of 30 s (about 2 min)" : "Queue it; it starts once listening is on"}>
           Analyse
         </button>
+        </span>
       );
     } else if (r.state === "blocked") status = <span className={s.dim}>Not available in your region</span>;
     else if (r.state === "queued") status = <span className={s.muted}>Queued · {r.queuePos}</span>;

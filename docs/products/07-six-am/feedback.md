@@ -386,3 +386,12 @@ S2 re-check: S2-1, 2, 5, 6, 7, 8 fixed; S2-3, S2-4, CS1-12 partly (reopened belo
 | D7-21 | polish | First switch of a session starts ~1 s late while the player buffers | accepted (L298); preload if cheap |
 
 | OR7-1 | major | Owner's final review (28 Nov): recreating the drums by ear is "really impossible" while listening to the whole drum layer at once. Wants to hear one drum sound of the original alone (kick, then clap/snare, then hats), match it, then move to the next | open: owner's call on route (filter "listen to" buttons now vs. a drum-splitting model spike) |
+
+**Owner's first look at Phase 8 on the preview, 22 Dec** (overall: "too complicated to understand", doesn't know where to begin; PR 114 not merged)
+
+| # | Severity | Finding | Status |
+| --- | --- | --- | --- |
+| OR8-1 | major | A song is listened to twice before anything can be done: Analyse (four 30 s snippets), then "Listen and map" (the whole song). Cause: Map is only offered on an analysed track, though `listenWholeTrack` works out tempo, key and style itself when there is no Analyse result | open: proposal, one listen straight from the pasted link; Analyse's list stays as the song library |
+| OR8-2 | major | In Make, no idea which part of the song the loop is. It is the section under the playhead (the start if nothing was played; 16 bars at most); only the small "Loop: …" chip at the top says so | open: proposal, a strip of the whole song in Make with the loop lit, click to move it |
+| OR8-3 | major | "3 rows to fill by ear" reads as a task with no instructions. They are Open hat, Shaker and Ride, which Six AM can't read; the reason is only in a hover tip | open: proposal, make them clearly optional |
+| OR8-4 | major | No sense of what the features are for or in which order; asks for a guided, interactive session on screen | open: guided session offered; where the owner gets stuck decides the simplification |

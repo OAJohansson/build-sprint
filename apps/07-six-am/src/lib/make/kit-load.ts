@@ -12,7 +12,7 @@ const RATE = 44100;
 const loads = new Map<string, Promise<boolean>>();
 
 /** The file a sampled sound's id plays from (a drum kit sound or a bass recording), or null. */
-export const sampleUrl = (id: string): string | null => p7SoundById(id)?.url ?? BASS_SAMPLE_FILES[id] ?? null;
+export const sampleUrl = (id: string): string | null => (p7SoundById(id)?.url || null) ?? BASS_SAMPLE_FILES[id] ?? null;
 
 /** Loads one recording (once; later calls share the first). Resolves false when it can't. */
 export function loadSample(id: string): Promise<boolean> {

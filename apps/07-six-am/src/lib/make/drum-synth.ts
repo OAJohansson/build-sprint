@@ -307,7 +307,9 @@ function room(L: Float32Array, R: Float32Array, amount: number, rate: number) {
 }
 
 /** A hit at `t` seconds into the pass, velocity 0–1 (against the row's biggest). */
-export type TimedHit = { t: number; vel: number };
+/** `alt`: on every second beat, where a built sound may play its other version. */
+export type TimedHit = { t: number; vel: number; alt?: boolean };
+export const altStep = (step: number) => Math.floor(step / 4) % 2 === 1;
 
 /**
  * Renders hits of one row over a pass of `lenS` seconds. `wrap`: the pass loops, so a hit before 0
@@ -342,7 +344,7 @@ export type StepDrum = { step: number; off?: number; vel: number };
 /** One pass of `steps` 16ths at `bpm`: the hits at their steps plus offsets, in tempo (L215). */
 export function renderDrumRow(preset: DrumSoundId, macros: DrumMacros, hits: StepDrum[], o: { bpm: number; steps: number; rate?: number }): Rendered {
   const sps = secondsPer16th(o.bpm);
-  return renderDrumHits(preset, macros, hits.map((h) => ({ t: (h.step + (h.off ?? 0)) * sps, vel: h.vel })), { lenS: o.steps * sps, rate: o.rate });
+  return renderDrumHits(preset, macros, hits.map((h) => ({ t: (h.step + (h.off ?? 0)) * sps, vel: h.vel, alt: altStep(h.step) })), { lenS: o.steps * sps, rate: o.rate });
 }
 
 // ── The Mentor's line under the drum knobs (P6, like coach.ts for the bass) ─────────────────────

@@ -11,6 +11,9 @@ import { POLY_KNOBS, clampPolyMacros, isMelodyPreset, kindOf, melodyPreset, melo
 import { normalChord, type ChordMark, type Hit } from "./chords-mine";
 import { clampDrumMacros, drumSoundName, drumSoundTags, isDrumPreset, isDrumSoundId, kitRowOf, knobsOf, laneRowOf, rowOf, type DrumKnobId, type DrumMacros, type DrumPresetId, type DrumSoundId } from "./drum-synth";
 import { kitSound } from "./kit-drum";
+import { parseBuilt } from "./built";
+import { isBuiltId } from "./built-ids";
+import type { BuiltHit } from "./built-hit";
 
 export const LIB_PARTS = ["bass", "drums", "other", "vocals"] as const;
 export type LibPart = (typeof LIB_PARTS)[number];
@@ -34,7 +37,7 @@ type SoundBase = {
 /** A bass (S4) or, from Phase 5, one drum row (part "drums"; the preset says which row: kick, clap or hats). */
 export type BassSound = SoundBase & { preset: MakePresetId; macros: Macros };
 /** Phase 7: `preset` may also be a sampled kit sound's id ("kick-909-round", kit-p7.ts). */
-export type DrumSound = Omit<SoundBase, "pattern"> & { part: "drums"; preset: DrumSoundId; macros: DrumMacros; pattern: { bars: DrumBars; notes: MakeNote[] } };
+export type DrumSound = Omit<SoundBase, "pattern"> & { part: "drums"; preset: DrumSoundId; macros: DrumMacros; pattern: { bars: DrumBars; notes: MakeNote[]; /** A built sound's recipe: numbers only (built-hit.ts). */ built?: BuiltHit } };
 /** Phase 7 slice 2 (R4, W6): a drum row saves exactly what it plays, so its repeat may be the whole 8- or 16-bar loop. */
 export type DrumBars = 1 | 2 | 4 | 8 | 16;
 export const DRUM_BARS = [1, 2, 4, 8, 16] as const;
@@ -175,10 +178,12 @@ function parseDrumSound(r: Record<string, unknown>, preset: DrumSoundId): NewSou
   const notes = bars ? parseNotes(pat.notes, bars, MAX_DRUM_NOTES) : null;
   if (r.part !== "drums" || !scale || !key || bpm === null || !bars || !notes) return null;
   const source = sourceOf(r.source as Record<string, unknown> | null | undefined);
+  const built = isBuiltId(preset) ? parseBuilt(pat.built) : null;
+  if (isBuiltId(preset) && !built) return null; // a built sound is nothing without its recipe
   const macros = clampDrumMacros(preset, (r.macros ?? {}) as Record<string, unknown>);
   const name = cleanName(r.name) || suggestDrumName(preset, macros, source?.title);
   const tags = normalizeTags(Array.isArray(r.tags) ? r.tags : suggestDrumTags(preset, bpm, source?.title, macros));
-  return { name, part: "drums", preset, macros, pattern: { bars, notes }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
+  return { name, part: "drums", preset, macros, pattern: { bars, notes, ...(built ? { built } : {}) }, key, scale, bpm: Math.round(bpm * 100) / 100, source, tags };
 }
 
 /** A melody row's sound (Phase 5 slice 2): part "other", the row's preset and six knobs, its notes. */
@@ -365,7 +370,7 @@ export function parseSoundPatch(raw: unknown, current: Pick<LibrarySound, "prese
   if (isDrumSoundId(current.preset)) {
     // A drum sound stays on its row (a kick stays a kick: its lane depends on it); Phase 7: synth or sampled.
     const row = laneRowOf(current.preset);
-    const preset = isDrumSoundId(r.preset) && laneRowOf(r.preset) === row ? r.preset : null;
+    const preset = isDrumSoundId(r.preset) && laneRowOf(r.preset) === row && (!isBuiltId(r.preset) || r.preset === current.preset) ? r.preset : null;
     if (preset) out.preset = preset;
     if (r.macros && typeof r.macros === "object") out.macros = clampDrumMacros(preset ?? current.preset, r.macros as Record<string, unknown>);
     return out;

@@ -2,6 +2,7 @@
 // never holds up the re-render after a knob turn. Each call returns a promise; a newer render makes
 // an older one's result stale (the caller checks `latest`).
 import type { MakeRequest, MakeResponse } from "./jobs";
+import { altId, isBuiltId } from "./built-ids";
 import { getKitSample, type KitSample } from "./kit-samples";
 
 type Req = MakeRequest extends infer R ? (R extends MakeRequest ? Omit<R, "id"> : never) : never;
@@ -16,7 +17,7 @@ class Mailbox {
   /** The loaded recordings among `ids` this worker doesn't have yet (copied, not transferred: the page keeps playing them). */
   kit(ids: Iterable<string> = []): Record<string, KitSample> | undefined {
     let out: Record<string, KitSample> | undefined;
-    for (const id of ids) {
+    for (const id of [...ids].flatMap((x) => (isBuiltId(x) ? [x, altId(x)] : [x]))) {
       if (this.sent.has(id)) continue;
       const x = getKitSample(id);
       if (!x) continue;
@@ -74,6 +75,10 @@ export class MakeClient {
   drumsRender(r: Omit<Extract<MakeRequest, { type: "drums-render" }>, "id" | "type">, kitIds: string[] = []) {
     const n = ++this.drumRenders;
     return (this.main.send({ type: "drums-render", ...r, kit: this.main.kit(kitIds) }) as Promise<Res<"drums-render">>).then((res) => ({ res, stale: n !== this.drumRenders }));
+  }
+  /** One row's sound built from a copy of its split part (transferred, then zeroed in the worker). */
+  drumsBuild(r: Omit<Extract<MakeRequest, { type: "drums-build" }>, "id" | "type">, kitIds: string[] = []) {
+    return this.search.send({ type: "drums-build", ...r, kit: this.search.kit(kitIds) }, [r.left.buffer, r.right.buffer]) as Promise<Res<"drums-build">>;
   }
   drumsSuggest(r: Omit<Extract<MakeRequest, { type: "drums-suggest" }>, "id" | "type">, kitIds: string[] = []) {
     return this.search.send({ type: "drums-suggest", ...r, kit: this.search.kit(kitIds) }) as Promise<Res<"drums-suggest">>;

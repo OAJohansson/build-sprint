@@ -15,11 +15,13 @@
 import { band, correlation, stepEnergy } from "./closeness";
 import { dB, fft, hann, toMono } from "./dsp";
 import { hasKitSample } from "./kit-samples";
-import { DRUM_PRESETS, DRUM_ROWS, ROW_PRESETS, SYNTH_TO_KIT_ROW, clampDrumMacros, isDrumPreset, kickHz, knobsOf, makeRowOf, renderDrumHits, type DrumKnobId, type DrumMacros, type DrumRow, type DrumSoundId } from "./drum-synth";
+import { altStep, DRUM_PRESETS, DRUM_ROWS, ROW_PRESETS, SYNTH_TO_KIT_ROW, clampDrumMacros, isDrumPreset, kickHz, knobsOf, makeRowOf, renderDrumHits, type DrumKnobId, type DrumMacros, type DrumRow, type DrumSoundId } from "./drum-synth";
 import { P7_ROWS, p7Sounds, type P7Row } from "./kit-p7";
 import { GATE, type DrumReading } from "./drums-read";
 import type { HatFeature } from "./hats-split";
 import { secondsPer16th, type MakeNote } from "./render";
+import { heardDistance, hitLevels } from "./built-hit";
+import { isBuiltId } from "./built-ids";
 
 // ── Rows ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -177,7 +179,8 @@ function sideDb(L: Float32Array, R: Float32Array, a: number, end: number, rate: 
 const median = (xs: number[]) => { const v = xs.filter(Number.isFinite).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
 
 /** What Suggest aims at for one row: the median hit shape, its note (kick), width (hats) and the row's level. */
-export type RowTarget = { shape: number[]; endS: number; hz: number | null; side: number | null; levelDb: number; n: number };
+/** `heard`: the hit as the ear weighs it (built-hit.ts), once its sound has been built; it then replaces `shape` as the measure (OR8-10). */
+export type RowTarget = { heard?: { levels: number[][]; ms: number }; shape: number[]; endS: number; hz: number | null; side: number | null; levelDb: number; n: number };
 
 /** Each hit's level: RMS (dB) of the row's band over its first 50 ms, median over hits. */
 function rowLevel(bandX: Float32Array, starts: number[], rate: number): number {
@@ -217,7 +220,12 @@ export function measureRows(left: Float32Array, right: Float32Array, rate: numbe
 }
 
 /** How far a measured hit is from the target (lower = closer): band shape in dB, the kick's note, the hats' width. */
-export function rowDistance(t: RowTarget, shape: number[], hz: number | null, side: number | null): number {
+export function rowDistance(t: RowTarget, shape: number[], hz: number | null, side: number | null, levels?: number[][] | null): number {
+  if (t.heard && levels) {
+    let d = heardDistance(t.heard.levels, levels, t.heard.ms);
+    if (t.hz && hz) d += 0.6 * Math.min(12, Math.abs(12 * Math.log2(hz / t.hz)));
+    return d;
+  }
   let s = 0, w = 0;
   for (let i = 0; i < t.shape.length; i++) {
     const wi = Math.pow(10, t.shape[i] / 10) + 0.002;
@@ -230,6 +238,9 @@ export function rowDistance(t: RowTarget, shape: number[], hz: number | null, si
   return d;
 }
 
+/** The whole hit, at the rate the built sounds are measured at. */
+const long = (preset: DrumSoundId, m: DrumMacros, ms: number): [Float32Array, Float32Array] => { const r = renderDrumHits(preset, m, [{ t: 0, vel: 1 }], { lenS: Math.min(0.64, ms / 1000 + 0.02), rate: 44100, wrap: false }); return [r.left, r.right]; };
+
 /** One hit of a candidate sound, measured as the original's hits are. */
 export function measureCandidate(preset: DrumSoundId, m: DrumMacros, t: RowTarget, rate = 44100) {
   const r = renderDrumHits(preset, m, [{ t: 0, vel: 1 }, { t: t.endS, vel: 0 }], { lenS: t.endS + 0.01, rate, wrap: false });
@@ -238,11 +249,15 @@ export function measureCandidate(preset: DrumSoundId, m: DrumMacros, t: RowTarge
     shape: hitShape(mono, 0, t.endS, rate, SHAPE_FROM[row]),
     hz: row === "kick" ? lowHz(band(mono, rate, 30, 150), 0, t.endS, rate) : null,
     side: WIDE(row) ? sideDb(r.left, r.right, 0, t.endS, rate) : null,
+    levels: t.heard ? hitLevels(toMono(...long(preset, m, t.heard.ms))) : null,
   };
 }
 
 /** How far apart a row's hit can sound before its score reaches ~37 (the distance's scale). */
 export const ROW_SCORE_SCALE = 8;
+/** On the heard measure 2 (a good built sound) reads about 80, 7 (the best library sound, usually) about 45. */
+export const HEARD_SCALE = 9;
+export const scoreOf = (distance: number, heard: boolean) => Math.round(100 * Math.exp(-distance / (heard ? HEARD_SCALE : ROW_SCORE_SCALE)));
 /**
  * U1 (user test 12 Nov, L233): one row's closeness, 0–100: how close one hit of Mine's row measures
  * to the original row's hits, on the same measure Suggest minimises (band shape over the hit, the
@@ -251,8 +266,8 @@ export const ROW_SCORE_SCALE = 8;
  */
 export function rowCloseness(t: RowTarget, preset: DrumSoundId, m: DrumMacros, rate = 44100): { score: number; distance: number } {
   const c = measureCandidate(preset, m, t, rate);
-  const distance = rowDistance(t, c.shape, c.hz, c.side);
-  return { score: Math.round(100 * Math.exp(-distance / ROW_SCORE_SCALE)), distance: Math.round(distance * 100) / 100 };
+  const distance = rowDistance(t, c.shape, c.hz, c.side, c.levels);
+  return { score: scoreOf(distance, !!t.heard), distance: Math.round(distance * 100) / 100 };
 }
 
 export type DrumSuggestion = { macros: DrumMacros; distance: number; presetDistance: number; renders: number };
@@ -266,9 +281,11 @@ export const DRUM_PRIOR = 2;
 export function suggestDrum(t: RowTarget, preset: DrumSoundId, o: { start?: DrumMacros; rate?: number } = {}): DrumSuggestion {
   const ids = knobsOf(preset), home = clampDrumMacros(preset, undefined);
   let renders = 0;
-  const dist = (m: DrumMacros) => { renders++; const c = measureCandidate(preset, m, t, o.rate); return rowDistance(t, c.shape, c.hz, c.side); };
+  const dist = (m: DrumMacros) => { renders++; const c = measureCandidate(preset, m, t, o.rate); return rowDistance(t, c.shape, c.hz, c.side, c.levels); };
   const prior = (m: DrumMacros) => DRUM_PRIOR * ids.reduce((a, id) => a + ((m[id] ?? 0) - (home[id] ?? 0)) ** 2, 0);
   const presetDistance = dist(home);
+  // A built sound was fitted to the song already: its own settings are its best.
+  if (isBuiltId(preset)) return { macros: home, distance: presetDistance, presetDistance, renders };
   let best = clampDrumMacros(preset, { ...home, ...o.start });
   let bestCost = (o.start ? dist(best) : presetDistance) + prior(best);
   // The kick's note first (a sampled sound's Pitch): it is what the ear hears most, and the shape is measured on that note.
@@ -318,7 +335,7 @@ export function suggestDrumRow(t: RowTarget, preset: DrumSoundId, o: { start?: D
   const quick = pool.map((p) => {
     renders++;
     const c = measureCandidate(p, clampDrumMacros(p, undefined), t, o.rate);
-    return { p, d: rowDistance(t, c.shape, c.hz, c.side) };
+    return { p, d: rowDistance(t, c.shape, c.hz, c.side, c.levels) };
   }).filter((x) => Number.isFinite(x.d)).sort((a, b) => a.d - b.d).slice(0, SEARCH_TOP);
   const others = quick.map((x) => ({ preset: x.p, ...suggestDrum(t, x.p, { rate: o.rate }) }));
   renders += others.reduce((a, x) => a + x.renders, 0);
@@ -398,7 +415,7 @@ export function renderDrumsMine(d: DrumsReading, sounds: Record<MakeRow, RowSoun
     const s = sounds[row], hits = d.rows[row].hits;
     gains[row] = null;
     if (!s.on || !hits.length) continue;
-    const times = hits.map((h) => ({ t: (h.step + h.off) * sps, vel: h.vel }));
+    const times = hits.map((h) => ({ t: (h.step + h.off) * sps, vel: h.vel, alt: altStep(h.step) }));
     const r = renderDrumHits(s.preset, s.macros, times, { lenS, rate, wrap: true });
     let g = 1;
     const target = levels[row];

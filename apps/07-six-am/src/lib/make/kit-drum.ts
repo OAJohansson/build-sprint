@@ -4,7 +4,8 @@
 // the hit; over it the tail lifted, so it rings longer), Tone (darker under the middle, brighter over it: two 12 dB/oct filters) and Drive (soft
 // clipping). Plain TS sample by sample, like drum-synth.ts, so Make's worker, the Studio and the
 // unit tests render the same. A pass wraps round, as the loop does.
-import { getKitSample } from "./kit-samples";
+import { altId } from "./built-ids";
+import { getKitSample, hasKitSample } from "./kit-samples";
 import { p7SoundById, type P7Row, type P7Sound } from "./kit-p7";
 
 export type KitKnobId = "pitch" | "length" | "tone" | "drive";
@@ -114,16 +115,16 @@ function liftAt(i: number, rate: number, maxGain: number) {
 }
 
 /** One hit, mono, `len` samples (a 3 ms fade at the end when `choke`d by the next hit of its row). */
-function renderKitHit(id: string, m: Record<KitKnobId, number>, vel: number, len: number, rate: number, choke: boolean): Float32Array {
+function renderKitHit(id: string, row: P7Row, m: Record<KitKnobId, number>, vel: number, len: number, rate: number, choke: boolean): Float32Array {
   const out = new Float32Array(len), s = getKitSample(id);
   if (!s || len <= 0) return out;
-  const snd = kitSound(id), x = s.data;
+  const x = s.data;
   const speed = Math.pow(2, kitSemis(m.pitch) / 12) * (s.rate / rate);
   const fade = kitFadeS(m.length), lift = kitLiftDb(m.length), f = kitFilter(m.tone);
   const liftMax = lift === null ? 1 : Math.pow(10, lift / 20);
   const f1 = f ? biquad(f.type, f.hz, rate) : null, f2 = f ? biquad(f.type, f.hz, rate) : null;
   const drive = m.drive, dg = 1 + 14 * drive * drive + 4 * drive, dn = Math.tanh(dg);
-  const g = Math.pow(10, KIT_ROW_GAIN_DB[snd.row] / 20) * (0.25 + 0.75 * vel);
+  const g = Math.pow(10, KIT_ROW_GAIN_DB[row] / 20) * (0.25 + 0.75 * vel);
   for (let i = 0; i < len; i++) {
     const p = i * speed, k = Math.floor(p);
     if (k + 1 >= x.length) break;
@@ -149,18 +150,19 @@ const CHOKES: Record<P7Row, boolean> = { kick: true, clap: false, hat: true, oha
  * Hits of one sampled sound over a pass of `lenS` seconds, as renderDrumHits does for the synth: `wrap`
  * loops the pass (a tail at the end sounds at the start). Mono, the same in both channels.
  */
-export function renderKitHits(id: string, macros: Partial<Record<string, number>>, hits: { t: number; vel: number }[], o: { lenS: number; rate?: number; wrap?: boolean }): { left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number } {
+export function renderKitHits(id: string, macros: Partial<Record<string, number>>, hits: { t: number; vel: number; alt?: boolean }[], o: { lenS: number; rate?: number; wrap?: boolean }): { left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number } {
   const rate = o.rate ?? 44100, m = clampKitMacros(macros), row = kitSound(id).row;
   const n = Math.max(1, Math.round(o.lenS * rate));
   const left = new Float32Array(n);
   const wrap = o.wrap ?? true;
-  const at = hits.map((h) => ({ a: wrap ? ((Math.round(h.t * rate) % n) + n) % n : Math.round(h.t * rate), vel: h.vel })).filter((h) => wrap || (h.a >= 0 && h.a < n)).sort((x, y) => x.a - y.a);
-  const cap = hitLen(id, m, rate), chokes = CHOKES[row];
+  const at = hits.map((h) => ({ a: wrap ? ((Math.round(h.t * rate) % n) + n) % n : Math.round(h.t * rate), vel: h.vel, id: h.alt && hasKitSample(altId(id)) ? altId(id) : id })).filter((h) => wrap || (h.a >= 0 && h.a < n)).sort((x, y) => x.a - y.a);
+  const chokes = CHOKES[row];
   at.forEach((h, k) => {
+    const cap = hitLen(h.id, m, rate);
     const next = at[k + 1]?.a ?? (wrap && at.length ? at[0].a + n : Infinity);
     const gap = chokes ? next - h.a : Infinity;
     const len = Math.max(0, Math.min(cap, gap, wrap ? n : n - h.a));
-    const x = renderKitHit(id, m, h.vel, len, rate, chokes && gap < cap);
+    const x = renderKitHit(h.id, row, m, h.vel, len, rate, chokes && gap < cap);
     for (let i = 0; i < len; i++) left[(h.a + i) % n] += x[i];
   });
   return { left, right: left.slice(), rate };

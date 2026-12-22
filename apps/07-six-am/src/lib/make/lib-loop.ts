@@ -10,6 +10,9 @@ import { DRUM_BARS, MAX_DRUM_NOTES, MAX_MELODY_NOTES, MELODY_BARS, parseChordMar
 import type { ChordMark } from "./chords-mine";
 import { clampFxMacros, fxPassBars, fxRowOf, isFxPreset, renderFxRow, FX_PRESETS, type FxMacros, type FxPresetId } from "./fx-synth";
 import { clampPolyMacros, isMelodyPreset, kindOf, melodyPreset, melodyRowOf, renderPolyRow, type MelodyPresetId, type PolyMacros } from "./poly-synth";
+import { parseBuilt, registerBuilt } from "./built";
+import { isBuiltId } from "./built-ids";
+import type { BuiltHit } from "./built-hit";
 import { clampDrumMacros, drumSoundName, isDrumSoundId, isKitId, laneRowOf, renderDrumRow, type DrumLaneRow, type DrumMacros, type DrumSoundId } from "./drum-synth";
 import { notesForLoop, snapToKey } from "./pattern";
 import { MAKE_PRESETS, clampMacros, synthParams, type Macros, type MakePresetId } from "./presets";
@@ -35,7 +38,7 @@ type LibLoopBase = {
 };
 export type BassLoop = LibLoopBase & { preset: MakePresetId; macros: Macros };
 /** Phase 5: one drum row (kick, clap & snare or hats) with its own knobs; plays at the track's tempo, in no key. */
-export type DrumLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: DrumBars; pattern: { bars: DrumBars; notes: MakeNote[] }; preset: DrumSoundId; macros: DrumMacros };
+export type DrumLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: DrumBars; pattern: { bars: DrumBars; notes: MakeNote[]; built?: BuiltHit }; preset: DrumSoundId; macros: DrumMacros };
 /** Phase 5 slice 2: one melody row (Chords or Lead) with the poly synth's knobs; its notes are in
  *  `key` (moved to the track's key on play, as a bass); a pass of up to 16 bars (a progression). */
 export type MelodyLoop = Omit<LibLoopBase, "bars" | "pattern"> & { bars: 1 | 2 | 4 | 8 | 16; pattern: { bars: 1 | 2 | 4 | 8 | 16; notes: MakeNote[]; chords?: ChordMark[] }; preset: MelodyPresetId; macros: PolyMacros };
@@ -63,7 +66,7 @@ const newId = () => `s${Math.random().toString(36).slice(2, 8)}${Date.now().toSt
 export function libLoopFrom(s: LibrarySound, type: LaneType = libLaneType(s), id = newId()): LibLoop {
   return {
     id, source: "lib", name: s.name, bars: s.pattern.bars, type, lane: legacyTrack(type), libId: s.id,
-    preset: s.preset, macros: { ...s.macros }, pattern: { bars: s.pattern.bars, notes: s.pattern.notes.map((n) => ({ ...n })), ...("chords" in s.pattern && s.pattern.chords ? { chords: s.pattern.chords.map((c) => ({ ...c })) } : {}) },
+    preset: s.preset, macros: { ...s.macros }, pattern: { bars: s.pattern.bars, notes: s.pattern.notes.map((n) => ({ ...n })), ...("chords" in s.pattern && s.pattern.chords ? { chords: s.pattern.chords.map((c) => ({ ...c })) } : {}), ...("built" in s.pattern && s.pattern.built ? { built: s.pattern.built } : {}) },
     key: s.key, scale: s.scale, bpm: s.bpm,
   } as LibLoop;
 }
@@ -193,7 +196,9 @@ export function levelled(r: Rendered, target = LIB_LEVEL_DB): Rendered {
 }
 
 /** Phase 7: the recordings a block plays from (a sampled drum or bass); they must be loaded before its pass renders. */
-export function libLoopSampleIds(l: Pick<LibLoop, "preset">): string[] {
+export function libLoopSampleIds(l: Pick<LibLoop, "preset"> & { pattern?: LibLoop["pattern"] }): string[] {
+  // A built sound is rendered from the recipe it was saved with.
+  if (isBuiltId(l.preset) && l.pattern && "built" in l.pattern && l.pattern.built) registerBuilt(l.preset, l.pattern.built);
   if (isKitId(l.preset)) return [l.preset];
   const p = (MAKE_PRESETS as Record<string, (typeof MAKE_PRESETS)[MakePresetId] | undefined>)[l.preset];
   return p?.base.samples?.map((x) => x.id) ?? [];
@@ -227,11 +232,12 @@ export function parseLibLoop(v: unknown): LibLoop | null {
   if (typeof o.bpm !== "number" || !Number.isFinite(o.bpm) || o.bpm < 40 || o.bpm > 220) return null;
   const type = o.type as LaneType;
   if (drum) {
-    const preset = o.preset as DrumSoundId;
+    const preset = o.preset as DrumSoundId, built = parseBuilt(pat.built);
+    if (isBuiltId(preset) && !built) return null;
     return {
       id: o.id, source: "lib", name: typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 60) : drumSoundName(preset),
       bars, type, lane: legacyTrack(type), libId: typeof o.libId === "string" && o.libId.length <= 40 ? o.libId : null,
-      preset, macros: clampDrumMacros(preset, (o.macros ?? {}) as Record<string, unknown>), pattern: { bars, notes },
+      preset, macros: clampDrumMacros(preset, (o.macros ?? {}) as Record<string, unknown>), pattern: { bars, notes, ...(built ? { built } : {}) },
       key: o.key.trim(), scale: o.scale, bpm: o.bpm,
     };
   }

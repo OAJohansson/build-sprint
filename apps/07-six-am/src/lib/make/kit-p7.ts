@@ -15,6 +15,8 @@
 // to the end of the last 10 ms RMS window, 1 ms hop, within 20 dB of the loudest window).
 // dirty = hand label for the clean-dirty dial (distorted, bit-crushed or tape-worn sounds).
 
+import { builtSound } from "./built-ids";
+
 export type P7Row = "kick" | "clap" | "hat" | "ohat" | "perc" | "ride";
 export const P7_ROWS: P7Row[] = ["kick", "clap", "hat", "ohat", "perc", "ride"];
 
@@ -548,4 +550,5 @@ export const P7_KIT: P7Sound[] = [
 ];
 
 export const p7Sounds = (row: P7Row) => P7_KIT.filter((s) => s.row === row);
-export const p7SoundById = (id: string) => P7_KIT.find((s) => s.id === id);
+/** A kit sound by id, or a sound built from a song (built-ids.ts). */
+export const p7SoundById = (id: string): P7Sound | undefined => P7_KIT.find((s) => s.id === id) ?? builtSound(id);

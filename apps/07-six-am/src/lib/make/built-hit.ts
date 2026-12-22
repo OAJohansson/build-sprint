@@ -254,7 +254,7 @@ export function buildHit(x: Float32Array, starts: number[], o: BuildOpts): Built
   const pitched = o.pitched && alike >= ALIKE;
   const make = (a: number[]) => recipeOf(x, a, pitched, gapMs, o.toneHz ?? 900);
   const main = make(at);
-  let alt: HitRecipe | null = null;
+  const alt: HitRecipe | null = null;
   if (o.alt) {
     const flag = list.map((s) => o.alt![starts.indexOf(s)]);
     const A = at.filter((_, i) => !flag[i]), B = at.filter((_, i) => flag[i]);
@@ -296,4 +296,22 @@ export function heardDistance(a: number[][], b: number[][], ms = Infinity): numb
     d += wi * Math.min(30, Math.abs(p - q)); w += wi;
   }
   return w ? d / w : 0;
+}
+
+/** The original's hit as measured: each band and moment's median over up to 16 hits (sample positions at 44.1 kHz). */
+export function originalLevels(x: Float32Array, starts: number[]): number[][] {
+  const use = starts.filter((s) => s > 0 && s + 2000 < x.length), every = Math.max(1, Math.ceil(use.length / 16)), off = trueStart(x, use);
+  const all = use.filter((_, i) => i % every === 0).map((s) => hitLevels(x, s + off));
+  return all[0].map((row, b) => row.map((_, i) => r(median(all.map((h) => h[b][i])), 10)));
+}
+
+/** Any rate to 44.1 kHz (cubic): the measuring works at one rate. */
+export function to441(x: Float32Array, rate: number): Float32Array {
+  if (rate === RATE) return x.slice();
+  const k = rate / RATE, o = new Float32Array(Math.floor(x.length / k));
+  for (let i = 0; i < o.length; i++) {
+    const p = i * k, j = Math.floor(p), u = p - j, a = x[j - 1] ?? 0, b = x[j], c = x[j + 1] ?? 0, d = x[j + 2] ?? 0;
+    o[i] = b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+  }
+  return o;
 }

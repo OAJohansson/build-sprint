@@ -8,7 +8,8 @@ import { ChevronDown, X } from "lucide-react";
 import { editLibLoop, isDrumLoop, isFxLoop, isMelodyLoop, type BassLoop, type DrumLoop, type FxLoop, type LibLoop, type MelodyLoop } from "@/lib/make/lib-loop";
 import { FX_KNOBS, FX_KNOB_SPECS, FX_PRESETS, clampFxMacros, fxKnobWord, fxRowOf, fxRowPresets, type FxPresetId } from "@/lib/make/fx-synth";
 import { POLY_KNOBS, POLY_KNOB_SPECS, clampPolyMacros, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, type MelodyPresetId } from "@/lib/make/poly-synth";
-import { DRUM_PRESETS, ROW_PRESETS, clampDrumMacros, drumKnobDetail, drumKnobSpec, drumKnobWord, drumSoundAbout, isDrumPreset, kitRowOf, knobsOf, laneRowOf, type DrumSoundId } from "@/lib/make/drum-synth";
+import { DRUM_PRESETS, ROW_PRESETS, clampDrumMacros, drumKnobDetail, drumKnobSpec, drumKnobWord, drumSoundAbout, drumSoundName, isDrumPreset, kitRowOf, knobsOf, laneRowOf, type DrumSoundId } from "@/lib/make/drum-synth";
+import { builtIdFor } from "@/lib/make/built";
 import { p7Sounds, type P7Row } from "@/lib/make/kit-p7";
 import { MACRO_IDS, MAKE_PRESETS, MAKE_PRESET_IDS, type MacroId, type MakePresetId } from "@/lib/make/presets";
 import { Knob } from "@/components/ui/knob";
@@ -162,6 +163,8 @@ function DrumDrawer({ t, sound, color, onClose }: { t: Timeline; sound: DrumLoop
   // Phase 7: a drum sound switches among its row's sampled starting sounds and, on the three old rows, the synth presets.
   const lane = laneRowOf(sound.preset), home = clampDrumMacros(sound.preset, undefined);
   const kitRow: P7Row = isDrumPreset(sound.preset) ? ({ kick: "kick", clap: "clap", hats: "hat", perc: "perc" } as const)[lane] : kitRowOf(sound.preset);
+  // The recipe stays with the block, so the built sound can always be picked again.
+  const builtId = sound.pattern.built ? builtIdFor(kitRow, sound.pattern.built) : null;
   const synth = lane === "perc" ? [] : ROW_PRESETS[lane];
   return (
     <aside className={s.drawer} style={{ ["--c" as string]: color }} aria-label={`${sound.name}, a sound from your library`}>
@@ -174,6 +177,7 @@ function DrumDrawer({ t, sound, color, onClose }: { t: Timeline; sound: DrumLoop
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as DrumSoundId }))} aria-label="Preset">
+              {builtId && <optgroup label="From the song"><option value={builtId}>{drumSoundName(builtId)}</option></optgroup>}
               <optgroup label="Starting sounds">{p7Sounds(kitRow).map((x) => <option key={x.id} value={x.id}>{x.name} · {x.feel}</option>)}</optgroup>
               {synth.length > 0 && <optgroup label="Synth">{synth.map((id) => <option key={id} value={id}>{DRUM_PRESETS[id].name}</option>)}</optgroup>}
             </select>

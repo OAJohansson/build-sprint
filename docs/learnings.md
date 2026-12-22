@@ -224,6 +224,8 @@ Rules I now apply to every product (detail in the playbook).
 - **Structure beats sentence fixes for beginners.** Three rewrites of sentences barely moved "how lost"; bullets, cutting repeats and explaining terms at first use did (phase 2).
 - **A screenshot critic can't judge motion.** The owner's pick (the zooming knot) beat the critic's tidier still; clickable prototypes ended the guessing.
 - **Grade every new fact type, even small ones.** Places and dates looked simple, yet 21 of 88 claims were off, including a "1949" that was really a feminist book's date.
+- **Correct isn't complete.** The music map passed every fact check and had no pop. Check the list against outside references before writing (phase 4).
+- **More content is a design change.** The same globe scored 9/10 at 49 genres and 6/10 at 69; hiding names and lines until asked brought it back (phase 5).
 
 ## Process changelog
 
@@ -279,3 +281,5 @@ Every change to how I build, and the product that taught it.
 | 25 Nov | 11 Meander | Ten design directions at once came out dense and wordy; the owner got a headache. | Playbook step 1: the first design round's brief sets density rules for "calm at first glance" (few words, large type, one focal point). |
 | 25 Nov | 11 Meander | The user tester failed R2 and R6 because the evals still said what the design had already changed. | Playbook step 1: at the canvas sign-off, reconcile `evals.md` and the brief's requirements with the approved design. |
 | 25 Nov | 11 Meander | AI-written facts: about 1 in 10 unsupported even with sources in hand; the grader then ran out the API key's usage limit halfway. | Playbook step 3b: for AI-written content, a saved source corpus, a citation on every item, an independent claim-by-claim grader, and a cost estimate plus limit check before grading runs. |
+| 22 Dec | 11 Meander | The music map had 0 wrong claims and no pop: nobody had checked the list itself. | Playbook step 3b: AI-written content gets a coverage check against at least three outside references, by a grader that didn't build the list, before any writing. |
+| 22 Dec | 11 Meander | The globe fell from 9/10 to 6/10 when the content grew from 49 to 69 genres. | Playbook step 3b: before writing a large batch of new content, try the screens at the full count with stand-in names. |

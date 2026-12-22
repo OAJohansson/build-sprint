@@ -78,3 +78,33 @@ What building this product taught me.
 - **A:** a phase run on my own (with the owner's brief, a budget guard and every call logged) delivered four slices and a graded content batch for about 4% of a week.
 - **B:** product calls as decisions with reasons (L34–L42) made the review quick, and left the owner free to redirect (#43–#46).
 - **C:** stable re-layout (spring anchors instead of freezing) and placing labels by their visible text.
+
+## Retro, phases 4–5 (22 Dec 2026)
+
+**What happened:** phase 4 added a second topic, music (49 genres). Phase 5 made the globe spin, added a side menu, took music to 69 genres including classical, and turned Your thread into a daily recall of what I explored. My verdict: "a good first MVP", with a lot still to fix in the next iteration.
+
+**Numbers**
+- **Content:** 20 new genres and 26 updated cards, 0 wrong claims in any batch, 0.22% unsupported in the final check. 288 recall questions, all traced to graded content.
+- **Design:** globe and new genres 9/10 with the critic (after a drop to 6), Your thread 10/10.
+- **User test (simulated):** every genre reached in 2 actions; 14 of 14 "asks again tomorrow" promises kept over 10 simulated days.
+- **Paid API calls for Your thread's build and grading:** none.
+
+**Keep**
+- **Two families of clickable prototypes** (light overview, pure spin): I picked by using them, not by reading about them.
+- **A grader before the screen.** The recall questions were stopped before any panel was built on them: 25 asked what a genre "grew out of" when the two had only fused.
+- **Hiding until asked.** Group names (L68) and link lines (L79) now show only when I pick something. The second one took the critic's score from 8 to 9.
+
+**Change**
+- **Check the list, not only the facts.** Music shipped to review without pop or indie, with every claim correct. The coverage check (M8) now runs before any writing.
+- **Test the design at the full amount of content.** The globe scored 9/10 at 49 genres and 6/10 at 69. The jump should have been tried with stand-in names before the content was written.
+- **Bring stacked branches together sooner.** Your thread was built on top of phase 5 while phase 5 kept moving; the last merge had four conflicts, and a missing import that only the build caught.
+
+**Try next time**
+- Start the next iteration from my own list of what feels wrong after real use, before adding topics.
+
+**What surprised me**
+- A grader can introduce errors: two dates in the classical cards were wrong because of its own suggested wording. Its re-check caught them.
+- Fixes made by hand in a generated file come undone. Two link corrections were lost when the script ran again; they now live in the script.
+- Fairness problems hide in true sentences: who gets credit for drill, ragtime and swing, and Wagner's antisemitism softened to "debated".
+
+**Not known yet:** whether I answer the questions for a week (T7, T8), and whether Meander makes me hop for weeks.

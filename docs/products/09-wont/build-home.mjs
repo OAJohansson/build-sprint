@@ -1,4 +1,4 @@
-// Builds home.html (Wonty's one page) from roadmap.md, prd.md and decisions.md.
+// Builds home.html (Wonty's one page) from roadmap.md, prd.md, risks.md and decisions.md.
 import { readFileSync, writeFileSync } from "node:fs";
 const dir = new URL("./", import.meta.url);
 const read = (f) => readFileSync(new URL(f, dir), "utf8");
@@ -36,6 +36,11 @@ const prd = sections(read("prd.md")).map((s) => {
   return `<section><h3>${inline(s.title)}</h3>${p.map((l) => `<p>${inline(l)}</p>`).join("")}${b.length ? list(b) : ""}</section>`;
 }).join("");
 
+const risks = read("risks.md").split("\n").filter((l) => l.startsWith("| ")).slice(2).map((l) => {
+  const [risk, level, what, plan, when] = l.split("|").slice(1, -1).map((c) => inline(c.trim()));
+  return `<section><h3>${risk}<span class="tag${level === "High" ? " high" : ""}">${level}</span></h3><p>${what}.</p><p><b>What we do:</b> ${plan}.</p><small>${when}</small></section>`;
+}).join("");
+
 // Wonty's own decisions start at L32 (the web version's came before).
 const decisions = read("decisions.md").split("\n").map((l) => l.match(/^\| L(\d+) \| ([^|]+) \| ([^|]+) \|/))
   .filter((m) => m && +m[1] >= 32).sort((a, b) => b[1] - a[1])
@@ -44,7 +49,7 @@ const decisions = read("decisions.md").split("\n").map((l) => l.match(/^\| L(\d+
 writeFileSync(new URL("home.html", dir), `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wonty roadmap</title>
-<meta name="claude:search" content="The home page for the Wonty habit app project. It holds a roadmap of six stages that open to show their tasks, a one-page product requirements document (PRD), and a log of decisions. Similar to a project tracker or product plan.">
+<meta name="claude:search" content="The home page for the Wonty habit app project. It holds a roadmap of six stages that open to show their tasks, a one-page product requirements document (PRD), a short list of risks with what is being done about each, and a log of decisions. Similar to a project tracker or product plan.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#1f1a17);--ink:light-dark(#2a2420,#f1e9dc);--soft:light-dark(#665a50,#b9ab9b);--card:light-dark(#fffdf8,#2a2420);--line:light-dark(#e3d8c6,#453a33);--band:light-dark(#b9d0db,#3f5a67);--deep:light-dark(#35596b,#9cc3d5)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -63,6 +68,7 @@ summary{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap
 summary::-webkit-details-marker{display:none}
 summary .t b{font-size:18px}summary .t small{display:block}.count{color:var(--soft)}.count::after{content:" +"}[open] .count::after{content:" \\2212"}
 .tag{background:var(--band);border-radius:8px;padding:2px 8px;margin-left:8px;font-size:14px;font-weight:600}
+.high{background:var(--ink);color:var(--bg)}
 .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--deep)}
 .dw{margin:14px 0 6px}
 .tasks{list-style:none;padding:0}.tasks li{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
@@ -71,9 +77,10 @@ summary .t b{font-size:18px}summary .t small{display:block}.count{color:var(--so
 @media(max-width:560px){.tasks li{grid-template-columns:52px minmax(0,1fr)}.tasks small{grid-column:2}}
 </style></head><body><main>
 <h1>Wonty roadmap</h1>
-<nav aria-label="Sections"><a href="#roadmap">Roadmap</a><a href="#prd">PRD</a><a href="#decisions">Decisions</a><a href="https://miro.com/app/board/uXjVEAEn6Do=/">Miro board</a></nav>
+<nav aria-label="Sections"><a href="#roadmap">Roadmap</a><a href="#prd">PRD</a><a href="#risks">Risks</a><a href="#decisions">Decisions</a><a href="https://miro.com/app/board/uXjVEAEn6Do=/">Miro board</a></nav>
 <div class="view" data-view="roadmap"><div class="now"><p><b>Now:</b> ${inline(top("Now"))}</p><p><b>Launch target:</b> ${inline(top("Launch target"))}</p></div>${stageHtml}<h2>${inline(track.title)}</h2>${list(track.lines)}</div>
 <div class="view sheet" data-view="prd"><h2>One-page PRD (draft)</h2>${prd}</div>
+<div class="view sheet" data-view="risks"><h2>Risks, biggest first</h2>${risks}</div>
 <div class="view" data-view="decisions"><h2>Decisions, newest first</h2><ul class="log">${decisions}</ul></div>
 </main><script>{
 const views=[...document.querySelectorAll(".view")];

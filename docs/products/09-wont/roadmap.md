@@ -1,7 +1,7 @@
 # Wonty roadmap
 
-The one plan for Wonty and the source of the home page (roadmap, PRD, decisions):
-https://claude.ai/artifact/2LLXfYCiN1D2kD1UF8P37E. After a change here, in `prd.md` or in
+The one plan for Wonty and the source of the home page (roadmap, PRD, risks, decisions):
+https://claude.ai/artifact/2LLXfYCiN1D2kD1UF8P37E. After a change here, in `prd.md`, `risks.md` or
 `decisions.md`, run `node docs/products/09-wont/build-home.mjs` and republish `home.html` to that page.
 
 Tasks: `[x]` done, `[~]` doing, `[ ]` to do, then who and when.
@@ -41,7 +41,7 @@ Done when: A few people have tried a clickable prototype and Andreas has approve
 When: set after the feature cut
 Done when: The MVP works from start to finish on an Android phone.
 - [ ] Set up the app, its own code repository and the database | Claude |
-- [ ] Build sign-in, sync, export and account deletion | Claude |
+- [ ] Build sign-in, consent, sync, export and account deletion, and check nobody can see anyone else's data | Claude |
 - [ ] Build the MVP features, one job at a time | Claude |
 - [ ] Rewrite Wonty's lines in your own voice | Andreas |
 - [ ] Design and build the wonty.app page: what Wonty is and a tester sign-up | Both |
@@ -80,4 +80,4 @@ Done when: Wonty is live on Google Play.
 ## How we stay on track
 - Every step gets a time limit before it starts. When it runs out: ship it, cut scope, or knowingly give it more time.
 - Each session starts with where we are and what's over its limit.
-- 15 minutes every Sunday: what moved, what's next, what's late.
+- 15 minutes every Sunday: what moved, what's next, what's late, and any risk that changed.

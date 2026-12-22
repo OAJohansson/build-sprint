@@ -23,8 +23,8 @@ the level (start, rise, hold, release) and two harmonics by Nelder–Mead: 16 nu
 order, level-matched, alone and then with the rest of the song.
 
 **Result (22 Dec): the owner picked the built kick in both rounds**, before the names were shown. The bet
-holds for this kick: go on to a design for building it into Make. The picks say it was the closest of four, not
-how close it is; the owner hasn't put that in words yet. One listener, one song, one pick per round.
+holds for this kick: go on to a design for building it into Make. In their words: "definitely the
+closest", similar but not identical, and "it was sounding like underwater", so highs or attack are missing. One listener, one song, one pick per round.
 
 **Limits:** one kick from one song, and a clean electronic one. Not shown for acoustic or layered kicks, claps,
 hats, bass or melody. Waveform correlation is kind to a fitted copy and harsh to any recording, so the

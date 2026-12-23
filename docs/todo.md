@@ -9,7 +9,7 @@ Details are in the notes at the bottom. Ask Claude "where are we?" for an update
 
 ## Next
 
-- [ ] Six AM Phase 8 (hear every layer alone): the first look said too confusing. The kick Six AM builds won the blind test and the tempo bug is fixed; next: agree what goes into Make, a new preview, final review, then the merge yes (PR 114, findings OR8-1 to OR8-12 in `docs/products/07-six-am/feedback.md`) *(me)*
+- [ ] Six AM Phase 8 (hear every layer alone): every layer is now built from the song and laid out with one button. Next: listen on the new preview (kick first), adjustments, final review, then the merge yes (PR 114) *(me)*
 - [ ] Wont: use it daily on phone and laptop (7am, pouches, reading, writing) *(me)*
 - [ ] Wont: next work from its backlog (comebacks line, "not today", longer history), when I come back to it
 - [ ] Wont: four-week success check on 21 Nov: days logged, comebacks ÷ slips, 7am kept per week, and did a slip ever feel like punishment? *(me)*

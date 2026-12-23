@@ -1032,3 +1032,11 @@ Distance from the original over the whole loop, lower is closer (`src/lib/make/h
 - Effects: hears 17 of 24 effects planted in our own loops (3 before), none in 40 empty places after one threshold was tightened on those same loops. Tonal risers are missed.
 - The map says Lost in The Loop is in G major, while the chord reader mostly hears G minor: look into it.
 - **To resume:** the test browsers made sound on the owner's speakers; find out why and mute them before running any again. The test server was stopped, so the sandbox's map of the song has to be made again. Then: Build it all, all layers together, preview, separate grader, small fixes, more songs, decision log and feedback statuses.
+
+### 23 Dec, 00:34 to morning: the rest of the night run
+
+- Owner's go: "Yes, start", with better drop chords and rising-note risers added; review in the morning.
+- Built: All (every layer built and heard together, one button lays the song out), chords that duck with the kick, risers and falls with a gliding note, one listen from a pasted link, a four-step guide, plain knob tips (L333–L338).
+- A code review found 12 faults, the worst being that built chords went silent after saving (the database reorders a recipe's fields, so its id changed). All fixed, with tests (L342, T294).
+- An independent grader confirmed bass, hats and melody but not kicks and claps, and showed that the drum score could be high with half the claps missing. Fixed in two rounds (L339–L341); numbers in `evals-runs/2026-12-23-built-layers-grade.md`. **Lesson: the builder's own score had the same blind spot as the builder; the grader's separate yardstick found it.**
+- A replacement reader for all drums made kicks worse, so it stayed for claps only: re-run the whole grade after a fix, not only the case it was made for.

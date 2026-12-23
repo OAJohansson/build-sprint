@@ -2,6 +2,15 @@
 
 ## Start here next time
 
+### After the built layers (23 Dec)
+
+- Kick: the independent yardstick puts a library kick nearer in 4 of 7 sections; decide by the owner's ear, then change the fit or the default.
+- Re-lay a layer after adjusting it: today only empty slots are filled, so clear the slot in the Studio first.
+- Bass attacks match poorly on songs it wasn't tuned on (0.1–0.5).
+- Square-like risers are read as an overtone; one noise fall is heard where there is none (tgheer1).
+- Sections: Fovos and Retrouve map as one long "Build" or "Intro" before a single drop.
+- Lost in The Loop: the map says G major, the chords read mostly G minor.
+
 ### Phase 8: hear every layer alone (owner, 28 Nov, L299, L300)
 
 Owner's words: splitting the song "shouldn't just cover drums. It should cover all aspects of the

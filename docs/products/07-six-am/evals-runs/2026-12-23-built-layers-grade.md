@@ -117,3 +117,24 @@ So claps come out 11 to 16 dB too loud against the kick, and hats 4 to 10 dB.
 ## Left behind
 
 The sandbox holds a "KI/KI, rebuilt" track with the planted edits and 12 KI/KI sounds. Scripts and raw numbers are in `/private/tmp/claude-501/s/356441681962/scratchpad/grade` (temporary). No paid API calls were made.
+
+---
+
+## After the fixes (same yardstick and scripts, run by the PM, not by the independent grader)
+
+Two rounds, 23 Dec, 01:20–02:26. D as built (or what the app picked) / best library sound.
+
+| Section | Bass | Kick | Clap | Hat | Melody | All together: before | after |
+|---|---|---|---|---|---|---|---|
+| Lost, Drop 1 | 8.8 / 17.5 | 4.8 / 7.8 | 7.8 / 10.7 | 5.9 / 10.3 | 8.9 / 16.9 | 5.6 / 9.6 | **5.1** / 9.6 |
+| Lost, Build 2 | 18.4 / 21.7 | 5.3 / 9.4 | 11.6 / 12.0 | 8.1 / 11.0 | 7.7 / 13.8 | 8.0 / 11.1 | **7.7** / 9.8 |
+| Kolter, Drop 1 | 9.7 / 13.4 | 8.2 / **7.3** | 5.7 / 10.2 | 7.3 / 10.4 | 7.1 / 12.2 | 6.0 / 8.3 | **4.2** / 7.3 |
+| Kolter, Drop 2 | 9.0 / 12.2 | 6.3 / 7.9 | 6.5 / 9.3 | 4.6 / 9.3 | 7.2 / 11.4 | 5.8 / 8.1 | **3.8** / 6.1 |
+| KI/KI, Drop | 8.2 / 13.0 | 11.6 / **8.5** | side stick 8.7 | 5.9 / 8.6 | 5.0 / 7.8 | 4.4 / 5.1 | **4.7** / 5.1 |
+| KI/KI, Breakdown | 11.0 / 12.5 | 12.1 / **9.7** | side stick 10.1 | 15.6 / 16.9 | 6.0 / 9.2 | 11.8 / 8.0 | **6.1** / 7.5 |
+| MikeQ, Drop | 10.8 / 13.5 | 9.5 / **8.6** | 8.1 / 9.8 | modular 11.8 | 6.4 / 12.7 | 8.8 / 7.4 | **6.2** / 7.7 |
+
+- **The built mix is nearer than the library mix in 7 of 7** (5 before).
+- **Fixed:** claps missing (Kolter: all 33 heard, 17 before), KI/KI's silent melody (level now +0.4 dB), every row's level within 1.7 dB, no peaks over full scale when it plays (limiter; unit-tested, speaker output not recorded), the Studio's balance (read from the saved song), a second press saves nothing when nothing is empty.
+- **Not fixed: the kick.** On this yardstick a library kick is nearer in 4 of 7 (KI/KI twice, MikeQ, Kolter Drop 1), while Six AM's own whole-loop measure still puts the built one first. The two measures disagree, so only ears can settle it.
+- **Three songs never tried before**, app's own measure only: Mason Flint 80, Fovos 80, Retrouve 80 out of 100; built won every layer.

@@ -7,6 +7,7 @@
 // (lanes the map can't measure). The strip under the top bar (always 36 px) says what the empty
 // rebuild is, or sums it up, and on the right whether the original can play (slice 4, the Deck).
 // The rules live in @/lib/rebuild; edits go through the timeline (undo, autosave, playback).
+import Link from "next/link";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { libLaneType } from "@/lib/make/lib-loop";
 import type { LibrarySound } from "@/lib/make/library";
@@ -335,7 +336,7 @@ function SlotPanel({ doc, pick, sounds, loading, onClose, onFill, onEmpty, onLea
             {parts.map((p) => <PartItem key={p.id} p={p} on={inSlot?.source === "lib" && inSlot.libId === p.id} onClick={() => onFill(p)} />)}
           </div>
         ) : (
-          <p className={r.lbl}>No saved {NOUN[pick.lane] ?? noun} yet. <a className={cx(r.link, r.nowrap)} href={makeHref(doc.rebuild!.mapId, pick.lane, s)}>Build one in Make → {MAKE_TAB[pick.lane]?.[0] ?? "Bass"}</a></p>
+          <p className={r.lbl}>No saved {NOUN[pick.lane] ?? noun} yet. <Link className={cx(r.link, r.nowrap)} href={makeHref(doc.rebuild!.mapId, pick.lane, s)}>Build one in Make → {MAKE_TAB[pick.lane]?.[0] ?? "Bass"}</Link></p>
         )}
       {st.state === "filled" ? <button className={r.link} onClick={onEmpty}>Empty this slot</button>
         : st.state === "left" ? <span className={r.lbl} role="status">Left empty · <button className={r.link} onClick={() => onLeave(false)}>Undo</button></span>

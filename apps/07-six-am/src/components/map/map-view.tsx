@@ -17,6 +17,7 @@ import { ApiError, mentorApi, useAccessCode } from "@/lib/mentor/client";
 import { LabView, type LabStart } from "@/components/lab/lab-view";
 import { OwnLab } from "@/components/own/own-lab";
 import { isOwnId } from "@/lib/own/store";
+import { dropHeardUnless, heardFor, keepHeard } from "@/lib/lab/heard";
 import { misreadTempo } from "@/lib/map/build";
 import { listenWholeTrack, type MapRun } from "@/lib/map/listen";
 import type { TrackMap } from "@/lib/map/types";
@@ -38,6 +39,8 @@ const RULER_PX = 1290; // the ruler's width at the 1440 px laptop layout
 const report = (extra: Partial<NonNullable<Window["__sixamMap"]>>) => { window.__sixamMap = { status: "idle", ...window.__sixamMap, ...extra }; };
 
 export function MapView({ id, auto, quiet = false, start }: { id: string; auto: boolean; quiet?: boolean; start?: LabStart }) {
+  // L344: one heard song in memory at a time; opening one you own lets go of it.
+  useEffect(() => { if (isOwnId(id)) dropHeardUnless(); }, [id]);
   // Phase 8 slice 3 (H6, H7): a song you own lives in this browser, not on the server.
   if (isOwnId(id)) return <OwnLab id={id} quiet={quiet} start={start} />;
   return <StreamedMap id={id} auto={auto} quiet={quiet} start={start} />;
@@ -71,6 +74,7 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
         const good = m && !misreadTempo(m) ? m : null;
         if (m && !good) setOldName({ title: m.title, uploader: m.uploader });
         if (m && !good) setProblem("Six AM may have got this song's tempo wrong last time, so its bars can drift. Listen once more to fix it.");
+        dropHeardUnless(id, a?.id, good?.id);
         setAnalysis(a); setMap(good); setPhase({ is: "ready" }); report({ status: good ? "done" : "idle", map: good ?? undefined });
       },
       (e) => { if (!on) return; setPhase(e instanceof ApiError && e.status === 401 ? { is: "locked", error: "That code didn't work." } : { is: "problem", text: e instanceof Error ? e.message : "Something went wrong." }); },
@@ -91,13 +95,16 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
     setLive({ map: null, heardSec: 0, durationSec: (analysis?.durationMs ?? 0) / 1000 });
     report({ status: "running", startedAt: Date.now(), error: undefined });
     try {
-      capture.current ??= await startTabCapture(() => { capture.current = null; });
+      capture.current ??= await startTabCapture(() => { capture.current = null; }, true);
       if (!analysis) ears.current ??= new EarsClient();
       const run = await listenWholeTrack({
         url: id, player, capture: capture.current, ears: ears.current, known: analysis, signal: abort.current.signal,
         onStage: (st) => { if (st.stage === "listening") setLive((l) => ({ map: l?.map ?? null, heardSec: st.seconds, durationSec: st.of })); },
         onPartial: (p) => setLive({ map: p.map, heardSec: p.heardSec, durationSec: p.durationSec }),
       });
+      // L344: the Lab plays from this listen, so Chrome's sharing ends here.
+      if (run.heard) keepHeard([id, run.map.id], run.heard);
+      capture.current?.stop();
       // Numbers only go to the server: the new Ears result (if any) and the map.
       let saved = "saved";
       try {
@@ -143,7 +150,7 @@ function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boo
   if (phase.is === "loading") return <Notice text="Loading the map…" />;
 
   // A saved map opens in the Lab (S1); the hidden player below is only for the first listen.
-  if (map && !live) return <LabView map={map} analysis={analysis} code={code} quiet={quiet} start={start} />;
+  if (map && !live) return <LabView map={map} analysis={analysis} code={code} quiet={quiet} start={start} heard={heardFor(id, map.id)} />;
 
   return (
     <>

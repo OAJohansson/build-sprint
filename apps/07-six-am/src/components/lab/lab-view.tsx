@@ -19,6 +19,7 @@ import type { EarsAnalysis } from "@/lib/ears/results";
 import { LiveError, PART_NAMES, type PartName } from "@/lib/lab/live";
 import { LOOP_CAP_BARS, barToMs, loopBars, msToBar } from "@/lib/lab/timing";
 import { midRmsDb } from "@/lib/make/lib-loop";
+import type { HeardSong } from "@/lib/lab/heard";
 import { LabTransport, type TransportState } from "@/lib/lab/transport";
 import { clockMs, labParts, labSections, sectionAt, type LabSection } from "@/lib/lab/view";
 import type { TrackMap } from "@/lib/map/types";
@@ -138,7 +139,8 @@ const BASS_DUCK = Math.pow(10, -10 / 20);
 /** Phase 8 (H4): which drum part Make's Original plays on each row (kick, claps, hats). */
 const SUB_OF_ROW: Record<MakeRow, DrumSub> = { kick: "kick", clap: "claps", hat: "hats", ohat: "hats", perc: "hats", ride: "hats" };
 const ORIGINAL_OF = Object.fromEntries(MAKE_ROWS.map((r) => [r, (["kick", "claps", "hats"] as const).map((x) => x === SUB_OF_ROW[r])])) as Record<MakeRow, boolean[]>;
-const FIRST_LINE = "To split the parts, Six AM plays the song again from SoundCloud in a small window. It never keeps the audio.";
+/** Only for a song opened again later (L344): one just heard plays from the page's memory. */
+const FIRST_LINE = "Six AM keeps a song only while its page is open, so this one plays again from SoundCloud in a small window.";
 
 function problemText(e: unknown): string {
   if (e instanceof LiveError) {
@@ -162,7 +164,7 @@ const FAILED = "Six AM couldn’t build this one. Loop the section again to retr
 /** Phase 8 slice 3 (H6): a song you own, played from its stored parts (no Deck); its drum parts' levels per bar. */
 export type OwnedSong = { src: OwnSource; subLevels: (number | null)[][] };
 
-export function LabView({ map, analysis, code, quiet, local, roughSplit, start, owned }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean; local?: LocalLoop; roughSplit?: boolean; start?: LabStart; owned?: OwnedSong }) {
+export function LabView({ map, analysis, code, quiet, local, roughSplit, start, owned, heard }: { map: TrackMap; analysis: EarsAnalysis | null; code: string; quiet: boolean; local?: LocalLoop; roughSplit?: boolean; start?: LabStart; owned?: OwnedSong; heard?: HeardSong | null }) {
   const parts = useMemo(() => labParts(map), [map]);
   const sections = useMemo(() => labSections(map), [map]);
   const bars = map.bars;
@@ -246,7 +248,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
       saveTimer = setTimeout(() => { mentorApi(code).putMap({ ...map, ...saved }).catch(() => {}); }, 8000);
     };
     const t = new LabTransport({
-      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, knownDrumLevels: map.drumLevels, quiet, deckPath: "/deck", roughSplit, own: owned?.src,
+      url: map.id, bpm, originSec: origin, bars, durationMs: map.durationSec * 1000, knownChords: map.chords, knownLevels: map.partLevels, knownDrumLevels: map.drumLevels, quiet, deckPath: "/deck", roughSplit, own: owned?.src, heard: heard ?? undefined,
       onChange: setTs,
       onChords: (cells) => { setChords(cells); saved.chords = cells; save(); },
       onLevels: (lv) => { setLevels(lv); saved.partLevels = lv; save(); },
@@ -413,7 +415,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
       shelf: (on) => { drumsRef.current?.setShelf(on); makeRef.current?.setShelf(on); },
     };
     return () => { cancelAnimationFrame(raf); clearTimeout(saveTimer); spike?.stop(); t.dispose(); tr.current = null; };
-  }, [map, bpm, origin, bars, code, quiet, local, roughSplit, owned]);
+  }, [map, bpm, origin, bars, code, quiet, local, roughSplit, owned, heard]);
 
   // S3 Make: the same transport, the same loop; Make's own state survives the switch (T87).
   const title = analysis?.title || map.title || "Untitled";
@@ -679,12 +681,14 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
   const ready = ts?.phase === "ready";
   const starting = ts?.phase === "starting";
   const model = ts?.model;
-  const loading = starting && !!model && !model.ready;
+  // L344: from memory, the wait for the splitter shows when something waits for it (a part to play, a loop to fill).
+  const loading = !!model && !model.ready && !model.error && (starting || (!!heard && (!!ts?.catching || ts?.loop?.state === "filling")));
   const pctLoaded = model && model.total ? Math.floor((model.loaded / model.total) * 100) : 0;
   // Why B can't play yet, said on the button itself (owner, 23 Dec).
   const lp = ts?.loop, tabState = allOn ? null : family === "drums" ? drums.readState : family === "melody" ? melody.readState : family === "fx" ? fx.readState : make.readState;
   const nothing = allOn ? states.every((x) => x === "none") : tabState === "nohits" || tabState === "nonotes" || tabState === "error";
   const bWait = lp?.state === "memory" ? (nothing ? "nothing to play" : "building…")
+    : heard && lp?.state === "filling" ? (lp.etaS != null ? `in ${lp.etaS} s` : "getting ready…")
     : !ts?.playing ? (ts?.phase === "starting" ? "starting…" : "press Play") : lp?.etaS != null ? `in ${Math.max(1, Math.round(lp.etaS))} s` : "filling the loop";
   const status = ts?.localPrep !== null && ts?.localPrep !== undefined
     ? `Splitting the test loop… ${Math.round(ts.localPrep * 100)}%`
@@ -692,7 +696,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     ? `Getting ready… ${model!.downloading ? `${pctLoaded}%` : ""}${model!.downloading && model!.etaS !== null && model!.etaS > 3 ? ` · first time only, about ${Math.round(model!.etaS)} s` : ""}`
     // LS1-N4: a loop's first passes wait at the wrap while the Deck goes back to its start.
     // U6 (user test 12 Nov): in Make the panel says the countdown; the header only says it's filling.
-    : ts?.catching ? `${ts.loop?.state === "filling" ? "filling the loop…" : "catching up…"}${ts.catchLeftS && !(mode === "make" && ts.loop?.state === "filling") ? ` ${ts.catchLeftS} s` : ""}` : "";
+    : ts?.catching ? `${ts.loop?.state === "filling" ? "filling the loop…" : heard ? "splitting the parts…" : "catching up…"}${ts.catchLeftS && !(mode === "make" && ts.loop?.state === "filling") ? ` ${ts.catchLeftS} s` : ""}` : "";
   const here = sectionAt(sections, pos.bar);
   const heardMsFn = useCallback(() => tr.current?.heardMs() ?? 0, []);
   const loopSec = loop ? sectionAt(sections, loop.from) : null;
@@ -705,6 +709,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
   const deckText = ready ? "Deck on" : starting ? "Deck opening…" : ts?.deckOpen ? "Deck open" : "Deck off";
   // Fidelity round (T285): A / B's place in the head (Make), filled by the open tab through a portal.
   const [abSlot, setAbSlot] = useState<HTMLDivElement | null>(null);
+  const heardError = heard ? ts?.error ?? model?.error ?? null : null;
   const closedLine = ts?.phase === "stopped" && ts.deckClosed ? "Deck closed. Press Play to open it again." : null;
 
   return (
@@ -718,7 +723,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
             isn't simply on (opening, open elsewhere, off), so the track head never shifts for it. */}
         <div className={s.appRight}>
           <JobChip />
-          {owned || local || ready ? null : (
+          {owned || local || heard || ready ? null : (
             <span className={s.deck} title="SoundCloud plays in the small Six AM Deck window; you hear the parts here">
               <i className={s.dotOff} aria-hidden />
               <span className={s.muted}>{deckText}</span>
@@ -761,7 +766,7 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
         </div>
       </div>
       {loading && <div className={s.progress}><i style={{ width: `${model!.downloading ? pctLoaded : 100}%` }} /></div>}
-      {problem || closedLine ? <p className={s.alertLine} role="alert">{problem ?? closedLine}</p>
+      {problem || closedLine || heardError ? <p className={s.alertLine} role="alert">{problem ?? closedLine ?? heardError}</p>
         : starting ? <p className={s.firstLine} role="status">{FIRST_LINE}</p> : null}
       {mode === "listen" ? (
         <div ref={grid} style={{ display: "contents" }}>

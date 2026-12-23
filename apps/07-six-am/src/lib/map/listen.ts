@@ -1,6 +1,7 @@
 // The full-track listen (A1): play a SoundCloud track from start to end through the existing tab
 // capture and turn it into frame features as it plays. PCM lives in a half-second buffer, is read
-// into numbers and dropped; nothing is recorded, stored or uploaded. When the track has no Ears
+// into numbers and dropped. The song itself stays in the page's memory for the Lab (L344, lab/heard.ts);
+// nothing is written to disk, uploaded or sent. When the track has no Ears
 // result yet, the four usual 30 s snippets are cut from the same listen (in memory, one at a time)
 // and analysed by the Ears worker, so tempo and key come from Ears as everywhere else.
 import { resampleTo16k, type TabCapture } from "@/lib/ears/capture";
@@ -8,6 +9,7 @@ import type { EarsClient } from "@/lib/ears/ears-client";
 import { toAnalysis, type EarsAnalysis } from "@/lib/ears/results";
 import { snippetPlan, type Snippet } from "@/lib/ears/snippets";
 import type { EarsResult } from "@/lib/ears/types";
+import { HEARD_MAX_S, HeardRecorder, type HeardSong } from "@/lib/lab/heard";
 import { LoadError, type Player, type ScSound } from "@/lib/ears/widget";
 import type { BarRaw, FrameSeries } from "./bars";
 import { buildMap } from "./build";
@@ -31,6 +33,8 @@ export type MapRun = {
   analysis: EarsAnalysis | null;
   raws: BarRaw[];
   downbeatScores: number[];
+  /** The song as heard, on the map's own track time, in memory only (L344); null when it is too long to keep. */
+  heard: HeardSong | null;
   /** The frame features on track time (numbers only), for the debug page and offline tuning. */
   series: FrameSeries;
   timings: { loadMs: number; listenMs: number; buildMs: number; heardSec: number; frames: number; anchors: number; segments: number };
@@ -98,6 +102,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export async function listenWholeTrack(o: {
   url: string;
   player: Player;
+  /** Stereo (startTabCapture(…, true)). */
   capture: TabCapture;
   /** Needed only when `known` is null (the snippets are analysed by Ears). */
   ears: EarsClient | null;
@@ -129,6 +134,7 @@ export async function listenWholeTrack(o: {
   // shortcut: frame features run on the main thread (~5 ms per half second of audio); move them into
   // a worker if the map view's own rendering ever stutters during a listen.
   const analyser = new FrameAnalyser(rate);
+  const recorder = durationSec <= HEARD_MAX_S ? new HeardRecorder(rate) : null;
   const frameParts: Float32Array[] = [];
   const anchors: Anchor[] = [];
   // Ears snippets cut from this listen, only when the track has no result yet.
@@ -177,7 +183,7 @@ export async function listenWholeTrack(o: {
   await new Promise<void>((resolve, reject) => {
     let finished = false;
     const offFinish = player.onFinish(() => { finished = true; });
-    const onAbort = () => { cleanup(); reject(new MapError("cancelled", "Cancelled.")); };
+    const onAbort = () => { cleanup(); recorder?.drop(); reject(new MapError("cancelled", "Cancelled.")); };
     signal.addEventListener("abort", onAbort);
     // Ends on FINISH; a watchdog stops a listen that runs far past the track's length (a stall).
     const deadline = performance.now() + (durationSec * 1.5 + 60) * 1000;
@@ -191,9 +197,11 @@ export async function listenWholeTrack(o: {
       offFinish();
       signal.removeEventListener("abort", onAbort);
     }
-    capture.tap.port.onmessage = (e: MessageEvent<Float32Array>) => {
+    capture.tap.port.onmessage = (e: MessageEvent<{ l: Float32Array; r: Float32Array }>) => {
       if (!player.playing) return; // only count audio while the widget plays
-      const block = e.data;
+      const { l, r } = e.data, block = new Float32Array(l.length);
+      for (let i = 0; i < block.length; i++) block[i] = (l[i] + r[i]) / 2;
+      recorder?.push(l, r);
       if (player.positionMs !== lastPos) { lastPos = player.positionMs; anchors.push({ cap: got / rate, pos: lastPos / 1000 }); }
       // Snippets for Ears: the part of this block that falls inside a planned window (track time).
       if (snips.length) {
@@ -265,6 +273,7 @@ export async function listenWholeTrack(o: {
     throw new MapError("no-tempo", e instanceof Error ? e.message : String(e));
   }
   return {
+    heard: recorder?.finish(segs, durationSec) ?? null,
     map: built.map, analysis, raws: built.raws, downbeatScores: built.downbeatScores, series,
     timings: { loadMs: Math.round(loadMs), listenMs: Math.round(listenMs), buildMs: Math.round(performance.now() - b0), heardSec: Math.round(heardSec * 10) / 10, frames: analyser.count, anchors: anchors.length, segments: segs.length },
   };

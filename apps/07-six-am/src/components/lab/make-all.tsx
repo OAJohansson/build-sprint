@@ -3,6 +3,7 @@
 // Make, All (night plan, step 8): every layer of the loop built one after another, played together against
 // the original's layers, then laid out over the whole song in the Studio. The layers' own tabs do the work
 // (their models read, build and render while `prepare` is on); this only mixes what they made.
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { LabTransport, LoopState } from "@/lib/lab/transport";
 import { canSwap, hasRoom, mixLayers, studioLevels, type BuiltPart, type LayerOut } from "@/lib/make/all";
@@ -72,6 +73,7 @@ export function useAll(o: AllOpts) {
     return () => clearTimeout(t);
   }, [o.active, key, o.loopKey, mineS?.key, muted, tr]);
 
+  const router = useRouter();
   /** A song built before asks first: put these in place of the earlier ones, or only fill what is empty. */
   const layOut = async (how: "ask" | "replace" | "fill" = "ask") => {
     setLay({ state: "saving" });
@@ -89,7 +91,7 @@ export function useAll(o: AllOpts) {
       for (const x of open) { const snd = await x.save(); if (snd) parts.push({ ...snd, level: levels[rows.indexOf(x)] }); else lost.push(x.name); }
       if (lost.length) throw new Error(`Couldn't save the ${lost.join(", ")}, so nothing was laid out yet. Try again.`);
       await layOutRebuild(o.code, o.mapId, parts, from, how === "replace");
-      location.href = `/?rebuild=${encodeURIComponent(o.mapId)}`;
+      router.push(`/?rebuild=${encodeURIComponent(o.mapId)}`); // client-side: the heard song stays in memory (L344)
     } catch (e) {
       setLay({ state: "error", text: e instanceof Error ? e.message : "Couldn't lay it out. Try again." });
     }
@@ -117,7 +119,7 @@ export function AllMiddle({ m, loop, playing, onOpen }: { m: AllModel; loop: Loo
             <li key={x.id} data-off={off || x.state === "none" ? "" : undefined}>
               <i style={{ background: x.color }} aria-hidden />
               <b>{x.name}</b>
-              <span className={a.note} role="status">{filling ? (playing ? "Waiting for the loop" : "Press Play to fill the loop") : WORD[x.state] || x.note}</span>
+              <span className={a.note} role="status">{filling ? (playing || loop.auto ? "Waiting for the loop" : "Press Play to fill the loop") : WORD[x.state] || x.note}</span>
               {x.state === "ready" && <button type="button" className={s.ghost} aria-pressed={!off} onClick={() => m.toggle(x.id)} title={off ? `Bring the ${x.name.toLowerCase()} back in both A and B` : `Leave the ${x.name.toLowerCase()} out of both A and B`}>{off ? "Off" : "On"}</button>}
               <button type="button" className={s.ghost} onClick={() => onOpen(x.id)}>Adjust</button>
             </li>

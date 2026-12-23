@@ -5,6 +5,8 @@
 // No UI. Rights (L143, L161): live regions play once and are dropped; a loop's parts live in memory
 // only while the loop is on (max 16 bars) and are zeroed when it ends, the loop changes or the
 // transport stops; chords are kept as names only. Nothing is stored, exported or uploaded.
+// L344: a song just heard in full plays from this page's memory instead (heard.ts): no Deck, no
+// second share; its parts are separated piece by piece as they are needed.
 import { BarLevels, type PartLevels } from "./activity";
 import { ChordCells } from "./chords";
 import { DeckRemote, type DeckState } from "./deck-protocol";
@@ -15,6 +17,7 @@ import { analyseLoop, band, closeness, stepEnergy, type Closeness, type LoopRepo
 import { drumsCloseness, drumsReport, type DrumsCloseness } from "@/lib/make/drums-make";
 import { limitPeaks, lufs, rmsDb } from "@/lib/make/level";
 import { RecentParts, faded } from "./recent";
+import { HEARD_RATE, TILE, TILE_FADE, TILE_STEP, tileOf, type HeardSong } from "./heard";
 import { Separator, type Parts } from "./separator-client";
 import { DrumSplitter } from "./drumsplit-client";
 import { AidsSplitter } from "./aids-client";
@@ -38,6 +41,8 @@ const CATCH_S = 6.5;
 /** A song you own plays from disk in 2 s pieces, read when less than 3 s is scheduled. */
 const OWN_CHUNK_S = 2;
 const OWN_AHEAD_S = 3;
+/** A heard song (L344) is split this far ahead of what plays. */
+const HEARD_AHEAD_S = 8;
 
 export type ModelProgress = {
   /** Bytes so far and in all (0 when unknown); `downloading` false when it came from the cache. */
@@ -54,6 +59,8 @@ export type LoopState = {
   startMs: number; endMs: number; state: "filling" | "memory"; filled: number;
   /** While filling: seconds until it's in memory (estimate), and how many times a pass fell short. */
   etaS: number | null; laps: number;
+  /** L344: fills from the song in memory, playing or not. */
+  auto?: boolean;
 };
 
 /**
@@ -163,6 +170,8 @@ export type TransportOptions = {
   roughSplit?: boolean;
   /** Phase 8 slice 3 (H6): a song you own, played from its stored parts; no Deck, no live separation. */
   own?: OwnSource;
+  /** L344: the song as just heard, in this page's memory; no Deck. It belongs to the page, not to this transport. */
+  heard?: HeardSong;
   /** Where the Deck page lives (the dev spike has its own). */
   deckPath?: string;
   hopS?: number;
@@ -238,6 +247,9 @@ export class LabTransport {
   private own: OwnSource | null = null;
   private stream: { t0: number; startMs: number; next: number; endsAt: number; sources: AudioBufferSourceNode[]; reading: boolean; gen: number } | null = null;
   private ownGen = 0;
+  /** L344: what plays from the heard song outside a memory loop (`t0`: ctx time of `startMs`, null until its first piece is split). */
+  private hs: { t0: number | null; startMs: number; next: number; endsAt: number; endMs: number; sources: AudioBufferSourceNode[]; busy: boolean } | null = null;
+  private heardSeen = new Set<number>();
 
   constructor(private o: TransportOptions) {
     this.chordCells = new ChordCells(o.bars, o.bpm, o.originSec, o.knownChords);
@@ -253,6 +265,13 @@ export class LabTransport {
       this.analysers = live.gains.map((g) => new StereoMeter(live.ctx, g));
       this.drumGainsOf(live);
       this.phase = "ready";
+    } else if (o.heard) {
+      // L344: ready at once; the splitter loads now so the first piece comes soon.
+      const live = LiveParts.local(o.quiet);
+      this.live = live;
+      this.analysers = live.gains.map((g) => new StereoMeter(live.ctx, g));
+      this.phase = "ready";
+      this.prepare();
     }
   }
 
@@ -462,7 +481,7 @@ export class LabTransport {
   play() {
     if (!this.live) return;
     const l = this.loopS;
-    if (this.own) void this.live.ctx.resume();
+    if (this.own || this.o.heard) void this.live.ctx.resume();
     if (l?.state === "memory") { this.startLoopSources(this.pausedMs); this.playingS = true; this.emit(true); return; }
     if (this.own) {
       if (this.pausedMs >= this.o.durationMs - 500) this.pausedMs = 0;
@@ -472,6 +491,7 @@ export class LabTransport {
       return;
     }
     if (this.pausedMs >= this.o.durationMs - 1000) this.pausedMs = 0; // at the end: from the top
+    if (this.o.heard) { this.playingS = true; this.error = null; this.startHeard(this.pausedMs); this.emit(true); return; }
     if (!this.startRecent(this.pausedMs)) this.seekLive(this.pausedMs);
   }
 
@@ -482,6 +502,7 @@ export class LabTransport {
     this.stopRecent();
     if (this.loopS?.state === "memory") this.stopLoopSources();
     else if (this.own) this.stopStream();
+    else if (this.o.heard) this.stopHeard();
     else {
       this.deck.pause();
       this.setLive(false);
@@ -506,7 +527,8 @@ export class LabTransport {
       this.emit(true);
       return;
     }
-    if (this.playingS) { if (!this.startRecent(ms)) this.seekLive(ms); }
+    if (this.playingS && this.o.heard) { this.startHeard(ms); this.emit(true); }
+    else if (this.playingS) { if (!this.startRecent(ms)) this.seekLive(ms); }
     else { this.pausedMs = ms; this.emit(true); }
   }
 
@@ -519,6 +541,7 @@ export class LabTransport {
    */
   setLoop(range: { startMs: number; endMs: number } | null, resume = true) {
     if (this.own) { void this.setOwnLoop(range); return; }
+    if (this.o.heard) { void this.setHeardLoop(range, resume); return; }
     // The test loop (no Deck): any loop inside the clip comes from memory at once; none = the whole clip.
     if (this.localParts && this.live) {
       const n = this.localParts[0].length, endMs = (n / this.live.rate) * 1000;
@@ -800,6 +823,7 @@ export class LabTransport {
     if (!this.playingS) return this.pausedMs;
     if (l?.state === "memory") return loopPositionMs(l.startMs, l.endMs, l.t0, now);
     if (this.own) return this.stream ? Math.min(this.o.durationMs, this.stream.startMs + Math.max(0, now - this.stream.t0) * 1000) : this.pausedMs;
+    if (this.o.heard) { const h = this.hs; return !h ? this.pausedMs : h.t0 === null ? h.startMs : Math.min(this.o.durationMs, h.endMs, h.startMs + Math.max(0, now - h.t0) * 1000); }
     if (this.mem && now < this.mem.endAt) return this.mem.startMs + Math.max(0, now - this.mem.t0) * 1000;
     if (this.gate) return this.gate.fromMs;
     if (!this.run || (this.unmuteAt !== null && now < this.unmuteAt)) return this.pausedMs;
@@ -809,6 +833,7 @@ export class LabTransport {
   get catching() {
     if (!this.live || !this.playingS || this.loopS?.state === "memory") return false;
     const now = this.live.ctx.currentTime;
+    if (this.o.heard) return !!this.hs && (this.hs.t0 === null || now >= this.hs.endsAt);
     if (this.mem && now < this.mem.endAt) return false;
     return isCatching(!!this.gate, this.unmuteAt, now);
   }
@@ -842,7 +867,7 @@ export class LabTransport {
       catching: this.catching,
       catchLeftS: this.catchLeftS,
       deckClosed: this.deckClosed,
-      loop: l ? { startMs: l.startMs, endMs: l.endMs, state: l.state, filled: l.state === "memory" ? 1 : l.buf?.progress ?? 0, etaS: this.fillEta(l), laps: l.laps } : null,
+      loop: l ? { startMs: l.startMs, endMs: l.endMs, state: l.state, filled: l.state === "memory" ? 1 : l.buf?.progress ?? 0, etaS: this.fillEta(l), laps: l.laps, auto: !!this.o.heard } : null,
       drums: l?.state === "memory" && l.drum ? this.drumState(l.drum) : this.own ? this.ownDrumState() : null,
       aids: l?.state === "memory" && l.aids ? { state: l.aids.state, progress: l.aids.progress, levelsDb: l.aids.levelsDb, sumDb: l.aids.sumDb, readyMs: l.aids.readyMs, ms: l.aids.ms, error: l.aids.error } : null,
       localPrep: this.localPrep,
@@ -869,7 +894,10 @@ export class LabTransport {
   private fillLeadS: number | null = null;
 
   private fillEta(l: Loop): number | null {
-    if (l.state !== "filling" || !l.buf || !this.playingS) return null;
+    if (l.state !== "filling" || !l.buf) return null;
+    // L344: from memory it fills as fast as the splitter works, playing or not (3 s more while the splitter loads).
+    if (this.o.heard) return Math.max(1, Math.ceil(((1 - l.buf.progress) * l.buf.total / TILE_STEP) * (this.o.heard.tileMs / 1000)) + (this.model?.ready ? 0 : 3));
+    if (!this.playingS) return null;
     const rate = this.live?.rate ?? 44100;
     const posS = (this.heardMs() - l.startMs) / 1000, filledS = (l.buf.progress * l.buf.total) / rate;
     // Filling past the playhead, out of a catch-up: the gap is the lead the next first figure uses.
@@ -886,6 +914,7 @@ export class LabTransport {
     setForeground(this, false);
     this.stopStream();
     this.own = null;
+    this.stopHeard();
     this.stopRecent();
     this.recent?.clear();
     this.dropLoop();
@@ -1022,6 +1051,133 @@ export class LabTransport {
     return { state: "ready", method: own.method, why: own.method === "bands" ? own.why : null, download: null, progress: 1, etaS: null, unsure: null, readyMs: 0, splitMs: 0, restDb: null, levelsDb: null, lowShares: null, error: null };
   }
 
+  // ── A song just heard, in this page's memory (L344) ────────────────────────────────────────────
+
+  /** Outside a memory loop: the parts from `ms`, piece by piece, each split just before it is needed. */
+  private startHeard(ms: number) {
+    this.stopHeard();
+    this.pausedMs = ms;
+    this.hs = { t0: null, startMs: ms, next: tileOf(msToSamples(ms, HEARD_RATE)), endsAt: 0, endMs: ms, sources: [], busy: false };
+    void this.feedHeard();
+  }
+
+  private async feedHeard() {
+    const live = this.live, song = this.o.heard, h = this.hs, sep = this.sep;
+    if (!live || !song || !sep || !h || h.busy) return;
+    const k = h.next, at = k * TILE_STEP, rate = HEARD_RATE, l = this.loopS;
+    if (at >= song.frames) return;
+    if (l?.state === "filling" && at >= msToSamples(l.endMs, rate)) return; // the loop is about to take over
+    h.busy = true;
+    try {
+      const parts = await song.tile(k, sep);
+      if (this.hs !== h || !this.live) return;
+      this.noteHeard(k, parts);
+      const ctx = live.ctx, from = Math.max(at, msToSamples(h.startMs, rate));
+      const soonest = ctx.currentTime + 0.05;
+      const startS = h.startMs / 1000;
+      h.t0 ??= soonest;
+      // Split later than it was due (a busy computer): everything after moves back, nothing is skipped.
+      const due = h.t0 + from / rate - startS;
+      if (due < soonest) h.t0 += soonest - due;
+      const when = h.t0 + from / rate - startS;
+      for (let p = 0; p < 4; p++) {
+        const buf = ctx.createBuffer(2, TILE, rate);
+        for (let c = 0; c < 2; c++) {
+          // The first and last 30 ms cross into the neighbouring pieces.
+          const a = Float32Array.from(parts[p * 2 + c]);
+          for (let i = 0; i < TILE_FADE; i++) { if (k > 0) a[i] *= i / TILE_FADE; a[TILE - 1 - i] *= (i + 1) / TILE_FADE; }
+          buf.copyToChannel(a, c);
+        }
+        const s = ctx.createBufferSource();
+        s.buffer = buf;
+        s.connect(live.gains[p]);
+        s.onended = () => { s.disconnect(); h.sources = h.sources.filter((x) => x !== s); };
+        s.start(when, (from - at) / rate);
+        h.sources.push(s);
+      }
+      h.next = k + 1;
+      h.endMs = Math.min(song.frames, at + TILE_STEP) / rate * 1000;
+      h.endsAt = h.t0 + h.endMs / 1000 - startS;
+      this.emit(true);
+    } catch (e) {
+      if (this.hs === h) this.failHeard(e);
+      return;
+    } finally { h.busy = false; }
+    if (this.hs === h && live.ctx.currentTime > h.endsAt - HEARD_AHEAD_S) void this.feedHeard();
+  }
+
+  private failHeard(e: unknown) {
+    this.pausedMs = this.heardMs();
+    this.stopHeard();
+    this.playingS = false;
+    this.error = `The parts couldn't be split: ${e instanceof Error ? e.message : String(e)}`;
+    this.emit(true);
+  }
+
+  private stopHeard(at?: number) {
+    const h = this.hs;
+    if (!h) return;
+    this.hs = null;
+    for (const s of h.sources) { try { s.stop(at); } catch { /* not started */ } if (at === undefined) s.disconnect(); }
+  }
+
+  /** What a piece tells the lanes: chord names and part levels per bar (numbers only), once per piece. */
+  private noteHeard(k: number, parts: Float32Array[]) {
+    if (this.heardSeen.has(k)) return;
+    this.heardSeen.add(k);
+    const n = TILE_STEP, startSec = (k * TILE_STEP) / HEARD_RATE, mono = new Float32Array(n);
+    for (let i = 0; i < n; i++) mono[i] = (parts[2][i] + parts[3][i] + parts[4][i] + parts[5][i]) / 4;
+    const changed = this.chordCells.add(mono, HEARD_RATE, startSec);
+    if (changed.length) this.o.onChords?.([...this.chordCells.cells], changed);
+    if (this.barLevels.add(parts, 0, n, startSec, HEARD_RATE, 1).length) this.o.onLevels?.(this.levels());
+  }
+
+  /** Any section loops from memory as soon as its pieces are split (a few seconds), playing or paused. */
+  private async setHeardLoop(range: { startMs: number; endMs: number } | null, resume: boolean) {
+    const song = this.o.heard!, sep = this.prepare(), rate = HEARD_RATE, at = this.heardMs();
+    const wasMemory = this.loopS?.state === "memory";
+    this.dropLoop();
+    if (!range) {
+      if (this.playingS && wasMemory && resume) this.startHeard(at);
+      else if (!this.playingS || wasMemory) this.pausedMs = at;
+      this.emit(true);
+      return;
+    }
+    const a = Math.max(0, msToSamples(range.startMs, rate)), len = msToSamples(range.endMs - range.startMs, rate);
+    const buf = new LoopBuffer(len, Math.round(TAIL_S * rate));
+    const l: Loop = { startMs: (a / rate) * 1000, endMs: ((a + len) / rate) * 1000, state: "filling", buf, audio: null, sources: [], t0: 0, laps: 0 };
+    this.loopS = l;
+    const inside = at >= l.startMs && at < l.endMs;
+    if (!this.playingS) this.pausedMs = inside ? at : l.startMs;
+    else if (!inside || !this.hs) this.startHeard(inside ? at : l.startMs);
+    this.emit(true);
+    try {
+      for (let k = tileOf(a); k * TILE_STEP < a + buf.total; k++) {
+        const parts = await song.tile(k, sep);
+        if (this.loopS !== l || !this.live) return;
+        this.noteHeard(k, parts);
+        buf.write(parts, k * TILE_STEP - a, 0, TILE_FADE);
+        this.emit(true);
+      }
+    } catch (e) {
+      if (this.loopS === l) { this.dropLoop(); this.failHeard(e); }
+      return;
+    }
+    const ctx = this.live!.ctx;
+    l.audio = this.loopAudio(l, ctx);
+    l.state = "memory";
+    if (this.playingS) {
+      // From what is playing to the same spot of the loop, at one scheduled moment.
+      const when = ctx.currentTime + 0.05, h = this.hs;
+      const pos = Math.max(l.startMs, h && h.t0 !== null ? Math.min(h.endMs, h.startMs + (when - h.t0) * 1000) : this.pausedMs);
+      this.stopHeard(when);
+      this.startLoopSources(pos < l.endMs ? pos : l.startMs + ((pos - l.startMs) % (l.endMs - l.startMs)), when);
+    }
+    this.startDrumSplit(l);
+    this.startAids(l);
+    this.emit(true);
+  }
+
   // ── Internals ──────────────────────────────────────────────────────────────────────────────────
 
   /** Seek the Deck to `ms` (a pre-roll before a loop's start) and mute until new audio plays. */
@@ -1057,6 +1213,7 @@ export class LabTransport {
   private onDeck(s: DeckState) {
     this.deckWaiters.forEach((f) => f());
     this.deckWaiters.clear();
+    if (this.o.heard) return;
     const live = this.live;
     if (!live) {
       // A Deck left playing (the Lab was reloaded, sharing stopped): nobody hears its parts, and
@@ -1132,16 +1289,7 @@ export class LabTransport {
   private toMemory(l: Loop, run: Run) {
     const live = this.live!;
     const ctx = live.ctx;
-    const chans = l.buf!.build();
-    l.buf!.drop();
-    l.buf = null;
-    l.audio = [0, 1, 2, 3].map((p) => {
-      const b = ctx.createBuffer(2, chans[0].length, live.rate);
-      b.copyToChannel(chans[p * 2], 0);
-      b.copyToChannel(chans[p * 2 + 1], 1);
-      chans[p * 2].fill(0); chans[p * 2 + 1].fill(0);
-      return b;
-    });
+    l.audio = this.loopAudio(l, ctx);
     l.state = "memory";
     const T = playTimeOf(l.endMs, run.offsetS, live.delayS);
     const when = Math.max(T, ctx.currentTime + 0.02);
@@ -1153,6 +1301,20 @@ export class LabTransport {
     this.startDrumSplit(l);
     this.startAids(l);
     this.emit(true);
+  }
+
+  /** The filled loop as one stereo buffer per part, its wrap crossfaded; the fill buffer is dropped. */
+  private loopAudio(l: Loop, ctx: AudioContext) {
+    const chans = l.buf!.build();
+    l.buf!.drop();
+    l.buf = null;
+    return [0, 1, 2, 3].map((p) => {
+      const b = ctx.createBuffer(2, chans[0].length, HEARD_RATE);
+      b.copyToChannel(chans[p * 2], 0);
+      b.copyToChannel(chans[p * 2 + 1], 1);
+      chans[p * 2].fill(0); chans[p * 2 + 1].fill(0);
+      return b;
+    });
   }
 
   /**
@@ -1476,7 +1638,12 @@ export class LabTransport {
       if (!this.stream.reading && this.stream.next < this.own.frames && live.ctx.currentTime > this.stream.endsAt - OWN_AHEAD_S) void this.feedStream();
       if (this.stream.next >= this.own.frames && live.ctx.currentTime >= this.stream.endsAt) { this.stopStream(); this.playingS = false; this.pausedMs = this.o.durationMs; this.emit(true); }
     }
-    if (live && this.playingS && !this.own) {
+    if (live && this.playingS && this.o.heard && this.hs) {
+      const h = this.hs, now = live.ctx.currentTime;
+      if (h.t0 !== null && h.next * TILE_STEP >= this.o.heard.frames && now >= h.endsAt) { this.stopHeard(); this.playingS = false; this.pausedMs = this.o.durationMs; this.emit(true); }
+      else if (now > h.endsAt - HEARD_AHEAD_S) void this.feedHeard();
+    }
+    if (live && this.playingS && !this.own && !this.o.heard) {
       const now = live.ctx.currentTime;
       const l = this.loopS, run = this.run;
       // A pass reached the loop's end without all of it: go back to its start and fill it in one

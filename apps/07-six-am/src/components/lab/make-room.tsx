@@ -407,7 +407,7 @@ export function MakeRoom(p: RoomProps) {
   // FX are timed to the section, not heard alone (fold-fx: "Timed to Drop 1, 3:06–3:21, looping").
   const lead = family === "fx" ? "Timed to" : `${partName} alone,`;
   const caption = loop
-    ? `${lead} ${[where, `${clockMs(loop.startMs)}–${clockMs(loop.endMs)}`].filter(Boolean).join(", ")}, ${loop.state === "memory" ? "looping" : p.playing ? "filling the loop" : "the loop fills when you press Play"}`
+    ? `${lead} ${[where, `${clockMs(loop.startMs)}–${clockMs(loop.endMs)}`].filter(Boolean).join(", ")}, ${loop.state === "memory" ? "looping" : p.playing || loop.auto ? "filling the loop" : "the loop fills when you press Play"}`
     : family === "fx" ? "Timed to the section" : `${partName} alone`;
   const later = family === "vocals" || (family === "melody" && !MELODY_ON); // L247: Melody comes next phase
   // L290 (polish round): in Drums the Mentor rail folds to an "Ask the Mentor" button so the steps get
@@ -519,7 +519,7 @@ function waitLine(m: MakeModel, loop: LoopState | null, ready: boolean, playing:
   const lenS = Math.round((loop.endMs - loop.startMs) / 1000);
   if (loop.state === "filling") {
     if (loop.laps >= 2) return "The loop isn't filling: the part splitter is running behind on this Mac. Loop a shorter section, or close other tabs, then press Play again.";
-    if (!playing) return `Press Play. The loop fills from the song first (about ${lenS + 7} s), then your bass appears here.`;
+    if (!playing && !loop.auto) return `Press Play. The loop fills from the song first (about ${lenS + 7} s), then your bass appears here.`;
     return `Filling the loop… ${loop.etaS ?? lenS} s, then your bass appears here.`;
   }
   if (m.readState === "reading" || m.readState === "idle") return "Reading the bass's notes… a second.";

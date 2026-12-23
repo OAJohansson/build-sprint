@@ -647,7 +647,7 @@ function waitLine(m: DrumsModel, loop: LoopState | null, playing: boolean): stri
   const lenS = Math.round((loop.endMs - loop.startMs) / 1000);
   if (loop.state === "filling") {
     if (loop.laps >= 2) return "The loop isn't filling: the part splitter is running behind on this Mac. Loop a shorter section, or close other tabs, then press Play again.";
-    if (!playing) return `Press Play. The loop fills from the song first (about ${lenS + 7} s), then your drums appear here.`;
+    if (!playing && !loop.auto) return `Press Play. The loop fills from the song first (about ${lenS + 7} s), then your drums appear here.`;
     return `Filling the loop… ${loop.etaS ?? lenS} s`;
   }
   if (m.readState === "reading" || m.readState === "idle") return "Reading the drums… a second.";

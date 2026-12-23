@@ -205,7 +205,8 @@ export function useDrums(o: DrumsOpts) {
   const hitsOf = (r: Row) => (read ? base[r] ?? read.d.rows[r].hits : []);
   // A row Mine can play: it has hits and isn't off as doubtful (bleed, L225); then mute and solo choose what is heard.
   const on = useMemo(() => perRow((r) => !!read && !!played && played[r].length > 0 && (!read.d.rows[r].doubtful || anyway.includes(r))), [read, played, anyway]);
-  const heard = useMemo(() => heardRows(MAKE_ROWS, mute, solo), [mute, solo]);
+  // "Only this" is for listening on this tab: beside the other layers, and in the built song, every row that isn't muted plays (user test 23 Dec: the song came out without claps and hats).
+  const heard = useMemo(() => heardRows(MAKE_ROWS, mute, o.prepare ? perRow(() => false) : solo), [mute, solo, o.prepare]);
   const plays = useMemo(() => perRow((r) => on[r] && heard[r]), [on, heard]);
   // R3b, L268: the rows below the line (Shaker, Ride; Open hat too when it isn't read) and how each stands.
   const earRows: Row[] = useMemo(() => (read && read.d.openRead === false ? ["ohat", ...EAR_ROWS] : !read && !readOpen ? ["ohat", ...EAR_ROWS] : EAR_ROWS), [read, readOpen]);

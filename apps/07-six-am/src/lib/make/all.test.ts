@@ -1,3 +1,4 @@
+import { canSwap, swapParts } from "./all";
 import { studioLevels } from "./all";
 import { describe, expect, it } from "vitest";
 import { rebuildDoc } from "@/lib/rebuild";
@@ -55,3 +56,15 @@ describe("the song's balance in the Studio", () => {
   });
 });
 
+
+describe("building a song again", () => {
+  it("puts the new sound in every slot the old one had, and leaves what the owner placed", () => {
+    const first = layOut(doc(), [{ ...sound("k", "drums", "kick-909-round"), level: -21 }], 20).doc, again = { ...sound("k2", "drums", "kick-808-boom"), level: -20 };
+    expect(canSwap(first, again)).toBe(true);
+    const { doc: next, swapped } = swapParts(first, [again]);
+    expect(swapped).toBe(1);
+    expect(next.regions).toEqual(first.regions);
+    expect(next.sounds!.map((x) => (x.source === "lib" ? [x.preset, x.level] : null))).toEqual([["kick-808-boom", -20]]);
+    expect(canSwap(layOut(doc(), [sound("own", "drums", "kick-909-round")], 20).doc, again)).toBe(false);
+  });
+});

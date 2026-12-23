@@ -1,6 +1,6 @@
 import { api, ApiError, type Api } from "@/lib/api";
 import { shortTitle, type LibrarySound } from "@/lib/make/library";
-import { layOut, type BuiltPart } from "@/lib/make/all";
+import { layOut, swapParts, type BuiltPart } from "@/lib/make/all";
 import { mentorApi } from "@/lib/mentor/client";
 import { isOwnId, readSongData } from "@/lib/own/store";
 import { rebuildDoc, rebuildTrackId } from "@/lib/rebuild";
@@ -33,14 +33,14 @@ export async function openRebuild(client: Api, code: string, mapId: string): Pro
 
 /** Lays saved parts out over the song's rebuild and saves it; how many blocks went in, null with no map. Saved somewhere
  *  else in between (a Studio tab), it starts again from the newer one, so nobody's change is lost. */
-export async function layOutRebuild(code: string, mapId: string, parts: BuiltPart[], homeBar?: number): Promise<number | null> {
+export async function layOutRebuild(code: string, mapId: string, parts: BuiltPart[], homeBar?: number, replace = false): Promise<number | null> {
   const client = api(code);
   for (let go = 0; ; go++) {
     const t = await openRebuild(client, code, mapId);
     if (!t) return null;
-    const { doc, filled } = layOut(t.doc, parts, homeBar);
-    if (!filled) return 0;
-    try { await client.save(t.id, t.name, doc, t.updatedAt); return filled; }
+    const swap = replace ? swapParts(t.doc, parts) : { doc: t.doc, swapped: 0 }, { doc, filled } = layOut(swap.doc, parts, homeBar);
+    if (!filled && !swap.swapped) return 0;
+    try { await client.save(t.id, t.name, doc, t.updatedAt); return filled + swap.swapped; }
     catch (e) { if (!(e instanceof ApiError && e.status === 409) || go >= 3) throw e; }
   }
 }

@@ -5,8 +5,8 @@ export const rebuildHref = (mapId: string) => `/?rebuild=${encodeURIComponent(ma
 
 export function RebuildLink({ mapId, className }: { mapId: string; className?: string }) {
   return (
-    <a className={className} href={rebuildHref(mapId)} title="A Studio track with this song's sections laid out bar for bar, every slot empty for your saved parts">
-      Rebuild this song
+    <a className={className} href={rebuildHref(mapId)} title="This song's track in the Studio, section by section, with the parts you have put in it">
+      Open in the Studio
     </a>
   );
 }

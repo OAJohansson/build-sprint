@@ -3,7 +3,7 @@ import { REBUILD_LANES, fillSlot, partFits, sectionIndexAt, slotHint, slotState,
 import { legacyTrack } from "@/lib/studio-lanes";
 import { newId, type Doc } from "@/lib/timeline";
 import { fxRowOf, isFxPreset } from "./fx-synth";
-import { libLoopFrom } from "./lib-loop";
+import { libLaneType, libLoopFrom, type LibLoop } from "./lib-loop";
 import type { LibrarySound } from "./library";
 
 /** One layer as Make last rendered it, for the loop it was read from. `gainDb` puts it back at its own level. */
@@ -48,6 +48,19 @@ function placeFx(doc: Doc, part: BuiltPart): Doc {
     out = { ...out, sounds: have ? sounds : [...sounds, loop], regions: [...out.regions, { id: newId(), loopId: loop.id, track: legacyTrack("fx"), lane: "fx", start: riser ? sec.start - bars : sec.start, length: bars }] };
   });
   return out;
+}
+
+/** The sounds "Build the whole song" laid out earlier in this part's lane (they carry a level; what the owner placed doesn't). */
+const laid = (doc: Doc, part: { preset: string; part: LibrarySound["part"] }) => {
+  const type = libLaneType(part as LibrarySound), row = isFxPreset(part.preset) ? fxRowOf(part.preset) : null;
+  return (doc.sounds ?? []).filter((x): x is LibLoop => x.source === "lib" && x.level !== undefined && x.type === type && (!row || (isFxPreset(x.preset) && fxRowOf(x.preset) === row)));
+};
+export const canSwap = (doc: Doc, part: { preset: string; part: LibrarySound["part"] }) => laid(doc, part).length > 0;
+/** Puts new versions in place of the ones laid out earlier, in the same slots. */
+export function swapParts(doc: Doc, parts: BuiltPart[]): { doc: Doc; swapped: number } {
+  const next = new Map<string, LibLoop>();
+  for (const p of parts) for (const x of laid(doc, p)) if (!next.has(x.id)) next.set(x.id, { ...libLoopFrom(p, x.type, x.id), level: p.level ?? x.level } as LibLoop);
+  return { doc: { ...doc, sounds: (doc.sounds ?? []).map((x) => next.get(x.id) ?? x) }, swapped: next.size };
 }
 
 /** Would a part with this sound find an empty slot? Asked before it's saved, so a second press saves nothing for nothing. */

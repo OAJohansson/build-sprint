@@ -389,7 +389,13 @@ function Session({ track, tracks, status, draft, onSaveDraft, onChange, onRetry,
             // The gold "Save track" alone says it isn't saved yet (N9: no "Not saved ·" beside it).
             <button className={s.saveDraft} onClick={() => onSaveDraft(savedName.current, t.doc)} title="A starting point from the Mentor. It isn't saved until you press this.">Save track</button>
           ) : status === "conflict" ? (
-            <button className={cx(s.saveState, s.saveError)} onClick={() => location.reload()} title="This track was changed in another tab. Reload to get the newest version; your last change here isn't in it.">Changed in another tab · Reload</button>
+            <>
+              <span className={cx(s.saveState, s.saveError)}>Not saved</span>
+              <div className={s.clash} role="alert">
+                <span>This track was changed in another tab, so your last change here isn&rsquo;t saved.</span>
+                <button onClick={() => location.reload()}>Load the newest version</button>
+              </div>
+            </>
           ) : status === "error" ? (
             <button className={cx(s.saveState, s.saveError)} onClick={onRetry}>Not saved · Retry</button>
           ) : (

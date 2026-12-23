@@ -9,8 +9,8 @@ import a from "./all.module.css";
 
 export const GUIDE_KEY = "six-am:make-guide:v1";
 const STEPS: [title: string, text: string][] = [
-  ["Pick a section", "Click a part of the song in the strip at the top. It loops, and Six AM builds each layer of it: bass, drums, melody and effects."],
-  ["Compare", "Switch between A, the original, and B, what Six AM built. Turn a layer off to leave it out of both."],
+  ["Pick a section", "Click a part of the song in the strip at the top, then press Play. When the loop has filled, Six AM builds each layer of it, one after another."],
+  ["Compare", "Once the first layer is built, switch between A, the original, and B, what Six AM built. Turn a layer off to leave it out of both."],
   ["Adjust what sounds wrong", "Press Adjust on a layer to change its sound with a few knobs. You don't have to: every layer starts as close as Six AM can get it."],
   ["Build the whole song", "The gold button saves the layers and lays them out over the song in the Studio, where you can move things around."],
 ];

@@ -318,7 +318,7 @@ function SlotPanel({ doc, pick, sounds, loading, onClose, onFill, onEmpty, onLea
   const sentence = hint === "vocals" ? "The original has vocals here. Six AM can’t make vocals yet."
     : hint === "has" ? `The original has ${noun} here.`
     : hint === "none" ? `The original has no ${noun} here.`
-    : `No hint: Six AM can’t hear ${noun} in the original yet.`;
+    : `No hint: the map can’t tell where ${noun} plays.`;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { ref.current?.focus(); }, [pick.i, pick.lane]);
   return (

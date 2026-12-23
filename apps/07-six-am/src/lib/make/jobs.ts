@@ -445,7 +445,8 @@ function readFromParts(m: { left: Float32Array; right: Float32Array; rate: numbe
   const hits: DrumHit[] = [];
   for (const p of SPLIT_PARTS) {
     const row = PART_ROW[p];
-    const found = readDrumPart(parts[p][0], parts[p][1], m.rate, m.bpm, row);
+    // Claps by their own reader (every clear jump is a clap); on kicks and hats it hears ringing lows and shuffles as extra hits (MikeQ: 147 kicks for 79), so those keep readDrums.
+    const found = row === "clap" ? readDrumPart(parts[p][0], parts[p][1], m.rate, m.bpm, row) : readDrums(parts[p][0], parts[p][1], m.rate, m.bpm, 0).hits.sort((a, b) => a.t - b.t);
     const kept: DrumHit[] = [];
     for (const h of found) {
       const size = h.db !== undefined ? Math.pow(10, h.db / 20) : h.vel;

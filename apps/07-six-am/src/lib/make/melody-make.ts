@@ -311,7 +311,7 @@ export function renderMelodyMine(d: MelodyReading, sounds: Record<MelodyRow, Mel
     }
     let e = 0;
     for (let i = 0; i < samples; i++) { left[i] += r.left[i] * g; right[i] += r.right[i] * g; e += (((r.left[i] + r.right[i]) / 2) * g) ** 2; }
-    rowsDb[row] = dB(Math.sqrt(e / Math.max(1, samples)));
+    rowsDb[row] = dB(e / Math.max(1, samples));
   }
   return { left, right, rate, gains, rowsDb };
 }

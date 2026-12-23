@@ -120,6 +120,9 @@ describe("Suggest and the row's closeness (P6, Z6, L233)", () => {
       if (r.type !== "melody-render") throw new Error(r.type === "error" ? r.message : r.type);
       expect(Math.abs(lufs(r) - lufs({ left: mono, right: mono, rate: RATE })), kind).toBeLessThanOrEqual(0.1);
       expect(r.rowCloseness.chords?.score).toBeGreaterThanOrEqual(0);
+      // Each row's level is in the same dB as the whole (the Studio's balance is made from it).
+      const mid = r.left.map((x, i) => (x + r.right[i]) / 2), whole = 10 * Math.log10(mid.reduce((q, x) => q + x * x, 0) / mid.length);
+      expect(Math.abs(10 * Math.log10(Object.values(r.rowsDb).reduce((q, v) => q + 10 ** (v / 10), 0)) - whole), `${kind} rows' level`).toBeLessThan(2);
     }
   }, 30000);
 });

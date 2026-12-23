@@ -167,5 +167,15 @@ export function renderBass(notes: MakeNote[], p: SynthParams, o: { bpm: number; 
       out[s][i] = (y + subX) * gain;
     }
   }
+  if (p.pump) { applyPump(left, rate, o.bpm, p.pump); applyPump(right, rate, o.bpm, p.pump); }
   return { left, right, rate };
+}
+
+/** The dip under each beat, in time with it: `pump` is dB at even places round one beat. */
+export function applyPump(x: Float32Array, rate: number, bpm: number, pump: number[]): void {
+  const beat = secondsPer16th(bpm) * 4 * rate, P = pump.length;
+  for (let i = 0; i < x.length; i++) {
+    const p = ((i % beat) / beat) * P, j = Math.floor(p) % P, u = p - Math.floor(p);
+    x[i] *= Math.pow(10, (pump[j] + (pump[(j + 1) % P] - pump[j]) * u) / 20);
+  }
 }

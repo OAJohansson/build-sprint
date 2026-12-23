@@ -113,7 +113,7 @@ export function matchGain(original: Stereo, mine: Stereo, method: LevelMethod = 
 export function gainToLevel(targetDb: number, mine: Stereo, method: LevelMethod = "rms"): { db: number; gain: number } {
   const a = targetDb, b = (method === "lufs" ? lufs : rmsDb)(mine);
   if (a <= -120 || b <= -120) return { db: 0, gain: 1 };
-  const d = Math.max(-24, Math.min(24, a - b));
+  const d = Math.max(-60, Math.min(60, a - b)); // Mine is made, not recorded: turning it far up brings no noise with it (KI/KI's melody needed 40 dB)
   return { db: Math.round(d * 100) / 100, gain: Math.pow(10, d / 20) };
 }
 
@@ -131,4 +131,19 @@ export function abGain(target: { rmsDb: number; lufs?: number | null }, mine: St
   const l = target.lufs - lufs(mine);
   const d = Math.max(-24, Math.min(24, Math.max(r.db - RMS_LEEWAY_DB, Math.min(r.db + RMS_LEEWAY_DB, l))));
   return { db: Math.round(d * 100) / 100, gain: Math.pow(10, d / 20) };
+}
+
+/** Turns the peaks of a loop down so nothing goes over `ceiling`, gently enough (about ±60 ms) not to be heard as
+ *  distortion. The same arrays come back when nothing is over. The loop plays round, so its ends join up. */
+export function limitPeaks(left: Float32Array, right: Float32Array, ceiling = 0.98): { left: Float32Array; right: Float32Array } {
+  const B = 128, n = Math.min(left.length, right.length), m = Math.ceil(n / B), need = new Float64Array(m).fill(1);
+  let over = false;
+  for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(left[i]), Math.abs(right[i])); if (a > ceiling) { over = true; const b = (i / B) | 0; need[b] = Math.min(need[b], ceiling / a); } }
+  if (!over) return { left, right };
+  const S = 9, W = S + 1, at = (x: Float64Array, i: number) => x[((i % m) + m) % m];
+  const low = Float64Array.from(need, (_, b) => { let v = 1; for (let j = -W; j <= W; j++) v = Math.min(v, at(need, b + j)); return v; });
+  const g = Float64Array.from(low, (_, b) => { let v = 0; for (let j = -S; j <= S; j++) v += at(low, b + j); return v / (2 * S + 1); });
+  const L = new Float32Array(n), R = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const b = (i / B) | 0, f = (i % B) / B, k = g[b] * (1 - f) + at(g, b + 1) * f; L[i] = left[i] * k; R[i] = right[i] * k; }
+  return { left: L, right: R };
 }

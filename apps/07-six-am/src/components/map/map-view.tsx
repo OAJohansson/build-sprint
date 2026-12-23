@@ -14,7 +14,11 @@ import { keyLabel } from "@/lib/ears/labels";
 import type { EarsAnalysis } from "@/lib/ears/results";
 import { Player, widgetSrc } from "@/lib/ears/widget";
 import { ApiError, mentorApi, useAccessCode } from "@/lib/mentor/client";
-import { LabView } from "@/components/lab/lab-view";
+import { LabView, type LabStart } from "@/components/lab/lab-view";
+import { OwnLab } from "@/components/own/own-lab";
+import { isOwnId } from "@/lib/own/store";
+import { dropHeardUnless, heardFor, keepHeard } from "@/lib/lab/heard";
+import { misreadTempo } from "@/lib/map/build";
 import { listenWholeTrack, type MapRun } from "@/lib/map/listen";
 import type { TrackMap } from "@/lib/map/types";
 import { clock, rulerStep, viewLayers, viewSections, type Block } from "@/lib/map/view";
@@ -34,13 +38,23 @@ type Live = { map: TrackMap | null; heardSec: number; durationSec: number };
 const RULER_PX = 1290; // the ruler's width at the 1440 px laptop layout
 const report = (extra: Partial<NonNullable<Window["__sixamMap"]>>) => { window.__sixamMap = { status: "idle", ...window.__sixamMap, ...extra }; };
 
-export function MapView({ id, auto, quiet = false }: { id: string; auto: boolean; quiet?: boolean }) {
+export function MapView({ id, auto, quiet = false, start }: { id: string; auto: boolean; quiet?: boolean; start?: LabStart }) {
+  // L344: one heard song in memory at a time; opening one you own lets go of it.
+  useEffect(() => { if (isOwnId(id)) dropHeardUnless(); }, [id]);
+  // Phase 8 slice 3 (H6, H7): a song you own lives in this browser, not on the server.
+  if (isOwnId(id)) return <OwnLab id={id} quiet={quiet} start={start} />;
+  return <StreamedMap id={id} auto={auto} quiet={quiet} start={start} />;
+}
+
+function StreamedMap({ id, auto, quiet = false, start }: { id: string; auto: boolean; quiet?: boolean; start?: LabStart }) {
   const [code, setCode, ready] = useAccessCode();
   const [phase, setPhase] = useState<Phase>({ is: "loading" });
   const [analysis, setAnalysis] = useState<EarsAnalysis | null>(null);
   const [map, setMap] = useState<TrackMap | null>(null);
   const [live, setLive] = useState<Live | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  /** The name of a map that needs a new listen, so the page still says which song it is. */
+  const [oldName, setOldName] = useState<{ title: string; uploader: string } | null>(null);
   const [player, setPlayer] = useState<Player | null>(null);
   const capture = useRef<TabCapture | null>(null);
   const ears = useRef<EarsClient | null>(null);
@@ -54,7 +68,15 @@ export function MapView({ id, auto, quiet = false }: { id: string; auto: boolean
     const api = mentorApi(code);
     const none = (e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; };
     Promise.all([api.analysis(id).catch(none), api.map(id).catch(none)]).then(
-      ([a, m]) => { if (!on) return; setAnalysis(a); setMap(m); setPhase({ is: "ready" }); report({ status: m ? "done" : "idle", map: m ?? undefined }); },
+      ([a, m]) => {
+        if (!on) return;
+        // OR8-7: a map on a misread tempo is out of time everywhere, so ask for one new listen instead.
+        const good = m && !misreadTempo(m) ? m : null;
+        if (m && !good) setOldName({ title: m.title, uploader: m.uploader });
+        if (m && !good) setProblem("Six AM may have got this song's tempo wrong last time, so its bars can drift. Listen once more to fix it.");
+        dropHeardUnless(id, a?.id, good?.id);
+        setAnalysis(a); setMap(good); setPhase({ is: "ready" }); report({ status: good ? "done" : "idle", map: good ?? undefined });
+      },
       (e) => { if (!on) return; setPhase(e instanceof ApiError && e.status === 401 ? { is: "locked", error: "That code didn't work." } : { is: "problem", text: e instanceof Error ? e.message : "Something went wrong." }); },
     );
     return () => { on = false; };
@@ -73,13 +95,16 @@ export function MapView({ id, auto, quiet = false }: { id: string; auto: boolean
     setLive({ map: null, heardSec: 0, durationSec: (analysis?.durationMs ?? 0) / 1000 });
     report({ status: "running", startedAt: Date.now(), error: undefined });
     try {
-      capture.current ??= await startTabCapture(() => { capture.current = null; });
+      capture.current ??= await startTabCapture(() => { capture.current = null; }, true);
       if (!analysis) ears.current ??= new EarsClient();
       const run = await listenWholeTrack({
         url: id, player, capture: capture.current, ears: ears.current, known: analysis, signal: abort.current.signal,
         onStage: (st) => { if (st.stage === "listening") setLive((l) => ({ map: l?.map ?? null, heardSec: st.seconds, durationSec: st.of })); },
         onPartial: (p) => setLive({ map: p.map, heardSec: p.heardSec, durationSec: p.durationSec }),
       });
+      // L344: the Lab plays from this listen, so Chrome's sharing ends here.
+      if (run.heard) keepHeard([id, run.map.id], run.heard);
+      capture.current?.stop();
       // Numbers only go to the server: the new Ears result (if any) and the map.
       let saved = "saved";
       try {
@@ -125,12 +150,12 @@ export function MapView({ id, auto, quiet = false }: { id: string; auto: boolean
   if (phase.is === "loading") return <Notice text="Loading the map…" />;
 
   // A saved map opens in the Lab (S1); the hidden player below is only for the first listen.
-  if (map && !live) return <LabView map={map} analysis={analysis} code={code} quiet={quiet} />;
+  if (map && !live) return <LabView map={map} analysis={analysis} code={code} quiet={quiet} start={start} heard={heardFor(id, map.id)} />;
 
   return (
     <>
       <MapScreen
-        map={map} analysis={analysis} live={live} problem={problem}
+        map={map} analysis={analysis} live={live} problem={problem} oldName={oldName}
         canListen={!!player} onListen={listen} onStop={stop}
       />
       <iframe ref={onIframe} className={s.player} title="SoundCloud player" src={widgetSrc(id)} allow="autoplay" tabIndex={-1} aria-hidden />
@@ -140,11 +165,11 @@ export function MapView({ id, auto, quiet = false }: { id: string; auto: boolean
 
 /**
  * A track without a map yet (most reversible, S1): the Phase 3 full-track listen fills the map in
- * live; once it is saved the Lab opens on it (its header has "Rebuild this song", L273d). "Explain the structure",
+ * live; once it is saved the Lab opens on it (its header has "Open in the Studio", L273d). "Explain the structure",
  * the section reference player and the layer legend were removed with the Lab (S1).
  */
-function MapScreen({ map, analysis, live, problem, canListen, onListen, onStop }: {
-  map: TrackMap | null; analysis: EarsAnalysis | null; live: Live | null; problem: string | null;
+function MapScreen({ map, analysis, live, problem, oldName, canListen, onListen, onStop }: {
+  map: TrackMap | null; analysis: EarsAnalysis | null; live: Live | null; problem: string | null; oldName: { title: string; uploader: string } | null;
   canListen: boolean; onListen: () => void; onStop: () => void;
 }) {
   const listening = !!live;
@@ -163,8 +188,8 @@ function MapScreen({ map, analysis, live, problem, canListen, onListen, onStop }
   const layers = shown ? viewLayers(shown) : [];
   const clip = (b: Block[]) => (listening ? b.filter((x) => x.from <= heard).map((x) => ({ ...x, to: Math.min(x.to, heard + 1) })) : b);
 
-  const title = analysis?.title || map?.title || live?.map?.title || (listening ? "Listening…" : "Untitled");
-  const uploader = analysis?.uploader || map?.uploader || live?.map?.uploader || "";
+  const title = analysis?.title || map?.title || live?.map?.title || oldName?.title || (listening ? "Listening…" : "Untitled");
+  const uploader = analysis?.uploader || map?.uploader || live?.map?.uploader || oldName?.uploader || "";
   const key = map?.key || analysis?.key ? keyLabel(map?.key || analysis!.key, map?.scale || analysis!.scale) : "";
   const pct = (bar: number) => `${((bar - 1) / Math.max(1, bars)) * 100}%`;
   const w = (a: number, b: number) => `${((b - a) / Math.max(1, bars)) * 100}%`;
@@ -235,8 +260,8 @@ function MapScreen({ map, analysis, live, problem, canListen, onListen, onStop }
         )}
         {empty && (
           <div className={s.empty}>
-            <h2>Not mapped yet</h2>
-            <p>Play the whole track once; the map fills in as it plays. Then the Lab opens on it, where you can hear each part.</p>
+            <h2>{oldName ? "One more listen" : "Six AM hasn’t heard this song yet"}</h2>
+            <p>It plays once from start to end, and the map fills in as it goes. Then you can hear each part, and Six AM builds its layers.</p>
             {problem ? <p className={s.problem} role="alert">{problem}</p> : null}
             <button className={s.start} onClick={onListen} disabled={!canListen}>Listen and map</button>
           </div>

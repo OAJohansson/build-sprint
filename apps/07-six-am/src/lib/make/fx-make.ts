@@ -109,7 +109,7 @@ export function measureFx(L: Float32Array, R: Float32Array, rate: number, bpm: n
   return out;
 }
 
-export type FxRowSound = { preset: FxPresetId; macros: FxMacros; on: boolean };
+export type FxRowSound = { preset: FxPresetId; macros: FxMacros; on: boolean; /** A built effect's own level in the song, dB RMS. */ levelDb?: number };
 
 /** How far under the mix's level (RMS) an FX row plays over its own span. */
 // shortcut: FX sit 4 dB under the mix's RMS over their own span, a level picked by reasoning about house mixes (FX audible, not on top); the owner's ear sets it later.
@@ -133,7 +133,7 @@ export function renderFxMine(plan: FxPlan, sounds: Record<FxRow, FxRowSound>, o:
     let e = 0;
     for (let i = 0; i < l.length; i++) e += l[i] * l[i] + r[i] * r[i];
     const rowDb = db(e / (2 * Math.max(1, l.length)));
-    const g = rowDb > -120 && o.mixRmsDb > -120 ? Math.pow(10, Math.max(-30, Math.min(30, o.mixRmsDb - FX_UNDER_DB - rowDb)) / 20) : 1;
+    const g = rowDb > -120 && o.mixRmsDb > -120 ? Math.pow(10, Math.max(-30, Math.min(30, (s.levelDb ?? o.mixRmsDb - FX_UNDER_DB) - rowDb)) / 20) : 1;
     for (let i = 0; i < l.length && at + i < samples; i++) { left[at + i] += l[i] * g; right[at + i] += r[i] * g; }
   }
   // B's loudness: the drop's block energies (kept as numbers at the read) plus the FX's, block by block,

@@ -3,7 +3,7 @@
 // from the app's own /kits folder, decode it to mono at 44.1 kHz, drop the leading silence below
 // −60 dB and keep it in kit-samples.ts. Plus a one-shot preview for a tap when the loop isn't playing.
 import { p7SoundById } from "./kit-p7";
-import { BASS_SAMPLE_FILES, MAKE_PRESETS, synthParams, type Macros, type MakePresetId } from "./presets";
+import { BASS_SAMPLE_FILES, bassPreset, synthParams, type Macros, type MakePresetId } from "./presets";
 import { renderBass } from "./render";
 import { hasKitSample, setKitSample, trimLead } from "./kit-samples";
 import { renderDrumHits, type DrumMacros, type DrumSoundId } from "./drum-synth";
@@ -12,7 +12,7 @@ const RATE = 44100;
 const loads = new Map<string, Promise<boolean>>();
 
 /** The file a sampled sound's id plays from (a drum kit sound or a bass recording), or null. */
-export const sampleUrl = (id: string): string | null => p7SoundById(id)?.url ?? BASS_SAMPLE_FILES[id] ?? null;
+export const sampleUrl = (id: string): string | null => (p7SoundById(id)?.url || null) ?? BASS_SAMPLE_FILES[id] ?? null;
 
 /** Loads one recording (once; later calls share the first). Resolves false when it can't. */
 export function loadSample(id: string): Promise<boolean> {
@@ -65,7 +65,7 @@ export async function previewDrum(id: DrumSoundId, macros: DrumMacros, gain = 0.
 }
 
 /** The recordings a bass preset plays from (none for the synth presets). */
-export const bassSampleIds = (id: MakePresetId): string[] => MAKE_PRESETS[id].base.samples?.map((x) => x.id) ?? [];
+export const bassSampleIds = (id: MakePresetId): string[] => bassPreset(id).base.samples?.map((x) => x.id) ?? [];
 
 /** One bass note (A1, a quarter note) of a preset at its own knobs, on its own: a tap on the bass shelf while the loop is stopped. */
 export async function previewBass(id: MakePresetId, macros?: Macros, gain = 0.6): Promise<void> {
@@ -73,7 +73,7 @@ export async function previewBass(id: MakePresetId, macros?: Macros, gain = 0.6)
   ctx ??= new AudioContext({ latencyHint: "interactive" });
   if (ctx.state === "suspended") await ctx.resume().catch(() => {});
   const rate = ctx.sampleRate;
-  const r = renderBass([{ step: 0, midi: 33, dur: 4, vel: 0.9 }], synthParams(id, macros ?? MAKE_PRESETS[id].macros), { bpm: 124, steps: 8, rate });
+  const r = renderBass([{ step: 0, midi: 33, dur: 4, vel: 0.9 }], synthParams(id, macros ?? bassPreset(id).macros), { bpm: 124, steps: 8, rate });
   const buf = ctx.createBuffer(2, r.left.length, rate);
   buf.copyToChannel(r.left, 0);
   buf.copyToChannel(r.right, 1);

@@ -953,3 +953,92 @@ split as the next phase.
 Owner: keep SoundCloud streaming ("a lot of the songs are from SoundCloud"), add owned files on
 top, and split *every* layer finely, not just drums. Hand-over for the Phase 8 session is under
 "Start here next time" in `backlog.md`. Taught the term "stem separation" (carry-over below).
+
+### 10 Dec: Phase 8 kickoff (hear every layer alone)
+
+PM session started from the hand-over in `backlog.md`. Re-checked the research (web only, no paid
+calls, `research-split.md`): drum-splitting models exist and one (Timbrica, 60 MB) already runs in
+a browser, but all are trained on acoustic kits, so house claps and hats are the risk; no model
+splits Melody & FX into chords / lead / pads / FX, so listening tools (sustained vs struck, centre
+vs wide, bands) are the likely route there. Kickoff pack drafted in `kickoff.md`; questions to the
+owner one at a time.
+
+### 10 Dec: test songs in
+
+Cambridge-MT's Cloudflare check blocks any browser Claude drives (in-app and Claude in Chrome), so
+the owner downloaded the multitracks by hand into `apps/07-six-am/Music files/` (now in
+`.gitignore`, never committed). Three songs, not four: Riesling comes as two zips of one song
+(drums in part 1, synths and FX in part 2). Riesling (125 bpm: kick, 3 snares, hi-hat, shakers,
+congas, crash, 15 percussion) and Tgheer (kick, 2 claps, 3 snares, hat, shaker, bass, synths, SFX)
+give per-sound drum truth; the Chardonnay remix has kick and snare on one track, so it grades hats,
+percussion and the Melody & FX views (synths, pianos, SFX, vox).
+
+### 10 Dec: drum-split spike, grade and browser gate
+
+Spike on 5 loops of the 3 multitracks (`evals-runs/2026-12-10-drum-split-spike.md`), graded by
+data-evals (`-grade.md`): MDX23C DrumSep is the only candidate passing kick and clap bars anywhere
+(one song each); Timbrica passes none; no method gives the hi-hat alone, so the top part is "Hats &
+shakers"; quiet snares under dense percussion fail everywhere (L304). Browser gate
+(`-drumsep-webgpu-gate.md`): runs on WebGPU in Chrome on this Mac, fp16 219 MB, ~10 s per 30 s
+loop, output matches the reference (L305). Open: where to host the model file for the live app.
+
+### 11–15 Dec: design (Unfold) and canvas
+
+- Designer built 10 directions; the owner picked one, Unfold (L308), so no 3-way round.
+- Rounds 2–5 with one critic: 5 → 7 → 8 → 8/10 (9 on this phase's own screens; Make's existing
+  workbench holds clutter and feel at 1, out of scope, T264). Rounds stopped (T265).
+- Paused for a usage limit (12–15 Dec); resumed on the owner's yes.
+- Canvas sign-off published with 15 final screens: https://claude.ai/artifact/Q91MmFejgvMzNYUyL9D5BA
+
+### 15 Dec: canvas swapped for review in the product (L309)
+
+The owner looked at the canvas and found it too much to judge from pictures: too many "what does
+this do?" questions. Their call: build it on best practice and how other apps do it, then review
+the running app on the preview. Before the build, one last simplification pass: anything that
+describes rather than does goes behind hover / focus or goes, without removing a function; keep it
+intuitive (the controls should explain themselves). Practice: Steve Krug's "Don't make me think"
+and progressive disclosure (Nielsen Norman Group): show the core, reveal detail on demand.
+
+### 15–16 Dec: build, grade, test (slices 1–4)
+
+- Simplification round 6 (L309): critic 9/10; Listen words 138 → 71.
+- Slice 1 Drums apart: MDX23C on WebGPU in a worker, hidden rest so parts sum back (L311); fixes from the grade (toms out of hats L314, spectral unsure check L315, bass duck L316) and the user test (exclusive "Only this", Make reads from the split parts L317, B plays the row L318). User test 3 → 4 on Make.
+- Slice 2 listening aids: HPSS, mid/side, bands. E7 failed on Struck / Wide / Low; one time-boxed attempt each found nothing better, so honest words instead (L322, L323).
+- Slice 3 Songs you own: OPFS store, whole-song split, instant reopen, Rebuild with the file as Original (L324–L327). Passed every grade bar and the user test.
+- Slice 4 polish, then the critic scored the build 6/10 (Make's round-6 simplification hadn't been built, T285); two fidelity rounds brought it to 8 and 9 (T287, T289).
+- Final regression: no regressions; stopped split storage and bass masking fixed (T290).
+- Blob store for the drum model blocked by the permission check; asked the owner once. PR 114 (draft), preview, eval report `evals-runs/2026-12-16-phase8-eval-report.md`.
+
+### 22 Dec: the owner's first look, a guided session, a built kick
+
+- The owner found the preview too confusing to start with and asked for a guided session. It ran live in their Chrome on "Lost in The Loop"; findings OR8-1 to OR8-12 in `feedback.md`. Matching a kick by hand felt like "mission impossible".
+- Bet: Six AM builds the first version from measurements and the owner finishes it by ear. Blind test against three library kicks, alone and in the song: **the built kick won both rounds** (`evals-runs/2026-12-22-built-kick-spike.md`). One kick, one song.
+- The owner wants one way of working for every layer. PM's answer: one flow (measure, first version, adjust in the song), with a different sound engine per layer; prove each by ear, bass next. Not decided yet.
+- Tempo bug OR8-7 found and fixed (T292), checked on seven songs (`evals-runs/2026-12-22-tempo-fix.md`). PM first blamed a disturbed listen; a fresh listen gave the same wrong number, so it was the code.
+
+### 22 Dec, night: every layer built from the song (paused at the owner's request)
+
+Distance from the original over the whole loop, lower is closer (`src/lib/make/heard.ts`; drums use their own per-hit measure). Measured by the builder, not yet by a separate grader.
+
+| Layer | Where | Built | Best usual sound compared |
+|---|---|---|---|
+| Kick / clap / hat | Lost in The Loop, Drop 1 | 2.5 / 2.4 / 1.4 | 6.5 / 8.0 / 8.0 |
+| Bass | Lost in The Loop, Drop 1 and Build 2 | 6.1 and 11.6 | 9.3 and 17.9 |
+| Chords and lead | Test loops riesling1, tgheer1 | 6.2 and 6.8 | 9.4 and 10.5 |
+| Chords and lead | Lost in The Loop, Build 2 | 9.5 | 12.0 |
+| Chords and lead | Lost in The Loop, Drop 1 | 14.4 (**a tie, doubtful**) | 14.4 |
+
+- The kick score puts the built one first, as the owner did by ear (75; 909 round 44, Subby 37, 808 boom 26, 808 rusty 25). "Underwater" is not checked by ear again.
+- Effects: hears 17 of 24 effects planted in our own loops (3 before), none in 40 empty places after one threshold was tightened on those same loops. Tonal risers are missed.
+- The map says Lost in The Loop is in G major, while the chord reader mostly hears G minor: look into it.
+- **To resume:** the test browsers made sound on the owner's speakers; find out why and mute them before running any again. The test server was stopped, so the sandbox's map of the song has to be made again. Then: Build it all, all layers together, preview, separate grader, small fixes, more songs, decision log and feedback statuses.
+
+### 23 Dec, 00:34 to morning: the rest of the night run
+
+- Owner's go: "Yes, start", with better drop chords and rising-note risers added; review in the morning.
+- Built: All (every layer built and heard together, one button lays the song out), chords that duck with the kick, risers and falls with a gliding note, one listen from a pasted link, a four-step guide, plain knob tips (L333–L338).
+- A code review found 12 faults, the worst being that built chords went silent after saving (the database reorders a recipe's fields, so its id changed). All fixed, with tests (L342, T294).
+- An independent grader confirmed bass, hats and melody but not kicks and claps, and showed that the drum score could be high with half the claps missing. Fixed in two rounds (L339–L341); numbers in `evals-runs/2026-12-23-built-layers-grade.md`. **Lesson: the builder's own score had the same blind spot as the builder; the grader's separate yardstick found it.**
+- A replacement reader for all drums made kicks worse, so it stayed for claps only: re-run the whole grade after a fix, not only the case it was made for.
+- **Owner's review, 23 Dec:** the song still plays twice, and B on Drums doesn't work. Both true, one cause: Make fills its loop by playing the song again. The PM had reported "one listen" as built; it wasn't. The reason was our own rule (L166: keeping the original "would break" L143), never put to the owner. Owner: be critical, challenge a rule that stands in the way of a better product. Proposal L344; B now says what it waits for (T296).
+- **Owner decided L344, 23 Dec: "Yes, change the rule".** The song heard in the one full listen stays in the page's memory (`src/lib/lab/heard.ts`) until the page closes, reloads or another song opens. The Lab plays and loops from it: no Deck window, no second share, and a loop is split as fast as the splitter works instead of in real time, also while paused. Still never on disk, saved, exported or sent. A song opened again another day uses the Deck as before; a song over 15 minutes is not kept.

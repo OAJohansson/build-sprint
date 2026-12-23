@@ -6,7 +6,7 @@ import { dropLibSound } from "@/lib/studio-drop";
 import { lanesOf } from "@/lib/studio-lanes";
 import type { Doc } from "@/lib/timeline";
 import { measureFx, renderFxMine } from "./fx-make";
-import { FX_KNOBS, FX_PRESET_IDS, FX_ROWS, clampFxMacros, fxKnobWord, fxPlan, fxRowPresets, renderFxEvent, renderFxRow, rootMidiOf, FX_PRESETS } from "./fx-synth";
+import { FX_KNOBS, FX_PRESET_IDS, FX_ROWS, clampFxMacros, fxKnobWord, fxPlan, fxRowPresets, renderFxEvent, renderFxRow, rootMidiOf, fxPreset } from "./fx-synth";
 import { kBlocks, kLoopEnergy, lufs } from "./level";
 import { editLibLoop, libLaneType, libLoopFrom, parseLibLoop, renderLibPass, type FxLoop } from "./lib-loop";
 import { parseNewSound, suggestFxName, type LibrarySound } from "./library";
@@ -17,11 +17,11 @@ const home = Object.fromEntries(FX_ROWS.map((r) => [r, {}])) as never;
 
 describe("FX generators", () => {
   it("has the rows' presets and knobs (sound-check.md, T124)", () => {
-    expect(fxRowPresets("impact").map((id) => FX_PRESETS[id].name)).toEqual(["Big hit", "Sub drop", "Crash"]);
-    expect(fxRowPresets("down").map((id) => FX_PRESETS[id].name)).toEqual(["Dark fall", "Noise fall"]);
-    expect(fxRowPresets("riser").map((id) => FX_PRESETS[id].name)).toEqual(["Bright noise", "Reverse crash", "Synth riser"]);
+    expect(fxRowPresets("impact").map((id) => fxPreset(id).name)).toEqual(["Big hit", "Sub drop", "Crash"]);
+    expect(fxRowPresets("down").map((id) => fxPreset(id).name)).toEqual(["Dark fall", "Noise fall"]);
+    expect(fxRowPresets("riser").map((id) => fxPreset(id).name)).toEqual(["Bright noise", "Reverse crash", "Synth riser"]);
     expect(FX_KNOBS).toEqual({ impact: ["size", "tone", "tail"], down: ["drop", "tone", "length"], riser: ["rise", "tone", "width"] });
-    for (const id of FX_PRESET_IDS) for (const k of FX_KNOBS[FX_PRESETS[id].row]) expect(fxKnobWord(id, k, 0.5)).not.toBe(fxKnobWord(id, k, 0.6));
+    for (const id of FX_PRESET_IDS) for (const k of FX_KNOBS[fxPreset(id).row]) expect(fxKnobWord(id, k, 0.5)).not.toBe(fxKnobWord(id, k, 0.6));
   });
 
   it("times the rows to the section: the hit on the drop's first beat, the riser into the next section", () => {

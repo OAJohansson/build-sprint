@@ -5,15 +5,15 @@
 // Studio loads my tracks (decision 0020) and autosaves; Session is one open track.
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
-import { api, ApiError, type Api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { demoDoc, TRACKS, type Doc } from "@/lib/timeline";
 import type { Track, TrackSummary } from "@/lib/tracks";
 import { useLocalStorage } from "@/lib/use-local-storage";
 import { clampBpm, DEFAULT_BPM, formatBpm, TEMPO_KEY } from "@/lib/tempo";
 import { STUDIO_DRAFT_KEY, type StudioDraft } from "@/lib/mentor/studio";
 import { mentorApi, useAccessCode } from "@/lib/mentor/client";
-import { rebuildDoc, rebuildTrackId, sectionIndexAt } from "@/lib/rebuild";
-import { shortTitle } from "@/lib/make/library";
+import { sectionIndexAt } from "@/lib/rebuild";
+import { openRebuild } from "@/lib/rebuild-open";
 import { FAMILIES, colorOf, laneType, type LaneType } from "@/lib/studio-lanes";
 import v from "./lanes.module.css";
 import { parseDoc } from "@/lib/tracks";
@@ -26,6 +26,7 @@ import { SoundDrawer } from "./sound-drawer";
 import { LibDrawer } from "./lib-drawer";
 import { Library } from "./library";
 import { RebuildView } from "./rebuild-view";
+import { isOwnId } from "@/lib/own/store";
 import { useCompare } from "./use-compare";
 import { Logo } from "./logo";
 import { Notice, Unlock } from "./unlock";
@@ -40,17 +41,7 @@ const emptyDoc = (): Doc => ({ regions: [], muted: TRACKS.map(() => false) });
 const summary = (t: Track): TrackSummary => ({ id: t.id, name: t.name, updatedAt: t.updatedAt });
 
 type Phase = { is: "loading" } | { is: "locked"; error: string | null } | { is: "problem"; text: string } | { is: "nomap" } | { is: "ready" };
-export type SaveStatus = "saved" | "saving" | "error";
-
-/** A song's rebuild: the saved one if it exists, else a new one from its map; null when the song
- *  has no map (a track with no map has no rebuild, L272). */
-async function openRebuild(client: Api, code: string, mapId: string): Promise<Track | null> {
-  const id = rebuildTrackId(mapId);
-  try { return await client.get(id); } catch (e) { if (!(e instanceof ApiError && e.status === 404)) throw e; }
-  let map;
-  try { map = await mentorApi(code).map(mapId); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
-  return client.save(id, `${shortTitle(map.title || "Untitled")}, rebuilt`.slice(0, 80), rebuildDoc(map));
-}
+export type SaveStatus = "saved" | "saving" | "error" | "conflict";
 
 export function Studio() {
   const [code, setCode, ready] = useAccessCode();
@@ -69,19 +60,34 @@ export function Studio() {
   const pending = useRef<{ id: string; name: string; doc: Doc } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** The version of each track this tab last read or saved, so it never saves over a newer one ("Build the whole song" in another tab). */
+  const versions = useRef(new Map<string, string>());
+  const saving = useRef<Promise<void> | null>(null);
+  const clash = useRef<string | null>(null);
+
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    // One save at a time: the next one starts from the version the last one made.
+    while (saving.current) await saving.current;
     const p = pending.current;
-    if (!p) return;
-    try {
-      const saved = await client.save(p.id, p.name, p.doc);
-      if (pending.current === p) { pending.current = null; setStatus("saved"); }
-      setTracks((list) => [summary(saved), ...list.filter((x) => x.id !== saved.id)]);
-    } catch {
-      setStatus("error");
-    }
+    if (!p || clash.current === p.id) return;
+    const go = (async () => {
+      try {
+        const saved = await client.save(p.id, p.name, p.doc, versions.current.get(p.id));
+        versions.current.set(saved.id, saved.updatedAt);
+        if (pending.current === p) { pending.current = null; setStatus("saved"); }
+        setTracks((list) => [summary(saved), ...list.filter((x) => x.id !== saved.id)]);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 409) { clash.current = p.id; setStatus("conflict"); }
+        else setStatus("error");
+      }
+    })();
+    saving.current = go;
+    await go;
+    saving.current = null;
   }, [client]);
+  useEffect(() => { if (track && !versions.current.has(track.id) && track.updatedAt) versions.current.set(track.id, track.updatedAt); }, [track]);
 
   // Slice 3 (R7-S7): a change made just before the tab is hidden or closed is sent at once, not
   // after the 0.7 s wait (a rebuild filled and closed straight away came back without its last fill).
@@ -96,6 +102,7 @@ export function Studio() {
   const queue = useCallback((name: string, doc: Doc) => {
     if (!track) return;
     pending.current = { id: track.id, name, doc };
+    if (clash.current === track.id) return;
     setStatus("saving");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_AFTER_MS);
@@ -187,6 +194,7 @@ export function Studio() {
       const saved = await client.save(track.id, name, doc);
       // A template keeps its own tempo in the doc (S2); a Mentor draft sets the device tempo.
       if (doc.bpm === undefined) setDeviceBpm(draft.bpm);
+      versions.current.set(saved.id, saved.updatedAt);
       setDraft(null);
       setTrack(saved);
       setLastId(saved.id);
@@ -204,6 +212,8 @@ export function Studio() {
     await flush();
     try {
       const next = await client.get(id);
+      versions.current.set(id, next.updatedAt);
+      if (clash.current === id) { clash.current = null; pending.current = null; }
       setTrack(next);
       setLastId(id);
       setStatus("saved");
@@ -378,6 +388,14 @@ function Session({ track, tracks, status, draft, onSaveDraft, onChange, onRetry,
           {draft ? (
             // The gold "Save track" alone says it isn't saved yet (N9: no "Not saved ·" beside it).
             <button className={s.saveDraft} onClick={() => onSaveDraft(savedName.current, t.doc)} title="A starting point from the Mentor. It isn't saved until you press this.">Save track</button>
+          ) : status === "conflict" ? (
+            <>
+              <span className={cx(s.saveState, s.saveError)}>Not saved</span>
+              <div className={s.clash} role="alert">
+                <span>This track was changed in another tab, so your last change here isn&rsquo;t saved.</span>
+                <button onClick={() => location.reload()}>Load the newest version</button>
+              </div>
+            </>
           ) : status === "error" ? (
             <button className={cx(s.saveState, s.saveError)} onClick={onRetry}>Not saved · Retry</button>
           ) : (
@@ -410,7 +428,7 @@ function Session({ track, tracks, status, draft, onSaveDraft, onChange, onRetry,
             <div className={s.mo} role="group" aria-label="Hear mine or the original">
               <button aria-pressed={cmp.mode === "mine"} onClick={cmp.toMine}>Mine</button>
               <button aria-pressed={cmp.mode === "orig"} aria-disabled={!cmp.ready || undefined} onClick={cmp.toOriginal}
-                title={cmp.ready ? `Hear the original from here, bar ${t.bar}, in the Deck` : cmp.otherSong ? "The Deck is playing another song" : "Open the Deck to hear the original"}>Original</button>
+                title={cmp.ready ? (rb && isOwnId(rb.mapId) ? `Hear your file from here, bar ${t.bar}` : `Hear the original from here, bar ${t.bar}, in the Deck`) : cmp.otherSong ? "The Deck is playing another song" : "Open the Deck to hear the original"}>Original</button>
             </div>
           ) : null}
           <button className={s.undo} onClick={t.undo} disabled={!t.canUndo} aria-label="Undo">{Icon.undo} <span className={s.undoWord}>Undo</span></button>

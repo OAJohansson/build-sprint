@@ -258,3 +258,7 @@
 .secName { display: inline-block; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* L298: the rebuild's bar label keeps one width ("bar 113.4 · Breakdown 2"), so the transport never moves */
 .factsFixed { width: 25ch; overflow: hidden; }
+
+/* Changed in another tab: over everything, since nothing done here is saved until it's reloaded. */
+.clash { position: fixed; z-index: 60; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); padding: 10px 10px 10px 16px; font: 400 13px var(--f-mono); color: var(--ink); background: var(--panel); border: 1px solid #d9775a; border-radius: 10px; }
+.clash button { flex: none; min-height: 34px; padding: 0 14px; font: inherit; color: #16120f; background: var(--ink); border: 0; border-radius: 17px; cursor: pointer; }

@@ -48,35 +48,49 @@ export function wholeBars(durationSec: number, bpm: number, originSec = 0): numb
 /**
  * Refine a tempo over the whole track: the tempo (within ±1.5 % of the guess) whose beat comb lines
  * up best with the onset curve over the entire track, measured as the phase coherence
- * |Σ o[t]·e^(−2πi·t·f)| / Σ o[t]. Over hundreds of beats a 0.1 % error drifts the phase
- * visibly, so this is much finer than a 30 s reading. Returns the beat phase too (time of a beat).
+ * |Σ o[t]·e^(−2πi·t·f)| / Σ o[t], added up for the beat and for the half beat. The beat alone isn't
+ * enough: hits between the beats (offbeat bass, open hats) as strong as the ones on it cancel it out,
+ * and a wrong neighbour then wins by a hair ("Lost in The Loop", 123.0 read as 124.17, OR8-7). On the
+ * half-beat comb both groups add up. Over hundreds of beats a 0.1 % error drifts the phase visibly, so
+ * this is much finer than a 30 s reading. Returns the beat phase too (time of a beat); `coherence` is
+ * the beat comb's, `halfCoherence` the half-beat comb's.
  */
-export function refineTempo(onset: ArrayLike<number>, fps: number, guessBpm: number): { bpm: number; coherence: number; beatSec: number } {
-  const n = onset.length;
+export function refineTempo(onset: ArrayLike<number>, fps: number, guessBpm: number): { bpm: number; coherence: number; halfCoherence: number; beatSec: number } {
   let total = 0;
-  for (let i = 0; i < n; i++) total += onset[i];
-  if (!(guessBpm > 0) || !(total > 0)) return { bpm: guessBpm, coherence: 0, beatSec: 0 };
-  const at = (bpm: number) => {
-    const w = (2 * Math.PI * bpm) / 60 / fps;
-    let re = 0, im = 0;
-    for (let i = 0; i < n; i++) { const o = onset[i]; if (o) { re += o * Math.cos(w * i); im -= o * Math.sin(w * i); } }
-    return { re, im, c: Math.hypot(re, im) / total };
-  };
-  let best = { bpm: guessBpm, ...at(guessBpm) };
+  for (let i = 0; i < onset.length; i++) total += onset[i];
+  if (!(guessBpm > 0) || !(total > 0)) return { bpm: guessBpm, coherence: 0, halfCoherence: 0, beatSec: 0 };
+  const score = (bpm: number) => combAt(onset, fps, bpm).coherence + combAt(onset, fps, bpm * 2).coherence;
+  let best = { bpm: guessBpm, c: score(guessBpm) };
   // Coarse 0.02 BPM steps, then 0.002 around the best.
   for (const [span, step] of [[guessBpm * 0.015, 0.02], [0.03, 0.002]] as const) {
     const centre = best.bpm;
     for (let b = centre - span; b <= centre + span + 1e-9; b += step) {
-      const r = at(b);
-      if (r.c > best.c) best = { bpm: b, ...r };
+      const c = score(b);
+      if (c > best.c) best = { bpm: b, c };
     }
   }
-  const period = 60 / best.bpm;
-  // Angle of the sum = −ω·t0, so a beat sits at t0 = −angle/ω (mod one beat).
-  const angle = Math.atan2(best.im, best.re);
-  let beatSec = ((-angle / (2 * Math.PI)) * period) % period;
-  if (beatSec < 0) beatSec += period;
-  return { bpm: Math.round(best.bpm * 100) / 100, coherence: Math.round(best.c * 1000) / 1000, beatSec };
+  const beat = combAt(onset, fps, best.bpm), half = combAt(onset, fps, best.bpm * 2);
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  return { bpm: Math.round(best.bpm * 100) / 100, coherence: r3(beat.coherence), halfCoherence: r3(half.coherence), beatSec: beat.beatSec };
+}
+
+/**
+ * Beat or offbeat? Where the hits between the beats are as strong as the ones on it, the comb can't
+ * say which is which: its phase then lands anywhere. The half-beat comb still gives the two places a
+ * beat can be, and `kickLike(t)` (how much like a kick, not a hat, the sound right after t is) picks.
+ * A comb that clearly prefers one of them (`coherence` at least half of `halfCoherence`) is kept as is.
+ */
+export function pickBeat(onset: ArrayLike<number>, fps: number, bpm: number, kickLike: (t: number) => number): number {
+  const beat = combAt(onset, fps, bpm), half = combAt(onset, fps, bpm * 2);
+  if (beat.coherence >= 0.5 * half.coherence) return beat.beatSec;
+  const period = 60 / bpm, end = onset.length / fps;
+  const mean = (from: number) => {
+    let s = 0, n = 0;
+    for (let t = from; t < end; t += period) { s += kickLike(t); n++; }
+    return n ? s / n : -Infinity;
+  };
+  const a = half.beatSec, b = a + period / 2;
+  return mean(a) >= mean(b) ? a : b;
 }
 
 /** Coherence of the onset curve with a beat comb at exactly this tempo, and the comb's beat phase. */
@@ -99,7 +113,7 @@ function combAt(onset: ArrayLike<number>, fps: number, bpm: number): { coherence
  * most). Within a run every beat is counted right, so the slope is the true beat length to a few
  * hundredths of a BPM; the comb then only sets the phase.
  */
-export function trackTempo(onset: ArrayLike<number>, fps: number, guessBpm: number): { bpm: number; coherence: number; beatSec: number; beats: number } {
+export function trackTempo(onset: ArrayLike<number>, fps: number, guessBpm: number): { bpm: number; coherence: number; halfCoherence: number; beatSec: number; beats: number } {
   const coarse = refineTempo(onset, fps, guessBpm);
   const n = onset.length;
   if (!(coarse.bpm > 0) || n < fps * 10) return { ...coarse, beats: 0 };
@@ -120,7 +134,10 @@ export function trackTempo(onset: ArrayLike<number>, fps: number, guessBpm: numb
   const runs: { k: number; t: number }[][] = [];
   let run: { k: number; t: number }[] = [];
   let last: { k: number; t: number } | null = null;
-  for (let k = 0, t = coarse.beatSec; t < n / fps; k++, t += P0) {
+  // Where the beat comb is unsure (offbeats as strong as beats), its phase sits between the two groups
+  // of hits: start on one of them (either gives the same slope), so the runs don't hop between them.
+  const first = coarse.coherence >= 0.5 * coarse.halfCoherence ? coarse.beatSec : combAt(onset, fps, coarse.bpm * 2).beatSec;
+  for (let k = 0, t = first; t < n / fps; k++, t += P0) {
     const predicted = last ? last.t + (k - last.k) * P0 : t;
     const obs = peakNear(predicted, P0 / 4);
     if (obs !== null) {
@@ -143,11 +160,12 @@ export function trackTempo(onset: ArrayLike<number>, fps: number, guessBpm: numb
   // The runs can also latch onto bass notes instead of beats (a rolling sub bass): then the comb at
   // their tempo falls apart, so the slope is kept only while the comb still mostly holds at it.
   const slope = 60 / period;
-  const atSlope = Math.abs(slope / coarse.bpm - 1) < 0.01 ? combAt(onset, fps, slope) : null;
-  const useSlope = !!atSlope && atSlope.coherence >= 0.85 * coarse.coherence;
+  const both = (b: number) => combAt(onset, fps, b).coherence + combAt(onset, fps, b * 2).coherence;
+  const useSlope = Math.abs(slope / coarse.bpm - 1) < 0.01 && both(slope) >= 0.85 * both(coarse.bpm);
   const bpm = useSlope ? slope : coarse.bpm;
-  const final = useSlope ? atSlope! : combAt(onset, fps, bpm);
-  return { bpm: Math.round(bpm * 100) / 100, coherence: Math.round(final.coherence * 1000) / 1000, beatSec: final.beatSec, beats };
+  const beat = combAt(onset, fps, bpm), half = combAt(onset, fps, bpm * 2);
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  return { bpm: Math.round(bpm * 100) / 100, coherence: r3(beat.coherence), halfCoherence: r3(half.coherence), beatSec: beat.beatSec, beats };
 }
 
 /**

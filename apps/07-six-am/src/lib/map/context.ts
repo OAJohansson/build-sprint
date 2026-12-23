@@ -88,5 +88,13 @@ export function parseMap(raw: unknown): TrackMap | null {
     mappedAt: typeof r.mappedAt === "string" && !Number.isNaN(Date.parse(r.mappedAt)) ? r.mappedAt : new Date(0).toISOString(),
     ...(chords ? { chords } : {}),
     ...(parseLevels(r.partLevels, barsN) ? { partLevels: parseLevels(r.partLevels, barsN)! } : {}),
+    ...(parseDrumLevels(r.drumLevels, barsN) ? { drumLevels: parseDrumLevels(r.drumLevels, barsN)! } : {}),
   };
+}
+
+/** Phase 8 (U10-5): three rows (kick, claps, hats) of per-bar dB or null; anything else drops it. */
+function parseDrumLevels(raw: unknown, bars: number): (number | null)[][] | null {
+  if (!Array.isArray(raw) || raw.length !== 3) return null;
+  const ok = raw.every((a) => Array.isArray(a) && a.length === bars && a.every((x) => x === null || (typeof x === "number" && Number.isFinite(x) && x >= -140 && x <= 20)));
+  return ok ? (raw as (number | null)[][]).map((a) => a.map((x) => (x === null ? null : Math.round(x)))) : null;
 }

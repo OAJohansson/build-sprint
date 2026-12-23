@@ -6,7 +6,8 @@
 // the rows' read notes with the poly synth, at the original's loudness; A/B against the original
 // "other" part with the original drums under both by default (P7). The part is read off the main
 // thread from a copy the worker zeroes (C2). Save saves the open row ("Save chords").
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { AidMenu, type AView } from "./aid-menu";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { LabTransport, LoopState } from "@/lib/lab/transport";
 import { MakeClient } from "@/lib/make/make-client";
 import type { MakeResponse } from "@/lib/make/jobs";
@@ -16,7 +17,10 @@ import { gridOf, gridsFromSaved, leadNoteMatch, leadNotesOf, leadRows, placeNote
 import { scalePitchClasses, pitchClass, usesFlats } from "@/lib/synths/theory";
 import { chordEventNotes, exactPattern, moveHitTo, timingMatch, addHit, cardsFor, chordPcs, editsFromSaved, foldChordNames, heldHits, hitsOf, keyChords, moveHit, normalChord, notesMatch, parseChord, sameHits, shortHits, unsureCells, withEdits, type CellEdit, type Edits, type Hit } from "@/lib/make/chords-mine";
 import { isMelodySound, melodyNoun, saveAction, soundId, suggestMelodyName, suggestMelodyTags, type MelodySound } from "@/lib/make/library";
-import { MELODY_ROWS, MELODY_ROW_NAMES, POLY_KNOBS, POLY_KNOB_SPECS, ROW_DEFAULT, clampPolyMacros, kindOf, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, polyMoves, polySuggestLine, presetId, type MelodyPresetId, type MelodyRow, type PolyMacros } from "@/lib/make/poly-synth";
+import type { LayerOut } from "@/lib/make/all";
+import { loopScore } from "@/lib/make/heard";
+import type { PolyRecipe } from "@/lib/make/built-poly";
+import { builtPolyId, isBuiltPoly, polyRecipe, registerPoly, registerSavedPoly, MELODY_ROWS, MELODY_ROW_NAMES, POLY_KNOBS, POLY_KNOB_SPECS, ROW_DEFAULT, clampPolyMacros, kindOf, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, polyMoves, polySuggestLine, presetId, type MelodyPresetId, type MelodyRow, type PolyMacros } from "@/lib/make/poly-synth";
 import type { Scale } from "@/lib/synths/theory";
 import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { Knob } from "@/components/ui/knob";
@@ -24,6 +28,7 @@ import { JumpBars, Playhead, useShort } from "./make-drums";
 import { ChordPanel, ChordTiles } from "./make-chords";
 import { LeadBars, LeadPanel } from "./make-lead";
 import ch from "./chords.module.css";
+import { BLabel, InHead } from "./ab-slot";
 import s from "./lab.module.css";
 
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
@@ -35,11 +40,14 @@ type Read = ReadRaw & { d: MelodyReading };
 /** Slice 4 (K7): the lead as Basic Pitch read it (a second read after the chords; the first one in a session loads the model). */
 type LeadRead = { loopKey: string; notes: MelNote[]; from: "row" | "top-line"; doubtful: boolean; why: string | null; chordTop: number; guards: Extract<MakeResponse, { type: "lead-read" }>["guards"]; target: MelodyTarget | null; reader: "dsp" | "basic-pitch"; ms: number };
 type Sound = { preset: MelodyPresetId; macros: Required<PolyMacros> };
+/** 23 Dec: this loop's sounds as Six AM built them (numbers only), how hard each note is played, and how the original sounds moment by moment. */
+type BuiltHere = { loopKey: string; ids: Record<MelodyRow, MelodyPresetId | null>; recipes: Record<string, PolyRecipe>; vels: Record<MelodyRow, Map<string, number>>; heard: Float32Array[]; distance: number | null; library: Extract<MakeResponse, { type: "melody-build" }>["library"] };
+const velKey = (n: { t: number; midi?: number }) => `${Math.round(n.t * 1000)}:${n.midi ?? ""}`;
 const fresh = (p: MelodyPresetId): Sound => ({ preset: p, macros: clampPolyMacros(p, undefined) });
 const perRow = <T,>(f: (r: MelodyRow) => T) => Object.fromEntries(MELODY_ROWS.map((r) => [r, f(r)])) as Record<MelodyRow, T>;
 const TEAL = "#23b3a5";
 
-export type MelodyOpts = { tr: RefObject<LabTransport | null>; active: boolean; loop: LoopState | null; bpm: number; keyName: string; scale: string; code: string; title: string; url: string; fromBar?: number | null };
+export type MelodyOpts = { tr: RefObject<LabTransport | null>; active: boolean; /** Read, build and render this layer for the "All" view while another one plays (make-all.tsx). */ prepare?: boolean; loop: LoopState | null; bpm: number; keyName: string; scale: string; code: string; title: string; url: string; fromBar?: number | null };
 /** Slice 2 (K5): the closest chord name for the owner's own notes (the reader's ranking, in the key), and whether they are exactly that chord. */
 function closestChord(notes: number[], key?: { key: string; scale: Scale }): { name: string; exact: boolean } | null {
   if (!notes.length) return null;
@@ -76,6 +84,12 @@ export function useMelody(o: MelodyOpts) {
   const [ticksS, setTicks] = useState<Record<MelodyRow, { for: string; macros: PolyMacros; moved: string | null } | null>>(() => perRow(() => null));
   const [suggesting, setSuggesting] = useState<MelodyRow | null>(null);
   const [readS, setReadS] = useState<ReadRaw | null>(null);
+  const [builtS, setBuilt] = useState<BuiltHere | null>(null);
+  const [buildingFor, setBuildingFor] = useState<string | null>(null);
+  const triedFor = useRef<string | null>(null);
+  /** Rows the owner picked a sound for: the build never swaps those. */
+  const picked = useRef<Set<MelodyRow>>(new Set());
+  const pickedFor = useRef<string | null>(null);
   // Slice 1 (K4): the names picked per cell (Mine), the planted guesses (graders), the open cell and the panel's switches.
   const [editsS, setEdits] = useState<{ loopKey: string | null; edits: Edits }>({ loopKey: null, edits: {} });
   // Slice 2 (K5, K6): the open cell on the piano, and the hit picked on its timing strip.
@@ -97,11 +111,15 @@ export function useMelody(o: MelodyOpts) {
   const [hearS, setHear] = useState<{ cell: number; what: string } | null>(null);
   const [state, setState] = useState<{ loopKey: string; state: ReadState; error?: string } | null>(null);
   const [anywayS, setAnyway] = useState<{ loopKey: string | null; rows: MelodyRow[] }>({ loopKey: null, rows: [] });
+  const [buildDoneFor, setBuildDoneFor] = useState<string | null>(null);
+  const run = o.active || !!o.prepare, [out, setOut] = useState<LayerOut | null>(null), activeRef = useRef(o.active);
+  useEffect(() => { activeRef.current = o.active; }, [o.active]);
   const [ab, setAb] = useState<"a" | "b">("a");
   const [bed, setBed] = useState(true); // P7: the original drums under both A and B
-  const [mineS, setMine] = useState<{ key: string; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; ms: number } | null>(null);
+  const [mineS, setMine] = useState<{ key: string; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; rowsDb: Partial<Record<MelodyRow, number>>; distance: number | null; ms: number } | null>(null);
   const [names, setNames] = useState<Record<MelodyRow, string | null>>(() => perRow(() => null));
   const [last, setLast] = useState<Record<MelodyRow, { id: string; sound: string; name: string } | null>>(() => perRow(() => null));
+  const [failed, setFailed] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<{ state: "idle" | "saving" | "error"; text?: string }>({ state: "idle" });
   const [mySounds, setMySounds] = useState<MelodySound[]>([]);
 
@@ -132,7 +150,8 @@ export function useMelody(o: MelodyOpts) {
   /** Every bar that plays a grid: planted misreads (graders) under the owner's own grids. */
   const leadLoaded = useMemo(() => (leadLoadedS.loopKey === loopKey ? leadLoadedS.grids : {}), [leadLoadedS, loopKey]);
   const leadPlayGrids = useMemo(() => ({ ...leadPlants, ...leadLoaded, ...leadGrids }), [leadPlants, leadLoaded, leadGrids]);
-  const read = useMemo<Read | null>(() => {
+  const built = builtS && builtS.loopKey === loopKey ? builtS : null;
+  const readPlain = useMemo<Read | null>(() => {
     if (!raw || !mineChords) return null;
     const chordNotes = mineNotesOf(mineChords, edits), row = (notes: MelNote[]) => ({ notes, doubtful: false, why: null, note: null });
     const leadNotes = lead ? leadNotesOf(lead.notes, leadPlayGrids, mineChords.bpm, mineChords.steps) : [];
@@ -143,6 +162,14 @@ export function useMelody(o: MelodyOpts) {
     if (lead) d.rows.lead = { ...d.rows.lead, doubtful: lead.doubtful && !touched, why: lead.doubtful && !touched ? lead.why : null, note: lead.doubtful && !touched ? "Probably not a line of its own" : null };
     return { ...raw, targets: { ...raw.targets, lead: lead?.target ?? null }, d };
   }, [raw, mineChords, edits, lead, leadPlayGrids, leadGrids, leadLoaded]);
+  // A built sound plays each note as hard as it was measured; a note changed since takes its chord's loudness there.
+  const builtRows = MELODY_ROWS.filter((r) => built?.ids[r] && built.ids[r] === sounds[r].preset).join();
+  const read = useMemo<Read | null>(() => {
+    if (!readPlain || !built || !builtRows) return readPlain;
+    const rows = { ...readPlain.d.rows };
+    for (const r of builtRows.split(",") as MelodyRow[]) rows[r] = { ...rows[r], notes: rows[r].notes.map((n) => ({ ...n, vel: built.vels[r].get(velKey(n)) ?? built.vels[r].get(velKey({ t: n.t })) ?? n.vel })) };
+    return { ...readPlain, d: { ...readPlain.d, rows } };
+  }, [readPlain, built, builtRows]);
   const firstUnsure = Math.max(0, unsure.findIndex(Boolean));
   const openCell = openCellS && openCellS.loopKey === loopKey && guess && openCellS.cell < guess.cells.length ? openCellS.cell : firstUnsure;
   const hear = hearS && hearS.cell === openCell ? hearS.what : null;
@@ -156,12 +183,12 @@ export function useMelody(o: MelodyOpts) {
   const signature = (x: Record<MelodyRow, Sound>, onRows: Record<MelodyRow, boolean>) => MELODY_ROWS.map((r) => `${x[r].preset}:${POLY_KNOBS.map((k) => x[r].macros[k].toFixed(3)).join(",")}:${onRows[r] ? 1 : 0}`).join("|");
   const editSig = `${mineChords?.cells.map((c) => c.name).join(",") ?? ""}|${JSON.stringify(edits)}`;
   const leadSig = `${lead ? lead.notes.length : -1}|${JSON.stringify(leadPlayGrids)}`;
-  const mineKeyNow = read ? `${read.loopKey}|${signature(sounds, on)}|${editSig}|${leadSig}` : null;
+  const mineKeyNow = read ? `${read.loopKey}|${signature(sounds, on)}|${editSig}|${leadSig}|${built ? "h" : ""}` : null;
   const mine = mineS && read && mineS.key.startsWith(`${read.loopKey}|`) ? mineS : null;
 
   const suggest = useCallback(async (r: { targets: Record<MelodyRow, MelodyTarget | null> }, row: MelodyRow, snd: Sound, before: PolyMacros | null) => {
     const target = r.targets[row];
-    if (!target) return;
+    if (!target || isBuiltPoly(snd.preset)) return;
     setSuggesting(row);
     try {
       const res = await cl().melodySuggest({ target, preset: snd.preset, bpm: o.bpm, start: before ? snd.macros : undefined });
@@ -211,24 +238,66 @@ export function useMelody(o: MelodyOpts) {
     }, (e) => { leadL.fill(0); leadR.fill(0); setState({ loopKey: key, state: "error", error: `Make couldn't read the chords: ${e instanceof Error ? e.message : String(e)}` }); });
   }, [o.bpm, o.keyName, scale, tr, suggest]);
   useEffect(() => {
-    if (!o.active || !loopKey || readFor === loopKey) return;
+    if (!run || !loopKey || readFor === loopKey) return;
     const t = setTimeout(() => startRead(loopKey), 0);
     return () => clearTimeout(t);
-  }, [o.active, loopKey, readFor, startRead]);
+  }, [run, loopKey, readFor, startRead]);
 
   // Mine: the rows rendered together on every change (debounced), swapped in, in sync.
   useEffect(() => {
-    if (!o.active || !read || !mineKeyNow || (mineKeyNow === mineS?.key && tr.current?.mineOwner === "melody")) return;
+    if (!run || !read || !mineKeyNow || (mineKeyNow === mineS?.key && (o.active ? tr.current?.mineOwner === "melody" : out?.key === mineKeyNow))) return;
     const t = setTimeout(() => {
       const rowSounds: Record<MelodyRow, MelodyRowSound> = perRow((r) => ({ ...sounds[r], on: on[r] }));
-      cl().melodyRender({ reading: read.d, sounds: rowSounds, targets: read.targets, bpm: o.bpm, rate: read.rate, samples: read.samples, levelDb: read.levelDb, lufs: read.lufs }).then(({ res, stale }) => {
+      cl().melodyRender({ reading: read.d, sounds: rowSounds, targets: read.targets, bpm: o.bpm, rate: read.rate, samples: read.samples, levelDb: read.levelDb, lufs: read.lufs, built: Object.fromEntries(MELODY_ROWS.flatMap((r) => { const x = polyRecipe(sounds[r].preset); return x ? [[sounds[r].preset, x]] : []; })), heard: built?.heard ?? null }).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== read.loopKey) return;
-        tr.current?.setMine(res, "melody");
-        setMine({ key: mineKeyNow, rowCloseness: res.rowCloseness, gainDb: res.gainDb, rowGainsDb: res.rowGainsDb, ms: res.ms });
-      }, (e) => console.warn("[make] melody render failed", e));
+        setFailed(null);
+        setOut({ key: mineKeyNow, loopKey: read.loopKey, left: res.left, right: res.right, rate: res.rate });
+        if (activeRef.current) tr.current?.setMine(res, "melody");
+        setMine({ key: mineKeyNow, rowCloseness: res.rowCloseness, gainDb: res.gainDb, rowGainsDb: res.rowGainsDb, rowsDb: res.rowsDb, distance: res.distance ?? null, ms: res.ms });
+      }, (e) => { console.warn("[make] melody render failed", e); setFailed(read.loopKey); });
     }, 80);
     return () => clearTimeout(t);
-  }, [o.active, read, mineKeyNow, mineS?.key, sounds, on, o.bpm, tr]);
+  }, [run, o.active, out?.key, read, mineKeyNow, mineS?.key, sounds, on, o.bpm, tr, built]);
+
+  // Once the chords and the lead are read, their sounds are built from a copy of the part (zeroed in the worker, C2);
+  // the nearer of the built sound and the usual ones is what Mine starts with.
+  const leadDone = leadState === "ready" || leadState === "error";
+  useEffect(() => {
+    if (!run || !loopKey || !readPlain || !leadDone || triedFor.current === loopKey) return;
+    const held = tr.current?.loopPart(2);
+    if (!held) return;
+    triedFor.current = loopKey;
+    if (pickedFor.current !== loopKey) { picked.current = new Set(); pickedFor.current = loopKey; }
+    const left = held.left.slice(), right = held.right.slice(), rowsOn = perRow((r) => on[r]), reading = readPlain.d;
+    const go = async () => {
+      setBuildingFor(loopKey);
+      try {
+        const res = await cl().melodyBuild({ left, right, rate: held.rate, bpm: o.bpm, reading, on: rowsOn, targets: readPlain.targets });
+        const ids = perRow((r) => (res.built[r] ? builtPolyId(r, res.built[r]!) : null)), recipes: Record<string, PolyRecipe> = {};
+        for (const r of MELODY_ROWS) if (ids[r]) { recipes[ids[r]!] = res.built[r]!; registerPoly(ids[r]!, res.built[r]!); }
+        const vels = perRow((r) => {
+          const by = new Map<string, number>();
+          reading.rows[r].notes.forEach((n, i) => { const v = res.vels[r][i]; if (v === undefined) return; by.set(velKey(n), v); const at = velKey({ t: n.t }); by.set(at, Math.max(by.get(at) ?? 0, v)); });
+          return by;
+        });
+        if (res.miss) console.debug("[make] melody miss", JSON.stringify(res.miss));
+        console.info(`[make] melody built in ${res.ms} ms: distance ${res.distance}; usual sounds ${res.library.map((x) => `${x.kind} ${x.distance}`).join(", ")}`);
+        setBuilt({ loopKey, ids, recipes, vels, heard: res.heard, distance: res.distance, library: res.library });
+        const near = res.library[0], mineBuilt = res.distance !== null && (!near || res.distance <= near.distance);
+        setSounds((x) => perRow((r) => {
+          if (picked.current.has(r)) return x[r];
+          if (mineBuilt && ids[r]) return fresh(ids[r]!);
+          return !mineBuilt && near && rowsOn[r] ? { preset: presetId(r, near.kind), macros: clampPolyMacros(presetId(r, near.kind), near.macros[r] ?? undefined) } : x[r];
+        }));
+      } catch (e) {
+        console.warn("[make] building the melody failed", e);
+      } finally {
+        setBuildDoneFor(loopKey);
+        setBuildingFor(null);
+      }
+    };
+    void go();
+  }, [run, loopKey, readPlain, leadDone, on, o.bpm, tr]);
 
   useEffect(() => {
     if (!o.code || !o.url) return;
@@ -237,14 +306,19 @@ export function useMelody(o: MelodyOpts) {
     return () => { live = false; };
   }, [o.code, o.url]);
 
+  /** A sound chosen for this loop stays, also when it was chosen while the loop was still being read. */
+  const keepPick = (row: MelodyRow) => { if (pickedFor.current !== loopKey) { picked.current = new Set(); pickedFor.current = loopKey; } picked.current.add(row); };
   const setPreset = (row: MelodyRow, p: MelodyPresetId) => {
+    keepPick(row);
     const next = fresh(p); // re-picking the current preset resets its knobs (N4)
     setSounds((x) => ({ ...x, [row]: next }));
     setTicks((t) => ({ ...t, [row]: null }));
     if (read) void suggest(read, row, next, null);
   };
-  const setKnob = (row: MelodyRow, id: keyof PolyMacros, v: number) => setSounds((x) => (x[row].macros[id] === v ? x : { ...x, [row]: { ...x[row], macros: { ...x[row].macros, [id]: v } } }));
+  const setKnob = (row: MelodyRow, id: keyof PolyMacros, v: number) => { keepPick(row); setSounds((x) => (x[row].macros[id] === v ? x : { ...x, [row]: { ...x[row], macros: { ...x[row].macros, [id]: v } } })); };
   const loadSound = (x: MelodySound) => {
+    if (x.pattern.built) registerSavedPoly(x.preset, x.pattern.built);
+    keepPick(melodyRowOf(x.preset));
     const row = melodyRowOf(x.preset), snd = { preset: x.preset, macros: clampPolyMacros(x.preset, x.macros) };
     // K8: a saved chords sound brings its chord names back onto this loop's bars (by place in the repeat).
     let sig = "";
@@ -263,7 +337,7 @@ export function useMelody(o: MelodyOpts) {
     }
     setSounds((s0) => ({ ...s0, [row]: snd }));
     setNames((n) => ({ ...n, [row]: x.name }));
-    setLast((l) => ({ ...l, [row]: { id: x.id, sound: soundId(snd.preset, snd.macros) + (row === "chords" ? `|${sig}` : `|${leadGridSig}`), name: x.name } }));
+    setLast((l) => ({ ...l, [row]: { id: x.id, sound: `${loopKey}|` + soundId(snd.preset, snd.macros) + (row === "chords" ? `|${sig}` : `|${leadGridSig}`), name: x.name } }));
     setTicks((t) => ({ ...t, [row]: null }));
     setOpen(row);
     if (read) void suggest(read, row, snd, null);
@@ -273,7 +347,7 @@ export function useMelody(o: MelodyOpts) {
 
   // Save the open row (P9): its sound, and its notes folded to a 1–16-bar repeat, in the track's key.
   // K8: the chords row's identity includes its chord names, so changing a chord makes a new save.
-  const sidOf = (r: MelodyRow) => soundId(sounds[r].preset, sounds[r].macros) + (r === "chords" ? `|${editSig}` : `|${JSON.stringify(leadGrids)}|${JSON.stringify(leadLoaded)}`);
+  const sidOf = (r: MelodyRow) => `${loopKey}|` + soundId(sounds[r].preset, sounds[r].macros) + (r === "chords" ? `|${editSig}` : `|${JSON.stringify(leadGrids)}|${JSON.stringify(leadLoaded)}`);
   const cur = sounds[open], sid = sidOf(open);
   const suggested = suggestMelodyName(cur.preset, cur.macros, o.title);
   const lastRow = last[open], nameRaw = names[open];
@@ -283,18 +357,23 @@ export function useMelody(o: MelodyOpts) {
   const tags = scale && o.keyName ? suggestMelodyTags(cur.preset, o.keyName, scale, o.bpm, o.title, cur.macros) : [];
   const savedRows = perRow((r) => !!last[r] && last[r]!.sound === sidOf(r));
   const canSave = readState === "ready" && on[open] && !!scale && !!o.keyName && saveState.state !== "saving" && action.kind !== "none";
+  /** U12-1: why Save rests, in plain words (never a silent no-op). */
+  const saveWhy = readState !== "ready" ? null : !scale || !o.keyName ? "can't save: Six AM found no key in this song, and a saved melody needs one to play in a track's key" : !on[open] ? "This row is off in Mine" : null;
   // The saved loop; a chords row carries its chord names too (K8), folded to the same repeat as its notes.
   const patternOf = (row: MelodyRow) => {
     // S-1: exactly what Make plays (the repeat only when it loses nothing).
-    const f = exactPattern(read!.d.rows[row].notes, read!.d.steps, foldMelodyRow);
+    // A built sound brings its recipe, and leaves out the notes it measured as silent.
+    const recipe = polyRecipe(sounds[row].preset), notes = read!.d.rows[row].notes;
+    const f = { ...exactPattern(recipe ? notes.filter((n) => n.vel >= 0.02) : notes, read!.d.steps, foldMelodyRow), ...(recipe ? { built: recipe } : {}) };
     return row === "chords" && mineChords ? { ...f, chords: foldChordNames(mineChords.cells, f.bars, edits) } : f;
   };
   const save = async (row: MelodyRow = open, nameOverride?: string) => {
-    if (!read || !scale || !o.keyName) return;
+    if (!read || !scale || !o.keyName) return null;
     const snd = sounds[row], id = sidOf(row), lr = last[row];
     const nm = (nameOverride ?? (row === open ? nameNow : suggestMelodyName(snd.preset, snd.macros, o.title))).trim();
     const act = saveAction({ sound: id, name: nm }, lr);
-    if (act.kind === "none" || !on[row]) return;
+    if (!on[row]) return null;
+    if (act.kind === "none") return mySounds.find((x) => x.id === lr?.id) ?? null;
     setSaveState({ state: "saving" });
     try {
       const api = mentorApi(o.code);
@@ -308,8 +387,10 @@ export function useMelody(o: MelodyOpts) {
       setNames((n) => ({ ...n, [row]: res.name }));
       if (isMelodySound(res)) setMySounds((xs) => [res as MelodySound, ...xs.filter((x) => x.id !== res.id)]);
       setSaveState({ state: "idle" });
+      return res;
     } catch (e) {
       setSaveState({ state: "error", text: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
+      return null;
     }
   };
 
@@ -497,7 +578,9 @@ export function useMelody(o: MelodyOpts) {
   // S2-2: the notes half also counts timing: Mine's chord onsets against the read ones (within 40 ms, at most half a 16th).
   const timingScore = useMemo(() => (raw && mineChords ? timingMatch(raw.chords.events, mineChords.events, Math.min(0.04, sps / 2)) : null), [raw, mineChords, sps]);
   const notesScore = pitchScore === null ? null : timingScore === null ? pitchScore : Math.round(((pitchScore + timingScore) / 2) * 10) / 10;
-  const soundClose = mine?.rowCloseness ?? null;
+  // 23 Dec: the sound half is the measure every layer uses (heard.ts: the whole of Mine against the original, moment by moment), once the original is measured.
+  const whole = mine?.distance ?? null;
+  const soundClose = mine ? perRow((r) => (mine.rowCloseness[r] && whole !== null ? { score: loopScore(whole), distance: whole } : mine.rowCloseness[r])) : null;
   // L-4: the lead's notes half: its notes against the read line (pitch and onset), and onsets alone, as the chords' half;
   // within just over half a 16th, so a bar put on the grid (onsets on the 16ths) still matches the line it came from.
   const leadMineNotes = read?.d.rows.lead.notes;
@@ -544,13 +627,17 @@ export function useMelody(o: MelodyOpts) {
     chords: chordsView, openChord, pickChord, tapCard, tapTrack, setAll, setMore, chordsDebug, plantChord,
     setPiano, toggleNote, hitOp, presetHits, resetCell,
     lead: leadView, leadState, openLead, closeLead, placeLead, selectLead: (k: number | null) => setLeadSel(k), stretchLead, removeLead, resetLead, setOutside, leadDebug, plantLeadNote,
+    buildDone: !!loopKey && buildDoneFor === loopKey, built, building: !!buildingFor && buildingFor === loopKey,
     open, setOpen, rows, sounds, setPreset, setKnob, ticks, suggesting, read, readState, readError: state?.error ?? null, on, anyway, playAnyway, backToOff,
     suggestNow: (row: MelodyRow) => { if (read) void suggest(read, row, sounds[row], ticks[row]?.macros ?? null); },
     suggestedNow: perRow((r) => !!ticks[r] && ticks[r]!.for === soundId(sounds[r].preset, sounds[r].macros)),
-    ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, rowCloseness,
+    out: out && out.loopKey === loopKey ? out : null,
+    /** Mine couldn't be made, so nothing should wait for it. */
+    failed: !!failed && failed === loopKey,
+    ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, rowCloseness, rowsDb: mine?.rowsDb ?? {},
     /** M-F3: no row is on in Mine (every row off as doubtful): B would play silence. */
     allOff: !!read && !MELODY_ROWS.some((r) => on[r]),
-    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, savedRows,
+    mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, saveWhy, savedRows,
     saved: { state: saveState.state, text: saveState.text, savedAs: lastRow && lastRow.sound === sid ? lastRow.name : null, action: action.kind },
     bpm: o.bpm,
     /** K10: the open chord for a Mentor question (names and MIDI only): Mine's name, the owner's own notes, the chords around it, and its bar. */
@@ -567,6 +654,7 @@ export function useMelody(o: MelodyOpts) {
     debug: () => ({
       readState, open, rows, ab, bed, on, anyway, steps: read?.d.steps ?? null, lead: read?.d.lead ?? null, tuningCents: read?.d.tuningCents ?? null,
       reading: read ? perRow((r) => ({ notes: read.d.rows[r].notes, doubtful: read.d.rows[r].doubtful, why: read.d.rows[r].why, note: read.d.rows[r].note })) : null,
+      built: built ? { ids: built.ids, distance: built.distance, library: built.library } : null, distance: whole,
       levelDb: read?.levelDb ?? null, lufs: read?.lufs ?? null, sounds, ticks: perRow((r) => ticks[r]?.macros ?? null),
       mine: mine ? { ready: mine.key === mineKeyNow, gainDb: mine.gainDb, rowGainsDb: mine.rowGainsDb, rowCloseness: mine.rowCloseness, renderMs: mine.ms } : null,
       saved: perRow((r) => last[r]), mySounds: mySounds.map((x) => ({ id: x.id, name: x.name, preset: x.preset })),
@@ -604,7 +692,7 @@ function waitLine(m: MelodyModel, loop: LoopState | null, playing: boolean): str
   const lenS = Math.round((loop.endMs - loop.startMs) / 1000);
   if (loop.state === "filling") {
     if (loop.laps >= 2) return "The loop isn't filling: the part splitter is running behind on this Mac. Loop a shorter section, or close other tabs, then press Play again.";
-    if (!playing) return `Press Play. The loop fills from the song first (about ${lenS + 7} s), then your melody appears here.`;
+    if (!playing && !loop.auto) return `Press Play. The loop fills from the song first (about ${lenS + 7} s), then your melody appears here.`;
     return `Filling the loop… ${loop.etaS ?? lenS} s`;
   }
   if (m.readState === "reading" || m.readState === "idle") return "Reading the chords… a second.";
@@ -613,16 +701,59 @@ function waitLine(m: MelodyModel, loop: LoopState | null, playing: boolean): str
 }
 
 /** What the Mentor calls a row's sound ("stabs", "pads", "keys", "plucks", "lead"). */
-const nounOf = (id: MelodyPresetId) => (melodyRowOf(id) === "lead" ? "lead" : ({ stab: "stabs", pluck: "plucks", pad: "pads", keys: "keys" } as const)[kindOf(id)]);
+const nounOf = (id: MelodyPresetId) => (melodyRowOf(id) === "lead" ? "lead" : ({ stab: "stabs", pluck: "plucks", pad: "pads", keys: "keys" } as Record<string, string>)[kindOf(id)] ?? "chords");
 
 export function MelodyMiddle({ m, loop, playing, heardMs, from, onAsk, onJump }: { m: MelodyModel; loop: LoopState | null; playing: boolean; heardMs: () => number; from: number | null; onAsk?: (q: string, bar: number) => void; onJump: (ms: number) => void }) {
   const steps = m.read?.d.steps ?? (loop ? Math.max(16, Math.round((loop.endMs - loop.startMs) / (60000 / m.bpm / 4))) : 128);
   const bars = Math.max(1, Math.round(steps / 16));
   const wait = waitLine(m, loop, playing), off = !!wait, short = useShort();
+  // U12-5 (critic b), Phase 8 final3: never half a knob. The space under the sound's name is measured
+  // (not a fixed window height): the knobs take the biggest size that fits whole above the bottom bar,
+  // and fold behind "Shape the sound" when even the smallest wouldn't; opened, they scroll into view.
+  const [knobsOpen, setKnobsOpen] = useState<boolean | null>(null);
+  const [fit, setFit] = useState<number>(88);
+  const showKnobs = knobsOpen ?? fit > 0;
+  const knobSize = fit || (short === 0 ? 72 : 64);
+  const knobBox = useRef<HTMLDivElement>(null), block = useRef<HTMLDivElement>(null), sizeNow = useRef(knobSize), auto = useRef(true);
+  // The name and value lines under a knob per knob size (the wider gap at 88 px can wrap a value word),
+  // and the gap from the sound's name to the knobs; measured whenever the knobs show.
+  const extra = useRef<Record<number, number>>({ 88: 51, 72: 43, 64: 43 }), gap = useRef(10.5);
+  useLayoutEffect(() => { sizeNow.current = knobSize; auto.current = knobsOpen === null; }, [knobSize, knobsOpen]);
+  useLayoutEffect(() => {
+    const b = block.current, scroller = b?.closest<HTMLElement>(`.${s.synth}`);
+    if (!b || !scroller) return;
+    const measure = () => {
+      // Measured from the sound's name, which sits still whether the knobs show or not (no flip-flop).
+      const name = b.querySelector<HTMLElement>("[data-knob-from]");
+      if (!name) return;
+      const nameBottom = name.getBoundingClientRect().bottom;
+      if (knobBox.current) {
+        extra.current[sizeNow.current] = knobBox.current.offsetHeight - sizeNow.current;
+        if (auto.current) gap.current = knobBox.current.getBoundingClientRect().top - nameBottom;
+      }
+      const abEl = scroller.querySelector<HTMLElement>("[data-sticky-ab]");
+      const ab = abEl && getComputedStyle(abEl).position === "sticky" ? abEl.offsetHeight : 0;
+      const top = nameBottom + gap.current - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      const room = scroller.clientHeight - ab - top - 2;
+      setFit([88, 72, 64].find((z) => z + (extra.current[z] ?? 51) <= room) ?? 0);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(scroller);
+    if (b.parentElement) ro.observe(b.parentElement);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!knobsOpen) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    knobBox.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+  }, [knobsOpen]);
   const row = m.open, snd = m.sounds[row], rr = m.read?.d.rows[row], rowOff = !!rr?.doubtful && !m.anyway.includes(row);
   const ticks = m.ticks[row]?.macros;
   let line: React.ReactNode;
   if (rowOff) line = <>{`Mentor: this row is off. ${(rr?.why ?? "").replace(/,? off in Mine$|: off in Mine$/, "")}.`}<br /><span className={s.faintLine}>Mine leaves it out. Press Play anyway to hear it.</span></>;
+  else if (m.building) line = `Building your ${row === "lead" ? "lead" : "chords"} from the song…`;
+  else if (isBuiltPoly(snd.preset)) line = "Six AM built this from the song. Compare A and B, then turn a knob if you hear a difference.";
   else if (m.suggesting === row) line = `Measuring the ${nounOf(snd.preset)} against ${melodyPreset(snd.preset).name}…`;
   else if (!m.read?.targets[row]) line = <span className={s.faintLine}>Not enough clear notes in this row to compare with.</span>;
   else if (!ticks) line = `Mentor: press Suggest for ${MELODY_ROW_NAMES[row].toLowerCase()} to compare this preset with the original.`;
@@ -631,7 +762,7 @@ export function MelodyMiddle({ m, loop, playing, heardMs, from, onAsk, onJump }:
     // T219: room under the last row, so it clears the sticky A/B bar when scrolled to the end
     <div className={s.drums} style={{ paddingBottom: 24 }}>
       {/* S2-7: the rows stay in view while the panel under them scrolls on a short window */}
-      <div className={s.drRows} data-sticky-rows="" style={{ position: "sticky", top: 0, zIndex: 4, background: "var(--bg)" }} role="group" aria-label="Melody rows">
+      <div className={s.drRows} data-sticky-rows="" style={{ position: "sticky", top: "var(--famStick, 0px)", zIndex: 4, background: "var(--bg)" }} role="group" aria-label="Melody rows">
         {/* R5 (OR6-5): the loop's bars, click a spot to play from there. */}
         <div className={s.drRow} data-head="">
           <span />
@@ -674,20 +805,22 @@ export function MelodyMiddle({ m, loop, playing, heardMs, from, onAsk, onJump }:
       </div>
       {!off && (m.lead?.open !== null && m.lead?.open !== undefined ? <LeadPanel m={m} from={from} /> : <ChordPanel m={m} from={from} playing={playing} onAsk={onAsk} />)}
       {!off && m.leadState === "reading" && <p className={s.drWait} role="status" style={{ height: "auto", marginTop: 6 }}>Reading the lead… the first time takes a few seconds.</p>}
-      <div className={s.drBlock}>
+      <div className={s.drBlock} ref={block}>
         <span className={s.drLabel}>{MELODY_ROW_NAMES[row]}</span>
-        <MelodyPreset m={m} row={row} />
-        <div className={s.drKnobs} data-off={off ? "" : undefined} style={{ gap: short ? 24 : 40 }}>
+        <div data-knob-from=""><MelodyPreset m={m} row={row} /></div>
+        {(fit === 0 || knobsOpen !== null) && <button type="button" className={s.textBtn} aria-expanded={showKnobs} aria-controls="mel-knobs" onClick={() => setKnobsOpen(!showKnobs)}>{showKnobs ? "Hide the knobs" : "Shape the sound"}</button>}
+        {showKnobs && <div id="mel-knobs" ref={knobBox} className={s.drKnobs} data-off={off ? "" : undefined} style={{ gap: knobSize < 88 ? 24 : 40 }}>
           {POLY_KNOBS.map((id) => (
             <Knob key={`${row}-${id}`} id={id as never} spec={POLY_KNOB_SPECS[id]} wordOf={(v) => polyKnobWord(snd.preset, id, v)} value={snd.macros[id]} sug={off || rowOff ? undefined : ticks?.[id]}
-              color={TEAL} disabled={off} onChange={(v) => m.setKnob(row, id, v)} reset={clampPolyMacros(snd.preset, undefined)[id]} size={short === 2 ? 64 : short === 1 ? 72 : 88} />
+              color={TEAL} disabled={off} onChange={(v) => m.setKnob(row, id, v)} reset={clampPolyMacros(snd.preset, undefined)[id]} size={knobSize} />
           ))}
-        </div>
+        </div>}
         {wait ? <p className={s.drWait} role="status">{wait}</p> : (
           <div className={s.drSuggest}>
             <p className={s.suggest} aria-live="polite">{line}</p>
-            {rowOff ? null : m.suggestedNow[row] && m.suggesting !== row
-              ? <span className={s.drPlaced} role="status">Ticks placed</span>
+            {/* Phase 8 (critic): no "Ticks placed" status: the gold ticks on the knobs say it. */}
+            {!rowOff && m.built?.ids[row] && m.built.ids[row] !== snd.preset ? <button className={s.textBtn} onClick={() => m.setPreset(row, m.built!.ids[row]!)}>Back to the built sound</button> : null}
+            {rowOff || m.building || isBuiltPoly(snd.preset) || (m.suggestedNow[row] && m.suggesting !== row) ? null
               : <button className={s.ghost} onClick={() => m.suggestNow(row)} disabled={!m.read?.targets[row] || m.suggesting !== null}
                 title="Places gold ticks where the knobs come closest to the original; it never turns a knob">{m.suggesting === row ? "Suggesting…" : `Suggest for ${MELODY_ROW_NAMES[row].toLowerCase()}`}</button>}
           </div>
@@ -737,11 +870,11 @@ function MelodyPreset({ m, row }: { m: MelodyModel; row: MelodyRow }) {
               <span className={s.menuHead}>Presets</span>
             </>
           )}
-          {melodyPresetIds(row).map((id) => (
+          {[...(m.built?.ids[row] ? [m.built.ids[row]!] : []), ...melodyPresetIds(row)].map((id) => (
             <button key={id} role="menuitemradio" aria-checked={id === cur} className={s.menuItem} onClick={() => { setOpenMenu(false); m.setPreset(row, id); }}>
               <span className={s.menuCheck} aria-hidden>{id === cur ? "✓" : ""}</span>
               <span>{melodyPreset(id).name}</span>
-              <small>{laneHint(id)} · {melodyPreset(id).tags.join(" · ")}</small>
+              <small>{isBuiltPoly(id) ? "from the song" : `${laneHint(id)} · ${melodyPreset(id).tags.join(" · ")}`}</small>
             </button>
           ))}
         </div>
@@ -751,22 +884,23 @@ function MelodyPreset({ m, row }: { m: MelodyModel; row: MelodyRow }) {
 }
 
 /** A/B at the same loudness, the drums under both (P7), the open row's closeness (L233). */
-export function MelodyCheck({ m }: { m: MelodyModel }) {
+export function MelodyCheck({ m, view }: { m: MelodyModel; view: AViewProps }) {
   const off = !!m.read?.d.rows[m.open].doubtful && !m.anyway.includes(m.open);
   return (
     <div className={`${s.checkRow} ${s.drCheck}`} data-sticky-ab="">
-      <div className={s.abWrap}>
+      <InHead>
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
-          <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")}>A · Original melody</button>
-          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? undefined : "Mine plays once the loop is read"}>B · Mine</button>
+          {/* Slice 2 (H4): A plays the chosen view of the original, from the menu by it. */}
+          <AidMenu view={view.value} onView={view.set} ready={view.ready} whole="melody & FX" aWhole="A · Original melody" active={m.ab === "a"} onA={() => m.setAb("a")} />
+          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}><BLabel off={!m.mineAny}>B · Mine</BLabel></button>
         </div>
-        {/* M-F3: with every row off there is nothing to hear on B; say why next to it. */}
-        <span className={s.faint}>{m.allOff ? "every row is off" : "same loudness"}</span>
-      </div>
-      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B, so you judge the chords in the groove">{m.bed ? "Drums under both: on" : "Drums under both: off"}</button>
+      </InHead>
+      {/* M-F3: with every row off there is nothing to hear on B; say why (fidelity round: "same loudness" is in B's tip). */}
+      {m.allOff && <span className={s.faint}>every row is off</span>}
+      <button className={s.ghost} aria-pressed={m.bed} onClick={() => m.setBed(!m.bed)} title="Plays the original drums under both A and B, so you judge the chords in the groove">{m.bed ? "Drums playing: on" : "Drums playing: off"}</button>
       <span className={s.drScore} title={m.open === "chords"
-        ? "Half how close the sound is to the original's (spectrum, envelope, room and width: follow the gold ticks), half how well Mine's chords match the notes the track plays in each bar (it moves as you pick chords). Numbers only."
-        : "How close this row's notes sound to the original's (the same notes on both sides: their spectrum, envelope, room and width): it rises as you follow this row's gold ticks. Numbers only."}>
+        ? "Half how close Mine sounds to the original over the whole loop, moment by moment; half how well its chords match the notes the track plays. Your ear has the last word."
+        : "Half how close Mine sounds to the original over the whole loop, moment by moment; half how well the lead's notes match the track's. Your ear has the last word."}>
         closeness · {MELODY_ROW_NAMES[m.open].toLowerCase()} <b>{off ? "–" : m.rowCloseness?.[m.open]?.score ?? "–"}</b> / 100
       </span>
     </div>
@@ -780,9 +914,13 @@ export function MelodySaveBar({ m }: { m: MelodyModel }) {
     <div className={s.saveBar}>
       <label className={s.saveLabel} htmlFor="save-name">Name</label>
       <input id="save-name" name="sound-name" autoComplete="off" spellCheck={false} className={s.input} value={m.name} maxLength={60} onChange={(e) => m.setName(e.target.value)} disabled={m.readState !== "ready"} />
-      <span className={s.facts} title={m.tags.join(" · ")}>{m.tags.join(" · ")}</span>
-      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : off ? "This row is off in Mine" : m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : ""}</span>
+      {/* Phase 8 (critic): the tag line left the footer; the tags still go with the saved sound. */}
+      <span style={{ flex: 1 }} />
+      <span className={s.saved} role="status">{m.saved.state === "error" ? m.saved.text : m.saveWhy ?? (off ? "This row is off in Mine" : m.saved.savedAs && m.saved.action === "none" ? `Saved as ${m.saved.savedAs}` : "")}</span>
       <button className={s.gold} onClick={() => void m.save()} disabled={!m.canSave}>{m.saved.state === "saving" ? "Saving…" : `Save ${melodyNoun(m.sounds[row].preset) === "lead" ? "lead" : "chords"}`}</button>
     </div>
   );
 }
+
+/** Slice 2: what A plays on Melody / FX (the whole part or one aid part), shared by both families. */
+export type AViewProps = { value: AView; set: (v: AView) => void; ready: boolean };

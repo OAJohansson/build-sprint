@@ -2,6 +2,7 @@
 // never holds up the re-render after a knob turn. Each call returns a promise; a newer render makes
 // an older one's result stale (the caller checks `latest`).
 import type { MakeRequest, MakeResponse } from "./jobs";
+import { altId, isBuiltId } from "./built-ids";
 import { getKitSample, type KitSample } from "./kit-samples";
 
 type Req = MakeRequest extends infer R ? (R extends MakeRequest ? Omit<R, "id"> : never) : never;
@@ -16,7 +17,7 @@ class Mailbox {
   /** The loaded recordings among `ids` this worker doesn't have yet (copied, not transferred: the page keeps playing them). */
   kit(ids: Iterable<string> = []): Record<string, KitSample> | undefined {
     let out: Record<string, KitSample> | undefined;
-    for (const id of ids) {
+    for (const id of [...ids].flatMap((x) => (isBuiltId(x) ? [x, altId(x)] : [x]))) {
       if (this.sent.has(id)) continue;
       const x = getKitSample(id);
       if (!x) continue;
@@ -62,17 +63,26 @@ export class MakeClient {
     const n = ++this.renders;
     return (this.main.send({ type: "render", ...r, kit: this.main.kit(kitIds) }) as Promise<Res<"render">>).then((res) => ({ res, stale: n !== this.renders }));
   }
+  /** The bass built from a copy of its part (transferred, then zeroed in the worker). */
+  bassBuild(r: Omit<Extract<MakeRequest, { type: "bass-build" }>, "id" | "type">) {
+    return this.search.send({ type: "bass-build", ...r }, [r.left.buffer, r.right.buffer]) as Promise<Res<"bass-build">>;
+  }
   suggest(r: Omit<Extract<MakeRequest, { type: "suggest" }>, "id" | "type">, kitIds: string[] = []) {
     return this.search.send({ type: "suggest", ...r, kit: this.search.kit(kitIds) }) as Promise<Res<"suggest">>;
   }
   /** Phase 5 drums: read a copy of the looped drum part (transferred, then zeroed in the worker). */
   drumsRead(r: Omit<Extract<MakeRequest, { type: "drums-read" }>, "id" | "type">) {
-    return this.main.send({ type: "drums-read", ...r }, [r.left.buffer, r.right.buffer]) as Promise<Res<"drums-read">>;
+    const parts = r.parts ? Object.values(r.parts).flat().map((a) => a.buffer) : [];
+    return this.main.send({ type: "drums-read", ...r }, [r.left.buffer, r.right.buffer, ...parts]) as Promise<Res<"drums-read">>;
   }
   /** Mine's three rows; `stale` once a newer drums render was asked for. */
   drumsRender(r: Omit<Extract<MakeRequest, { type: "drums-render" }>, "id" | "type">, kitIds: string[] = []) {
     const n = ++this.drumRenders;
     return (this.main.send({ type: "drums-render", ...r, kit: this.main.kit(kitIds) }) as Promise<Res<"drums-render">>).then((res) => ({ res, stale: n !== this.drumRenders }));
+  }
+  /** One row's sound built from a copy of its split part (transferred, then zeroed in the worker). */
+  drumsBuild(r: Omit<Extract<MakeRequest, { type: "drums-build" }>, "id" | "type">, kitIds: string[] = []) {
+    return this.search.send({ type: "drums-build", ...r, kit: this.search.kit(kitIds) }, [r.left.buffer, r.right.buffer]) as Promise<Res<"drums-build">>;
   }
   drumsSuggest(r: Omit<Extract<MakeRequest, { type: "drums-suggest" }>, "id" | "type">, kitIds: string[] = []) {
     return this.search.send({ type: "drums-suggest", ...r, kit: this.search.kit(kitIds) }) as Promise<Res<"drums-suggest">>;
@@ -84,6 +94,10 @@ export class MakeClient {
   melodyRender(r: Omit<Extract<MakeRequest, { type: "melody-render" }>, "id" | "type">) {
     const n = ++this.melodyRenders;
     return (this.main.send({ type: "melody-render", ...r }) as Promise<Res<"melody-render">>).then((res) => ({ res, stale: n !== this.melodyRenders }));
+  }
+  /** The chords' and lead's sound built from a copy of their part (transferred, then zeroed in the worker). */
+  melodyBuild(r: Omit<Extract<MakeRequest, { type: "melody-build" }>, "id" | "type">) {
+    return this.search.send({ type: "melody-build", ...r }, [r.left.buffer, r.right.buffer]) as Promise<Res<"melody-build">>;
   }
   melodySuggest(r: Omit<Extract<MakeRequest, { type: "melody-suggest" }>, "id" | "type">) {
     return this.search.send({ type: "melody-suggest", ...r }) as Promise<Res<"melody-suggest">>;
@@ -103,6 +117,12 @@ export class MakeClient {
   fxRender(r: Omit<Extract<MakeRequest, { type: "fx-render" }>, "id" | "type">) {
     const n = ++this.fxRenders;
     return (this.main.send({ type: "fx-render", ...r }, r.mixL && r.mixR ? [r.mixL.buffer as ArrayBuffer, r.mixR.buffer as ArrayBuffer] : []) as Promise<Res<"fx-render">>).then((res) => ({ res, stale: n !== this.fxRenders }));
+  }
+  private mixes = 0;
+  /** Every layer of Mine as one, as loud as the original's layers together; the copies are transferred, the original's zeroed in the worker. */
+  allMix(r: Omit<Extract<MakeRequest, { type: "all-mix" }>, "id" | "type">) {
+    const n = ++this.mixes;
+    return (this.main.send({ type: "all-mix", ...r }, [r.origL.buffer, r.origR.buffer, r.left.buffer, r.right.buffer] as ArrayBuffer[]) as Promise<Res<"all-mix">>).then((res) => ({ res, stale: n !== this.mixes }));
   }
   stop() { this.main.stop(); this.search.stop(); }
 }

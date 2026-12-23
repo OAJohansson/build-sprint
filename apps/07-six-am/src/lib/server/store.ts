@@ -11,7 +11,8 @@ export type Store = {
   list(): Promise<TrackSummary[]>;
   get(id: string): Promise<Track | null>;
   /** Create or update a track by id. Returns it as stored. */
-  save(id: string, name: string, doc: Doc): Promise<Track>;
+  /** With `was`, only when the track still has that updatedAt; null when it was saved elsewhere since. */
+  save(id: string, name: string, doc: Doc, was?: string): Promise<Track | null>;
   remove(id: string): Promise<void>;
   /** Read-only: the newest tracks with their docs, for the Mentor's context (L88). */
   listWithDocs(limit: number): Promise<Track[]>;
@@ -53,7 +54,12 @@ function supabaseStore(db: SupabaseClient): Store {
       check(error);
       return data ? toTrack(data as Row) : null;
     },
-    async save(id, name, doc) {
+    async save(id, name, doc, was) {
+      if (was) {
+        const { data, error } = await db.from("sixam_tracks").update({ name, doc, updated_at: new Date().toISOString() }).eq("id", id).eq("updated_at", was).select("id, name, doc, updated_at").maybeSingle();
+        check(error);
+        return data ? toTrack(data as Row) : null;
+      }
       const { data, error } = await db
         .from("sixam_tracks")
         .upsert({ id, name, doc, updated_at: new Date().toISOString() })
@@ -84,7 +90,8 @@ function memoryStore(): Store {
     async get(id) {
       return mem.get(id) ?? null;
     },
-    async save(id, name, doc) {
+    async save(id, name, doc, was) {
+      if (was && mem.get(id)?.updatedAt !== was) return null;
       const track = { id, name, doc, updatedAt: new Date().toISOString() };
       mem.set(id, track);
       return track;

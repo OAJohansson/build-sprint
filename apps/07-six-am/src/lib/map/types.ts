@@ -60,4 +60,7 @@ export type TrackMap = {
   /** Lab (LS1-N1): each separated part's level per bar as heard (drums, bass, other, vocals; RMS dB
    *  integers, null = not heard yet). Numbers only, never audio; optional. */
   partLevels?: (number | null)[][];
+  /** Phase 8 (U10-5): the drum split's parts (kick, claps, hats) per bar as heard, RMS dB integers,
+   *  null where the drums weren't split. Numbers only; optional. Rebuild's drum hints read it. */
+  drumLevels?: (number | null)[][];
 };

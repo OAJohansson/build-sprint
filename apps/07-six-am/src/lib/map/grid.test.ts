@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barsToSeconds, firstDownbeat, gridTempo, refineTempo, secondsToBars, snapToPhrase, wholeBars } from "./grid";
+import { barsToSeconds, firstDownbeat, gridTempo, pickBeat, refineTempo, secondsToBars, snapToPhrase, wholeBars, trackTempo } from "./grid";
 
 describe("seconds ↔ bars", () => {
   it("converts at a tempo (124 BPM: a bar is 60/124·4 s)", () => {
@@ -60,6 +60,31 @@ describe("refineTempo and the first downbeat", () => {
     const r = refineTempo(onset, fps, 125);
     expect(Math.abs(r.bpm - bpm)).toBeLessThan(0.02);
     expect(Math.abs(r.beatSec - first)).toBeLessThan(0.03);
+  });
+  // OR8-7: offbeat hits as strong as the kicks cancel the beat comb, which then read 123.0 as 124.17.
+  it("keeps the tempo, and finds the beat, when the offbeats hit as hard as the kicks", () => {
+    const fps = 46.875, bpm = 123, first = 0.37, secs = 200, P = 60 / bpm;
+    const onset = new Float32Array(Math.round(secs * fps));
+    for (let k = 0; first + k * P < secs - 1; k++) {
+      const t = first + k * P;
+      if (t < 95 || t > 125) onset[Math.round(t * fps)] = 1; // the kick stops for a breakdown
+      onset[Math.round((t + P / 2) * fps)] = 1;
+    }
+    for (const guess of [122.5, 123, 123.6]) {
+      const r = trackTempo(onset, fps, guess);
+      expect(Math.abs(r.bpm - bpm)).toBeLessThan(0.05);
+      expect(r.halfCoherence).toBeGreaterThan(0.8);
+    }
+    const onBeat = (t: number) => { const x = (((t - first) / P) % 1 + 1) % 1; return x < 0.25 || x > 0.75; };
+    const beat = pickBeat(onset, fps, bpm, (t) => (onBeat(t) ? 12 : 4));
+    expect(onBeat(beat)).toBe(true);
+    expect(onBeat(pickBeat(onset, fps, bpm, (t) => (onBeat(t) ? 4 : 12)))).toBe(false);
+  });
+  it("keeps the comb's own beat when the kick clearly leads, whatever the offbeats sound like", () => {
+    const fps = 46.875, bpm = 126, first = 0.2, onset = new Float32Array(Math.round(120 * fps));
+    for (let t = first; t < 119; t += 60 / bpm) onset[Math.round(t * fps)] = 1;
+    const beat = pickBeat(onset, fps, bpm, (t) => -Math.abs((((t - first) * bpm) / 60) % 1 - 0.5));
+    expect(Math.abs(beat - first)).toBeLessThan(0.03);
   });
   it("places bar 1 at the first downbeat after the music starts", () => {
     // 120 BPM: beats every 0.5 s from 0.1; downbeats are phase 1 → 0.6, 2.6, …

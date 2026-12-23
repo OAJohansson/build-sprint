@@ -13,7 +13,7 @@ end of any session that changes something.
 | Field | Current |
 |---|---|
 | Status | On track |
-| Last session | 17 Dec: to-do refreshed, Products at a glance added |
+| Last session | 23 Dec: Six AM keeps the heard song in memory, so it plays once before Make |
 | Next step | Run the Wonty framing session (core job, core loop, where AI is core) |
 | Due | 18 Dec |
 | Last updated | 17 Dec |
@@ -27,7 +27,7 @@ step starts with a verb.
 |---|---|---|---|---|
 | Wonty (09, was Wont) | **Focus.** v2 design rounds on `claude/09-wonty-v2-ideas` (no PR yet) | Framing (core job, loop, where AI is core), then core screens and build; test with a few users | Users 23 Dec, AI feature week of 28 Dec | 15 Dec |
 | Meander (11) | Live: spinning globe, 69 genres and Your thread (phase 5 wrapped up) | New iteration: list what feels wrong after using it, then rank it with the backlog's "Next iteration" *(me)* | When Wonty is tested | 22 Dec |
-| Six AM (07) | Parked. PR waiting on me | #114 (Phase 8, every layer apart): say yes or no to the free Vercel Blob store, then merge or park | When Wonty is tested | 16 Dec |
+| Six AM (07) | Phase 8 in review | Try the new preview: one listen, then straight to Make. PR #114 | Owner's review, then merge | 23 Dec |
 | Selvedge (08) | Live, no active work | AI style read (see Later) | | 19 Oct |
 | Mallow (04) | Live, no active work | One real user for a week (see Later) | | 12 Oct |
 
@@ -44,7 +44,7 @@ Shipped and done: Scribble (03), Inkling (05), Folio (06), Magpie (10).
 ## Next
 
 - [ ] Meander: use it for a week, then write my list of what to fix for the next iteration *(me)*
-- [ ] Six AM: PR #114 (Phase 8): decide on the Vercel Blob store, then merge or park *(me)*
+- [ ] Six AM Phase 8 (hear every layer alone): every layer is now built from the song and laid out with one button. Next: listen on the new preview (kick first), adjustments, final review, then the merge yes (PR 114) *(me)*
 - [ ] Inkling: check whether the kids-app pull request with `/demo` was merged *(me)*
 - [ ] Fill in the keyring: paste each key into `.env.secrets.local` in the main folder (the empty lines are there; values from each app's `.env.local`) *(me)*
 - [ ] Website (side project): finish the brief (MVP and stop line, requirements), then the design session. Branch `website-discovery`; ask Claude to "continue the website"

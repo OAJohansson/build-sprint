@@ -1,5 +1,5 @@
 // Tab audio capture (F3): getDisplayMedia on this tab → Web Audio → AudioWorklet PCM blocks in
-// memory. Never connected to the speakers, never recorded (no MediaRecorder), never stored.
+// memory. Never connected to the speakers, no MediaRecorder, never written to disk or sent.
 import { TARGET_RATE } from "./ears-client";
 
 export type TabCapture = {
@@ -15,7 +15,8 @@ export class CaptureError extends Error {
   }
 }
 
-export async function startTabCapture(onEnded: () => void): Promise<TabCapture> {
+/** `stereo`: blocks arrive as { l, r } (the full listen, L344) instead of one mono array. */
+export async function startTabCapture(onEnded: () => void, stereo = false): Promise<TabCapture> {
   if (!navigator.mediaDevices?.getDisplayMedia) throw new CaptureError("unsupported", "This browser can't share tab audio. Use desktop Chrome.");
   let stream: MediaStream;
   try {
@@ -35,9 +36,9 @@ export async function startTabCapture(onEnded: () => void): Promise<TabCapture> 
     throw new CaptureError("no-audio", "No audio shared: switch on 'Also share tab audio' and try again.");
   }
   const ctx = new AudioContext();
-  await ctx.audioWorklet.addModule("/ears/pcm-tap.js");
+  await ctx.audioWorklet.addModule(stereo ? "/lab/stereo-tap.js" : "/ears/pcm-tap.js");
   const src = ctx.createMediaStreamSource(new MediaStream(audio));
-  const tap = new AudioWorkletNode(ctx, "pcm-tap");
+  const tap = new AudioWorkletNode(ctx, stereo ? "stereo-tap" : "pcm-tap");
   src.connect(tap); // not connected to ctx.destination: no echo
   let stopped = false;
   const stop = () => {

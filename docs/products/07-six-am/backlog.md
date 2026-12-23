@@ -2,6 +2,15 @@
 
 ## Start here next time
 
+### After the built layers (23 Dec)
+
+- Kick: the independent yardstick puts a library kick nearer in 4 of 7 sections; decide by the owner's ear, then change the fit or the default.
+- Bass attacks match poorly on songs it wasn't tuned on (0.1–0.5).
+- Square-like risers are read as an overtone; one noise fall is heard where there is none (tgheer1).
+- Sections: Fovos and Retrouve map as one long "Build" or "Intro" before a single drop.
+- User test 23 Dec, still open: keep knob changes per song; a way back from the Studio to the song in Make; one name for "listen" on the way in; Suggest on a built sound; Mute and "Only this" always visible; saved parts grouped by song.
+- Lost in The Loop: the map says G major, the chords read mostly G minor.
+
 ### Phase 8: hear every layer alone (owner, 28 Nov, L299, L300)
 
 Owner's words: splitting the song "shouldn't just cover drums. It should cover all aspects of the
@@ -158,3 +167,11 @@ previous gate is passed. Full detail in `kickoff-source.md`.
 - Viability risk (L283): tonejs-instruments' sampled basses are CC BY 3.0 but its README doesn't say where the recordings came from; check before charging, or swap for basses recorded by a known author.
 - Drum reader: clap / snare bodies land on Closed hat (D7-13, 0–83 % of the row per loop); open-vs-closed hats need more than energy gates (D7-12: 44 % / 31 %; try a small classifier on labelled real hits); hat onsets ~18 ms early (D7-15) (27 Nov).
 - "Save drums" for all edited rows at once (U7-16); today Save is per row because each row lands on its own Studio lane (27 Nov).
+
+## For later (Phase 8, 15 Dec)
+- Make's workbench density (knobs, Mentor, mute / solo rows): critic held clutter and feel at 1/2 across rounds 2–5 (T264); a calmer Make is its own phase.
+- Progress dots on Make's Drums tab (kick, clap, hats), each filling when the row passes a closeness bar or is saved: "which drum is next?" (U8 slice 1 test, 15 Dec).
+- "What's left in the top" line in Make's tab bar (chords ✓ · lead – · pads –), filling as rows are saved (U9 slice 2 test, 15 Dec).
+- Owned songs: "carry on in Make" from the row, and a "17 to fill → 9 to fill" cell per song from its rebuild (U10 slice 3 test, 15 Dec).
+- Owned songs' parts as FLAC in a worker (about 40–55 % smaller, lossless) if the ~1.4 MB per second bites (15 Dec).
+- Songs whose tempo wanders (KI/KI remix reads 145–148 BPM across its length): one steady bar grid can't fit them, so their bars drift; needs a grid that follows the beat (22 Dec).

@@ -214,3 +214,7 @@
 /* T226: on a narrow half-bar tile the "?" keeps its corner and the name starts under it, so it never covers the name */
 .tile[data-half][data-unsure] .tileName { padding-right: 0; margin-top: 13px; font-size: 10px; }
 .tile[data-half] .unsure { top: 3px; right: 3px; width: 13px; height: 13px; font-size: 8.5px; }
+
+/* Phase 8 (critic): "More chords" as a plain link at the end of the card row. */
+.moreLink { flex: none; align-self: center; background: none; border: 0; padding: 0 2px; min-height: 28px; cursor: pointer; font: 500 12px var(--f-mono); color: var(--muted) !important; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #5a4f45; white-space: nowrap; }
+.moreLink:hover { color: var(--ink) !important; }

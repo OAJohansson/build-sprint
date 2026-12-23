@@ -6,7 +6,7 @@ import { inScale, pitchClass, type Scale } from "@/lib/synths/theory";
 import { secondsPer16th, type MakeNote } from "./render";
 
 export type EstimatedPattern = {
-  bars: 1 | 2 | 4;
+  bars: 1 | 2 | 4 | 8 | 16;
   notes: MakeNote[];
   /** Share of the loop's notes that agree with the folded pattern (1 = it repeats exactly). */
   confidence: number;
@@ -131,7 +131,7 @@ export function estimatePattern(mono: Float32Array, rate: number, bpm: number, k
   debug?.(steps.map((x) => ({ onset: x.onset, midi: x.midi, level: Math.round(x.level * 10) / 10, rise: Math.round(x.rise * 10) / 10 })));
   // Fold to the shortest period (1, 2 or 4 bars) the loop repeats with.
   const token = (s: Step) => (s.onset && s.midi !== null ? s.midi : -1);
-  let chosen: { bars: 1 | 2 | 4; agree: number } | null = null;
+  let chosen: { bars: 1 | 2 | 4 | 8 | 16; agree: number } | null = null;
   for (const bars of [1, 2, 4] as const) {
     const P = bars * 16;
     if (P > total) break;
@@ -173,11 +173,11 @@ const median = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); retu
  * The notes "Mine" plays over a loop of `steps` 16ths: the pattern repeated, each note lasting
  * until the next one starts (Length then decides how much of that it sounds).
  */
-export function notesForLoop(p: Pick<EstimatedPattern, "bars" | "notes">, steps: number): MakeNote[] {
+export function notesForLoop(p: Pick<EstimatedPattern, "bars" | "notes">, steps: number, /** Each note keeps its own length (a built bass). */ held = false): MakeNote[] {
   const P = p.bars * 16;
   const one = [...p.notes].sort((a, b) => a.step - b.step);
   if (!one.length) return [];
   const all: MakeNote[] = [];
   for (let r = 0; r * P < steps; r++) for (const n of one) if (r * P + n.step < steps) all.push({ ...n, step: r * P + n.step });
-  return all.map((n, i) => ({ ...n, dur: (all[i + 1]?.step ?? steps) - n.step }));
+  return all.map((n, i) => ({ ...n, dur: held ? Math.min(n.dur, (all[i + 1]?.step ?? steps) - n.step) : (all[i + 1]?.step ?? steps) - n.step }));
 }

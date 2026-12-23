@@ -157,8 +157,9 @@ export function LabNotes(p: Props) {
         );
       })()}
       {anchor === null && (
+        // Fidelity round (c): shown on hover or focus of the lane only, and clamped inside the lane.
         <button className={s.askBtn} aria-expanded={false}
-          style={{ left: askLeft ? "calc(var(--ph, 0%) - 8px)" : "calc(var(--ph, 0%) + 8px)", transform: askLeft ? "translateX(-100%)" : undefined }}
+          style={{ left: askLeft ? "max(4px, calc(var(--ph, 0%) - 8px))" : "min(calc(var(--ph, 0%) + 8px), calc(100% - 4px))", transform: askLeft ? "translateX(-100%)" : undefined }}
           onClick={() => { p.setOpenBar(null); p.setAsking(playheadBar); }}>
           {p.turns.length === 0 ? `+ Ask about ${partNoun(part)} here` : "+ Ask"}
         </button>

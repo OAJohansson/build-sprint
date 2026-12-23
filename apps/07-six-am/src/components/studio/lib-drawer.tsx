@@ -6,11 +6,13 @@
 // track's key on play, L197).
 import { ChevronDown, X } from "lucide-react";
 import { editLibLoop, isDrumLoop, isFxLoop, isMelodyLoop, type BassLoop, type DrumLoop, type FxLoop, type LibLoop, type MelodyLoop } from "@/lib/make/lib-loop";
-import { FX_KNOBS, FX_KNOB_SPECS, FX_PRESETS, clampFxMacros, fxKnobWord, fxRowOf, fxRowPresets, type FxPresetId } from "@/lib/make/fx-synth";
-import { POLY_KNOBS, POLY_KNOB_SPECS, clampPolyMacros, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, type MelodyPresetId } from "@/lib/make/poly-synth";
-import { DRUM_PRESETS, ROW_PRESETS, clampDrumMacros, drumKnobDetail, drumKnobSpec, drumKnobWord, drumSoundAbout, isDrumPreset, kitRowOf, knobsOf, laneRowOf, type DrumSoundId } from "@/lib/make/drum-synth";
+import { FX_KNOBS, FX_KNOB_SPECS, fxPreset, clampFxMacros, fxKnobWord, fxRowOf, fxRowPresets, registerFx, type FxPresetId } from "@/lib/make/fx-synth";
+import { builtPolyId, POLY_KNOBS, POLY_KNOB_SPECS, clampPolyMacros, melodyPreset, melodyPresetIds, melodyRowOf, polyKnobWord, type MelodyPresetId } from "@/lib/make/poly-synth";
+import { DRUM_PRESETS, ROW_PRESETS, clampDrumMacros, drumKnobDetail, drumKnobSpec, drumKnobWord, drumSoundAbout, drumSoundName, isDrumPreset, kitRowOf, knobsOf, laneRowOf, type DrumSoundId } from "@/lib/make/drum-synth";
+import { builtIdFor } from "@/lib/make/built";
 import { p7Sounds, type P7Row } from "@/lib/make/kit-p7";
-import { MACRO_IDS, MAKE_PRESETS, MAKE_PRESET_IDS, type MacroId, type MakePresetId } from "@/lib/make/presets";
+import { builtBassId } from "@/lib/make/built-bass";
+import { MACRO_IDS, bassPreset, MAKE_PRESET_IDS, type MacroId, type MakePresetId } from "@/lib/make/presets";
 import { Knob } from "@/components/ui/knob";
 import { keyChords, prettyChord, revoiceMark, transposeChord } from "@/lib/make/chords-mine";
 import { voiceChord } from "@/lib/make/chords-read";
@@ -45,11 +47,12 @@ function FxDrawer({ t, sound, color, onClose }: { t: Timeline; sound: FxLoop; co
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as FxPresetId }))} aria-label="Preset">
-              {fxRowPresets(row).map((id) => <option key={id} value={id}>{FX_PRESETS[id].name}</option>)}
+              {sound.pattern.built && <optgroup label="From the song"><option value={registerFx(sound.pattern.built, sound.preset)}>{fxPreset(registerFx(sound.pattern.built, sound.preset)).name}</option></optgroup>}
+              {fxRowPresets(row).map((id) => <option key={id} value={id}>{fxPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />
           </label>
-          <p className={s.dim}>{FX_PRESETS[sound.preset].about}</p>
+          <p className={s.dim}>{fxPreset(sound.preset).about}</p>
           <p className={s.dim}>{sound.name}: plays on the track&apos;s root and tempo.</p>
         </section>
         <section className={s.shape} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
@@ -89,6 +92,7 @@ function MelodyDrawer({ t, sound, color, onClose }: { t: Timeline; sound: Melody
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as MelodyPresetId }))} aria-label="Preset">
+              {sound.pattern.built && <optgroup label="From the song"><option value={builtPolyId(row, sound.pattern.built)}>{melodyPreset(builtPolyId(row, sound.pattern.built)).name}</option></optgroup>}
               {melodyPresetIds(row).map((id) => <option key={id} value={id}>{melodyPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />
@@ -162,6 +166,8 @@ function DrumDrawer({ t, sound, color, onClose }: { t: Timeline; sound: DrumLoop
   // Phase 7: a drum sound switches among its row's sampled starting sounds and, on the three old rows, the synth presets.
   const lane = laneRowOf(sound.preset), home = clampDrumMacros(sound.preset, undefined);
   const kitRow: P7Row = isDrumPreset(sound.preset) ? ({ kick: "kick", clap: "clap", hats: "hat", perc: "perc" } as const)[lane] : kitRowOf(sound.preset);
+  // The recipe stays with the block, so the built sound can always be picked again.
+  const builtId = sound.pattern.built ? builtIdFor(kitRow, sound.pattern.built) : null;
   const synth = lane === "perc" ? [] : ROW_PRESETS[lane];
   return (
     <aside className={s.drawer} style={{ ["--c" as string]: color }} aria-label={`${sound.name}, a sound from your library`}>
@@ -174,6 +180,7 @@ function DrumDrawer({ t, sound, color, onClose }: { t: Timeline; sound: DrumLoop
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as DrumSoundId }))} aria-label="Preset">
+              {builtId && <optgroup label="From the song"><option value={builtId}>{drumSoundName(builtId)}</option></optgroup>}
               <optgroup label="Starting sounds">{p7Sounds(kitRow).map((x) => <option key={x.id} value={x.id}>{x.name} · {x.feel}</option>)}</optgroup>
               {synth.length > 0 && <optgroup label="Synth">{synth.map((id) => <option key={id} value={id}>{DRUM_PRESETS[id].name}</option>)}</optgroup>}
             </select>
@@ -219,17 +226,18 @@ function BassDrawer({ t, sound, color, onClose }: { t: Timeline; sound: BassLoop
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as MakePresetId }))} aria-label="Preset">
-              {MAKE_PRESET_IDS.map((id) => <option key={id} value={id}>{MAKE_PRESETS[id].name}</option>)}
+              {sound.pattern.built && <optgroup label="From the song"><option value={builtBassId(sound.pattern.built)}>{bassPreset(builtBassId(sound.pattern.built)).name}</option></optgroup>}
+              {MAKE_PRESET_IDS.map((id) => <option key={id} value={id}>{bassPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />
           </label>
-          <p className={s.dim}>{MAKE_PRESETS[sound.preset].about}</p>
+          <p className={s.dim}>{bassPreset(sound.preset).about}</p>
           <p className={s.dim}>{sound.name}: saved in {sound.key} {sound.scale} at {Math.round(sound.bpm)} BPM; plays in the track&apos;s key and tempo.</p>
         </section>
         {/* T110: the Make room's own knobs (components/ui/knob), so a sound turns the same in both places. */}
         <section className={s.shape} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
           {MACRO_IDS.map((id: MacroId) => (
-            <Knob key={id} id={id} value={sound.macros[id]} color={color} disabled={false} reset={MAKE_PRESETS[sound.preset].macros[id]}
+            <Knob key={id} id={id} value={sound.macros[id]} color={color} disabled={false} reset={bassPreset(sound.preset).macros[id]}
               onChange={(v) => change(editLibLoop(sound, { macros: { [id]: v } }), `lib:${sound.id}:${id}`)} size={72} />
           ))}
         </section>

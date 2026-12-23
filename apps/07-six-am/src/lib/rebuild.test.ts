@@ -30,7 +30,7 @@ const part = (id: string, over: Partial<LibrarySound>): LibrarySound => ({
   id, name: "part", part: "drums", preset: "kick-909-round", macros: clampDrumMacros("kick-909-round", {}), pattern: { bars: 1, notes: [{ step: 0, midi: 36, dur: 1, vel: 1 }] },
   key: "A", scale: "minor", bpm: 124, source: null, tags: [], createdAt: "", updatedAt: "", ...over,
 } as LibrarySound);
-const KICK = part("11111111-1111-4111-8111-111111111111", { name: "909 round kick", pattern: { bars: 1, notes: [0, 4, 8, 12].map((step) => ({ step, midi: 36, dur: 1, vel: 1 })) } as LibrarySound["pattern"] });
+const KICK = part("11111111-1111-4111-8111-111111111111", { name: "909 round kick", pattern: { bars: 1, notes: [0, 4, 8, 12].map((step) => ({ step, midi: 36, dur: 1, vel: 1 })) } as never });
 const CHORDS = part("22222222-2222-4222-8222-222222222222", {
   name: "Am stabs", part: "other", preset: "chords-stab", macros: clampPolyMacros("chords-stab", undefined),
   pattern: { bars: 8, notes: Array.from({ length: 8 }, (_, b) => ({ step: b * 16, midi: 57, dur: 4, vel: 0.8 })) },

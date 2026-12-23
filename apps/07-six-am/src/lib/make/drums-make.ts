@@ -400,16 +400,21 @@ export function drumsCloseness(orig: DrumsReport, mine: DrumsReport): DrumsClose
 
 export type RowSound = { preset: DrumSoundId; macros: DrumMacros; on: boolean };
 
+/** Which Make rows each split part holds. */
+export const PART_ROWS: Record<"kick" | "claps" | "hats", MakeRow[]> = { kick: ["kick"], claps: ["clap"], hats: ["hat", "ohat", "perc", "ride"] };
+/** Each split part of the original as numbers: how it's heard over the whole loop, its level (dB RMS), and the hits read in it. */
+export type PartHeard = Record<"kick" | "claps" | "hats", { frames: Float32Array[]; levelDb: number; hits: Partial<Record<MakeRow, number>> }>;
+
 /**
  * Mine's three rows over one pass of the loop (`steps` 16ths from the grid's step 0), each row at the
  * original row's level when there is one (each row's band, median over its hits), summed. The
  * caller turns it by the grid's phase so the hits land where the original's do.
  */
-export function renderDrumsMine(d: DrumsReading, sounds: Record<MakeRow, RowSound>, levels: Record<MakeRow, number | null>, bpm: number, rate: number) {
+export function renderDrumsMine(d: DrumsReading, sounds: Record<MakeRow, RowSound>, levels: Record<MakeRow, number | null>, bpm: number, rate: number, parts?: PartHeard) {
   const sps = secondsPer16th(bpm), lenS = d.steps * sps;
   const n = Math.max(1, Math.round(lenS * rate));
   const left = new Float32Array(n), right = new Float32Array(n);
-  const gains = {} as Record<MakeRow, number | null>;
+  const gains = {} as Record<MakeRow, number | null>, rows: Partial<Record<MakeRow, { left: Float32Array; right: Float32Array }>> = {};
   // shortcut: a row filled by ear (no original row to match) plays at its kit level (KIT_ROW_GAIN_DB), then the whole loop is matched to the original's loudness; measure the shaker or ride under the other rows if the owner finds them too loud or quiet.
   for (const row of MAKE_ROWS) {
     const s = sounds[row], hits = d.rows[row].hits;
@@ -423,9 +428,23 @@ export function renderDrumsMine(d: DrumsReading, sounds: Record<MakeRow, RowSoun
       const mineDb = rowLevel(band(toMono(r.left, r.right), rate, ...ROW_BAND[row]), times.map((x) => Math.round(x.t * rate)), rate);
       if (Number.isFinite(mineDb)) { const d = Math.max(-24, Math.min(24, target - mineDb)); g = Math.pow(10, d / 20); gains[row] = Math.round(d * 10) / 10; }
     }
-    for (let i = 0; i < n; i++) { left[i] += r.left[i] * g; right[i] += r.right[i] * g; }
+    for (let i = 0; i < n; i++) { r.left[i] *= g; r.right[i] *= g; }
+    rows[row] = r;
   }
-  return { left, right, rate, gains };
+  // A hit's first 50 ms in its own band say little about how loud the whole of it is (MikeQ's hats came out 7 dB loud):
+  // the rows of one split part are moved together to that part's own level, for as many hits as are played.
+  if (parts) for (const [p, of] of Object.entries(PART_ROWS) as [keyof PartHeard, MakeRow[]][]) {
+    const on = of.filter((r) => rows[r] && gains[r] !== null), was = on.reduce((a, r) => a + (parts[p].hits[r] ?? 0), 0), now = on.reduce((a, r) => a + d.rows[r].hits.length, 0);
+    const all = of.reduce((a, r) => a + (parts[p].hits[r] ?? 0), 0);
+    if (!on.length || !was || was < 0.5 * all) continue;
+    let e = 0;
+    for (let i = 0; i < n; i++) { let l = 0, r = 0; for (const x of on) { l += rows[x]!.left[i]; r += rows[x]!.right[i]; } e += l * l + r * r; }
+    const move = Math.max(-10, Math.min(10, parts[p].levelDb + dB(now / all) - dB(e / (2 * n)))), g = Math.pow(10, move / 20);
+    if (!Number.isFinite(move)) continue;
+    for (const x of on) { const r = rows[x]!; for (let i = 0; i < n; i++) { r.left[i] *= g; r.right[i] *= g; } gains[x] = Math.round((gains[x]! + move) * 10) / 10; }
+  }
+  for (const r of Object.values(rows)) for (let i = 0; i < n; i++) { left[i] += r.left[i]; right[i] += r.right[i]; }
+  return { left, right, rate, gains, rows };
 }
 
 // ── Saving a row (P9) ───────────────────────────────────────────────────────────────────────────

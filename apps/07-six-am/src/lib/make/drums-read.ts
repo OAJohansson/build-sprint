@@ -298,6 +298,50 @@ function gate(cands: Cand[], leak: number[][], near: number): DrumHit[] {
   return hits;
 }
 
+/** A split part holds one drum, so any clear jump of its own bands is a hit: [from Hz, to Hz, how far under the loudest hit it may sit (dB)]. */
+const PART_READ: Record<DrumRow, [number, number, number]> = { kick: [30, 500, 15], clap: [500, 11000, 20], hats: [3500, 16000, 26] };
+
+/**
+ * The hits of one split part (23 Dec): readDrums is made for a mix and throws away hits that could be another drum's,
+ * which on a clean clap part dropped half the backbeat (Kolter: 17 of 31). Here a hit is a jump of at least 6 dB in the
+ * part's own energy, within PART_READ of its loudest.
+ */
+export function readDrumPart(left: Float32Array, right: Float32Array | undefined, rate: number, bpm: number, row: DrumRow): DrumHit[] {
+  const n = rate >= 32000 ? 1024 : 512, hop = Math.max(1, Math.round(rate * 0.0029)), fr = hop / rate, [lo, hi, under] = PART_READ[row];
+  const { frames, bins, p } = powerSpec(toMono(left, right), n, hop);
+  if (frames < 32) return [];
+  const e = new Float64Array(frames), k0 = Math.max(1, Math.ceil((lo * n) / rate)), k1 = Math.min(bins - 1, Math.floor((hi * n) / rate));
+  for (let f = 0; f < frames; f++) for (let k = k0; k <= k1; k++) e[f] += p[f * bins + k];
+  // Circular: the loop plays round, so a hit on its first frames rises against the loop's end.
+  const E = (j: number) => e[((j % frames) + frames) % frames], LAG = 2;
+  const rise = Float64Array.from(e, (_, j) => (E(j + 1) + E(j) + E(j - 1) - E(j - 1) - E(j - 2) - E(j - 3)) / 3);
+  const R = (j: number) => rise[((j % frames) + frames) % frames];
+  const k = row === "kick" ? 0 : row === "clap" ? 1 : 2, long = Math.round(0.03 / fr), cands: { f: number; size: number }[] = [];
+  for (let f = 0; f < frames; f++) {
+    if (!(R(f) > 0) || R(f) < R(f - 1) || R(f) <= R(f + 1)) continue;
+    let size = 0, pre = Infinity;
+    for (let j = f; j < f + long; j++) size = Math.max(size, E(j));
+    for (let j = f - Math.round(0.04 / fr); j < f - LAG; j++) pre = Math.min(pre, E(j));
+    if (size > 4 * pre) cands.push({ f, size });
+  }
+  const top = Math.max(0, ...cands.map((c) => c.size));
+  if (top < 1e-8) return [];
+  const gap = Math.round(Math.min(0.055, (0.45 * 60) / bpm / 4) / fr), kept: { f: number; size: number }[] = [];
+  cands.sort((a, b) => b.size - a.size || R(b.f) - R(a.f));
+  for (const c of cands) {
+    if (10 * Math.log10(c.size / top) < -under) break;
+    if (kept.every((o) => { const d = Math.abs(o.f - c.f); return Math.min(d, frames - d) >= gap; })) kept.push(c);
+  }
+  return kept.map((c) => {
+    // The attack: the steepest rise near it, or the first one at least FIRST of it (a clap's first burst).
+    let bf = c.f;
+    for (let j = c.f - 8; j <= c.f + 6; j++) if (R(j) > R(bf)) bf = j;
+    for (let j = bf - 12; j < bf; j++) if (R(j) >= FIRST[k] * R(bf) && R(j) >= R(j - 1) && R(j) >= R(j + 1)) { bf = j; break; }
+    const db = 10 * Math.log10(c.size / top);
+    return { t: Math.max(0, ((bf - 1) * hop) / rate), row, vel: Math.round(Math.pow(10, db / 20) * 100) / 100, db: Math.round(db * 10) / 10 };
+  }).sort((a, b) => a.t - b.t);
+}
+
 /** The circular mean of `ts` against `per` (s): the phase in (−per/2, per/2] and how tight they sit (0–1). */
 function phaseOf(ts: { t: number; w: number }[], per: number, from: number) {
   let c = 0, s = 0, W = 0;

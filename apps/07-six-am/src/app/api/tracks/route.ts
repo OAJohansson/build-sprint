@@ -31,11 +31,13 @@ export async function PUT(request: Request) {
   const g = guard(request);
   if ("error" in g) return g.error;
   const id = idOf(request);
-  const body = (await request.json().catch(() => null)) as { name?: unknown; doc?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as { name?: unknown; doc?: unknown; was?: unknown } | null;
   const name = cleanName(body?.name), doc = parseDoc(body?.doc);
   if (!UUID.test(id) || !name || !doc) return Response.json({ error: "That track couldn't be saved." }, { status: 400 });
   try {
-    return Response.json({ track: await g.store.save(id, name, doc) });
+    const was = typeof body?.was === "string" && body.was.length <= 40 && !Number.isNaN(Date.parse(body.was)) ? body.was : undefined;
+    const track = await g.store.save(id, name, doc, was);
+    return track ? Response.json({ track }) : Response.json({ error: "This track was changed in another tab." }, { status: 409 });
   } catch (error) {
     return serverError(error);
   }

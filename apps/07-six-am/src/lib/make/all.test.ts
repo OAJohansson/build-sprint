@@ -1,6 +1,7 @@
+import { studioLevels } from "./all";
 import { describe, expect, it } from "vitest";
 import { rebuildDoc } from "@/lib/rebuild";
-import { layOut, mixLayers } from "./all";
+import { hasRoom, layOut, mixLayers } from "./all";
 import type { LibrarySound } from "./library";
 
 const sound = (id: string, part: string, preset: string, bars = 4) => ({ id, name: id, part, preset, macros: {}, pattern: { bars, notes: [{ step: 0, midi: 40, dur: 4, vel: 1 }] }, key: "G", scale: "minor", bpm: 124, source: null, tags: [], createdAt: "", updatedAt: "" }) as unknown as LibrarySound;
@@ -35,4 +36,22 @@ describe("everything built, over the whole song", () => {
     const one = Float32Array.of(0.5, 0.5, 0), m = mixLayers([{ left: one, right: one }, { left: one, right: one, gainDb: -6.0206 }], 3);
     expect([...m.left].map((v) => Math.round(v * 100) / 100)).toEqual([0.75, 0.75, 0]);
   });
+  it("never lays a part over a block that runs on from an earlier section", () => {
+    const d0 = doc(), kick = d0.sounds?.[0];
+    const long = { ...d0, regions: [{ id: "own", loopId: kick?.id ?? "x", track: "drums" as const, lane: "kick" as const, start: 1, length: 48 }] };
+    expect(layOut(long as never, [sound("k", "drums", "kick-909-round")], 20).filled).toBe(0);
+  });
+  it("knows when a part has nowhere left to go", () => {
+    const row = { part: "drums" as const, preset: "kick-909-round" };
+    expect(hasRoom(doc(), row, 20)).toBe(true);
+    expect(hasRoom(layOut(doc(), [sound("k", "drums", "kick-909-round")], 20).doc, row, 20)).toBe(false);
+  });
 });
+
+describe("the song's balance in the Studio", () => {
+  it("keeps every part as far from the kick as it was heard", () => {
+    expect(studioLevels([{ name: "bass", db: -20 }, { name: "kick", db: -16 }, { name: "claps", db: -35 }, { name: "riser" }])).toEqual([-25, -21, -40, undefined]);
+    expect(studioLevels([{ name: "chords", db: -20 }])).toEqual([undefined]);
+  });
+});
+

@@ -20,7 +20,7 @@ import type { DrumSplitState, LabTransport, LoopState } from "@/lib/lab/transpor
 import { SUB_NAMES, roughReason, type DrumSub } from "@/lib/lab/drum-split";
 import { Tip } from "./lanes";
 import { clampDrumMacros, drumKnobDetail, drumKnobShown, drumKnobSpec, drumMoves, drumSoundAbout, drumSoundName, drumSuggestLine, isDrumPreset, isKitId, knobsOf, makeRowOf, type DrumMacros, type DrumSoundId } from "@/lib/make/drum-synth";
-import { EAR_ROWS, MAKE_ROWS, READ_OPEN_HATS, foldRow, scoreOf, rowCandidates, type DrumsCloseness, type DrumsReading, type DrumsReport, type MakeRow, type RowHit, type RowSound, type RowTarget } from "@/lib/make/drums-make";
+import { EAR_ROWS, MAKE_ROWS, READ_OPEN_HATS, foldRow, scoreOf, rowCandidates, type DrumsCloseness, type DrumsReading, type DrumsReport, type MakeRow, type PartHeard, type RowHit, type RowSound, type RowTarget } from "@/lib/make/drums-make";
 import { NO_EDITS, copyBar, editCount, editsFor, heardRows, playedHits, restoreRow, savedOnLoop, stepKinds, toggleStep, unfoldSteps, type HitKind, type RowEdits, type StoredRow } from "@/lib/make/drum-edit";
 import { MakeClient } from "@/lib/make/make-client";
 import { P7_FAMILIES, P7_ROW_NAMES, p7SoundById, p7Sounds } from "@/lib/make/kit-p7";
@@ -42,7 +42,7 @@ const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.roun
 type ReadState = "idle" | "reading" | "ready" | "nohits" | "error";
 type Row = MakeRow;
 /** `src`: read from the full drums part ("mix") or, once the drums are split, each row from its own part ("parts", L317). */
-type Read = { loopKey: string; src: ReadSrc; d: DrumsReading; targets: Record<Row, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; samples: number; rate: number; partLevels: Record<DrumSub, { levelDb: number; lufs: number }> | null };
+type Read = { heard?: PartHeard; loopKey: string; src: ReadSrc; d: DrumsReading; targets: Record<Row, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; samples: number; rate: number; partLevels: Record<DrumSub, { levelDb: number; lufs: number }> | null };
 type ReadSrc = "mix" | "parts";
 type Sound = { preset: DrumSoundId; macros: DrumMacros };
 /** Phase 7 (design, L278, T243): each row starts on a sampled sound that suits house. */
@@ -163,10 +163,11 @@ export function useDrums(o: DrumsOpts) {
   const [bedChoice, setBedChoice] = useState<Partial<Record<Row, boolean>>>({});
   const bed = bedChoice[open] ?? BED_DEFAULT[open];
   const setBed = useCallback((on: boolean) => { const r = openRef.current; setBedChoice((c) => ({ ...c, [r]: on })); }, []);
-  const [mineS, setMine] = useState<{ key: string; closeness: DrumsCloseness; rowCloseness: Record<Row, { score: number; distance: number } | null>; gainDb: number; rowGainsDb: Record<Row, number | null>; ms: number } | null>(null);
+  const [mineS, setMine] = useState<{ key: string; closeness: DrumsCloseness; rowCloseness: Record<Row, { score: number; distance: number } | null>; gainDb: number; rowGainsDb: Record<Row, number | null>; rowsDb: Partial<Record<Row, number>>; ms: number } | null>(null);
   const [names, setNames] = useState<Record<Row, string | null>>(() => perRow(() => null));
   // D7-11: each save remembers the loop it was made on; on another loop the row has no last save.
   const [lastS, setLast] = useState<Record<Row, { id: string; sound: string; name: string; steps: string; loopKey: string | null } | null>>(() => perRow(() => null));
+  const [failed, setFailed] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<{ state: "idle" | "saving" | "error"; text?: string }>({ state: "idle" });
   const [mySounds, setMySounds] = useState<DrumSound[]>([]);
   // Phase 7: bumped when recordings finish loading, so Mine renders again with them; and the last tap (W12, for the dev hook).
@@ -249,8 +250,9 @@ export function useDrums(o: DrumsOpts) {
         setBuilt((b) => ({ loopKey: r.loopKey, rows: { ...(b.loopKey === r.loopKey ? b.rows : {}), [row]: { id, distance: res.distance!, library: res.library } } }));
         setReadS((x) => (x && x.loopKey === r.loopKey && x.src === r.src && x.targets[row] ? { ...x, targets: { ...x.targets, [row]: { ...x.targets[row]!, heard: res.heard! } } } : x));
         const pick = res.library && res.library.distance < res.distance ? res.library.id : id;
-        const now = soundsRef.current[row].preset;
-        if (now === HOME[row] || now === auto.current[row]) { auto.current[row] = pick; const snd = fresh(pick); setSounds((x) => ({ ...x, [row]: snd })); setTicks((t) => ({ ...t, [row]: { for: soundId(snd.preset, snd.macros), macros: snd.macros, moved: null, closer: null } })); }
+        const was = soundsRef.current[row], now = was.preset;
+        // Only a sound nobody touched is replaced: its knobs count too.
+        if ((now === HOME[row] || now === auto.current[row]) && soundId(now, was.macros) === soundId(now, fresh(now).macros)) { auto.current[row] = pick; const snd = fresh(pick); setSounds((x) => ({ ...x, [row]: snd })); setTicks((t) => ({ ...t, [row]: { for: soundId(snd.preset, snd.macros), macros: snd.macros, moved: null, closer: null } })); }
       } catch (e) {
         console.warn(`[make] couldn't build the ${row}`, e);
       } finally {
@@ -306,7 +308,7 @@ export function useDrums(o: DrumsOpts) {
       const n = MAKE_ROWS.map((r) => res.reading.rows[r].hits.length);
       console.info(`[make] drums read in ${res.ms} ms: ${MAKE_ROWS.map((r, i) => `${r} ${n[i]}`).join(", ")} hits, grid ${res.reading.gridMs} ms, swing ${res.reading.swingMs} ms`);
       if (!n.some((x) => x > 0)) { setState({ loopKey: key, state: "nohits", src: from }); return; }
-      const r: Read = { loopKey: key, src: from, d: res.reading, targets: res.targets, report: res.report, levelDb: res.levelDb, lufs: res.lufs, samples, rate, partLevels: res.partLevels ?? null };
+      const r: Read = { loopKey: key, src: from, d: res.reading, targets: res.targets, report: res.report, levelDb: res.levelDb, lufs: res.lufs, samples, rate, partLevels: res.partLevels ?? null, heard: res.heard };
       setReadS(r);
       setState({ loopKey: key, state: "ready", src: from });
       // Each heard row's own sound is built from its split part.
@@ -337,14 +339,15 @@ export function useDrums(o: DrumsOpts) {
       const lv = rowMode && read.partLevels ? read.partLevels[ORIGINAL_PART[open]] : { levelDb: read.levelDb, lufs: read.lufs };
       // R4: Mine plays the edited pattern (what Save keeps), the muted rows silent.
       const reading: DrumsReading = { ...read.d, rows: perRow((r) => ({ ...read.d.rows[r], hits: played[r] })) };
-      cl().drumsRender({ reading, sounds: rowSounds, levels, report: read.report, bpm: o.bpm, rate: read.rate, samples: read.samples, levelDb: lv.levelDb, lufs: lv.lufs, targets: read.targets }, kitIdsOf(MAKE_ROWS.map((r) => sounds[r]))).then(({ res, stale }) => {
+      cl().drumsRender({ reading, sounds: rowSounds, levels, report: read.report, bpm: o.bpm, rate: read.rate, samples: read.samples, levelDb: lv.levelDb, lufs: lv.lufs, targets: read.targets, heard: read.heard }, kitIdsOf(MAKE_ROWS.map((r) => sounds[r]))).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== read.loopKey) return;
+        setFailed(null);
         setOut({ key: mineKeyNow, loopKey: read.loopKey, left: res.left, right: res.right, rate: res.rate });
         if (activeRef.current) tr.current?.setMine(res, "drums");
         // W12: when the tapped sound first plays in Mine (ms after the tap), for the dev hook.
         setTap((x) => (x && x.heardMs === null && MAKE_ROWS.some((r) => sounds[r].preset === x.id) ? { ...x, heardMs: Math.round(performance.now() - x.at) } : x));
-        setMine({ key: mineKeyNow, closeness: res.closeness, rowCloseness: res.rowCloseness, gainDb: res.gainDb, rowGainsDb: res.rowGainsDb, ms: res.ms });
-      }, (e) => console.warn("[make] drums render failed", e));
+        setMine({ key: mineKeyNow, closeness: res.closeness, rowCloseness: res.rowCloseness, gainDb: res.gainDb, rowGainsDb: res.rowGainsDb, rowsDb: res.rowsDb, ms: res.ms });
+      }, (e) => { console.warn("[make] drums render failed", e); setFailed(read.loopKey); });
     }, 60);
     return () => clearTimeout(t);
   }, [run, o.active, out?.key, read, played, plays, bPlays, rowMode, open, mineKeyNow, mineS?.key, sounds, o.bpm, tr]);
@@ -495,7 +498,7 @@ export function useDrums(o: DrumsOpts) {
     const nm = (nameOverride ?? (row === open ? nameNow : suggestDrumName(snd.preset, snd.macros, o.title))).trim();
     const act = saveAction({ sound: id, name: nm }, lr);
     if (!on[row]) return null;
-    if (act.kind === "none") return lr?.id ?? null;
+    if (act.kind === "none") return mySounds.find((x) => x.id === lr?.id) ?? null;
     setSaveState({ state: "saving" });
     try {
       const api = mentorApi(o.code);
@@ -510,7 +513,7 @@ export function useDrums(o: DrumsOpts) {
       setNames((n) => ({ ...n, [row]: res.name }));
       if (isDrumSound(res)) setMySounds((xs) => [res as DrumSound, ...xs.filter((x) => x.id !== res.id)]);
       setSaveState({ state: "idle" });
-      return res.id;
+      return res;
     } catch (e) {
       setSaveState({ state: "error", text: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
       return null;
@@ -520,11 +523,15 @@ export function useDrums(o: DrumsOpts) {
   const ticks = perRow((r) => (read ? ticksS[r] : null));
   return {
     out: out && out.loopKey === loopKey ? out : null,
+    /** Mine couldn't be made, so nothing should wait for it. */
+    failed: !!failed && failed === loopKey,
+    /** Not muted, and not left out by a solo. */
+    heardRow: heard,
     open, setOpen, sounds, setPreset, pick, shelf, setShelf, setKnob, ticks, suggesting, read, readState, readError: state?.error ?? null, on, anyway, playAnyway, backToOff,
     suggestNow: (row: Row) => { if (read) void suggest(read, row, sounds[row], ticks[row]?.macros ?? null); },
     suggestedNow: perRow((r) => !!ticks[r] && ticks[r]!.for === soundId(sounds[r].preset, sounds[r].macros)),
     split: o.split ?? null, built, building,
-    ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, closeness: mine?.closeness ?? null, rowCloseness: mine?.rowCloseness ?? null,
+    ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, closeness: mine?.closeness ?? null, rowCloseness: mine?.rowCloseness ?? null, rowsDb: mine?.rowsDb ?? {},
     /** M-F3: no row is heard in Mine (every row off, muted or left out by solo): B would play silence. */
     allOff: !!read && !MAKE_ROWS.some((r) => bPlays[r]),
     /** L318: B plays only the open row (the drums are split and Whole kit is off). */

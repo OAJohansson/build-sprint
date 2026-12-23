@@ -557,7 +557,7 @@ export class AudioEngine {
     // Phase 7: a sampled sound waits for its recordings (loaded once, then this pass renders on the next hit).
     const ids = libLoopSampleIds(x);
     if (ids.some((id) => !hasKitSample(id))) { void loadSamples(ids).then(() => this.warmLib()); return null; }
-    const r = levelled(renderLibPass(x, track, Tone.getContext().sampleRate), libLevelDb(x));
+    const r = levelled(renderLibPass(x, track, Tone.getContext().sampleRate), libLevelDb(x), x.level !== undefined ? 40 : undefined);
     const buf = Tone.ToneAudioBuffer.fromArray([r.left, r.right]);
     this.libPasses.set(x.id, { sig, buf });
     return buf;

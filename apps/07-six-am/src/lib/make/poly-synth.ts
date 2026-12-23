@@ -61,6 +61,8 @@ export const isBuiltPoly = (v: unknown): v is MelodyPresetId => typeof v === "st
 const recipes = new Map<string, { r: PolyRecipe; shots: Map<number, Float32Array> }>();
 export const registerPoly = (id: string, r: PolyRecipe) => { if (!recipes.has(id)) recipes.set(id, { r, shots: new Map() }); };
 export const builtPolyId = (row: MelodyRow, r: PolyRecipe) => `${row}-built${hash8(r)}` as MelodyPresetId;
+/** A saved row's recipe, under the id it was saved with (the database reorders its fields, so its hash changes). */
+export const registerSavedPoly = (preset: string, r: PolyRecipe) => registerPoly(isBuiltPoly(preset) ? preset : builtPolyId(melodyRowOf(preset as MelodyPresetId), r), r);
 export const polyRecipe = (id: string): PolyRecipe | null => recipes.get(id)?.r ?? null;
 function polyShot(id: string, midi: number, holdS: number): Float32Array | null {
   const x = recipes.get(id);

@@ -1,3 +1,4 @@
+import { limitPeaks } from "./level";
 // F2 (evals 26 Oct): the meter and the A/B match use one measure, RMS over both channels.
 import { describe, expect, it } from "vitest";
 import { abGain, gainToLevel, lufs, rmsDb } from "./level";
@@ -46,3 +47,19 @@ describe("A/B gain by loudness within the RMS bar (closeness test)", () => {
     expect(abGain({ rmsDb: -16 }, r)).toEqual(gainToLevel(-16, r));
   });
 });
+
+describe("peak limiter", () => {
+  it("keeps every sample under the ceiling, and leaves a quiet loop and quiet bars alone", () => {
+    const n = 44100, x = Float32Array.from({ length: n }, (_, i) => Math.sin(i / 90) * (i > 20000 && i < 21000 ? 1.6 : 0.5));
+    const y = limitPeaks(x, x);
+    expect(Math.max(...y.left.map(Math.abs))).toBeLessThanOrEqual(0.9801);
+    expect(y.left[5000]).toBeCloseTo(x[5000], 5);
+    const q = x.map((v) => v * 0.5);
+    expect(limitPeaks(q, q).left).toBe(q);
+  });
+  it("holds over the loop's join", () => {
+    const x = Float32Array.from({ length: 10001 }, (_, i) => (i < 5 || i > 9996 ? 1.5 : 0.2));
+    expect(Math.max(...limitPeaks(x, x).left)).toBeLessThanOrEqual(0.9801);
+  });
+});
+

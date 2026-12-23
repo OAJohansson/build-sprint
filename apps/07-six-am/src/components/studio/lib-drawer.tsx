@@ -47,7 +47,7 @@ function FxDrawer({ t, sound, color, onClose }: { t: Timeline; sound: FxLoop; co
           <label className={l.presetPick}>
             <span className={l.presetLabel}>Preset</span>
             <select value={sound.preset} onChange={(e) => change(editLibLoop(sound, { preset: e.target.value as FxPresetId }))} aria-label="Preset">
-              {sound.pattern.built && <optgroup label="From the song"><option value={registerFx(sound.pattern.built)}>{fxPreset(registerFx(sound.pattern.built)).name}</option></optgroup>}
+              {sound.pattern.built && <optgroup label="From the song"><option value={registerFx(sound.pattern.built, sound.preset)}>{fxPreset(registerFx(sound.pattern.built, sound.preset)).name}</option></optgroup>}
               {fxRowPresets(row).map((id) => <option key={id} value={id}>{fxPreset(id).name}</option>)}
             </select>
             <ChevronDown aria-hidden />

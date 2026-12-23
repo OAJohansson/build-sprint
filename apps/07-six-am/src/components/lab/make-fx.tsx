@@ -36,6 +36,7 @@ export type FxOpts = {
 };
 
 /** Everything Make's FX keep while you switch family, or to Listen and back. */
+const NONE: FxRow[] = [];
 export function useFx(o: FxOpts) {
   const { tr } = o;
   const client = useRef<MakeClient | null>(null);
@@ -55,13 +56,16 @@ export function useFx(o: FxOpts) {
   const [mineS, setMine] = useState<{ key: string; partsDb: number; ms: number } | null>(null);
   const [names, setNames] = useState<Record<FxRow, string | null>>(() => perRow(() => null));
   const [last, setLast] = useState<Record<FxRow, { id: string; sound: string; name: string } | null>>(() => perRow(() => null));
+  const [chosenS, setChosenS] = useState<{ loopKey: string | null; rows: FxRow[] }>({ loopKey: null, rows: NONE });
   const [saveState, setSaveState] = useState<{ state: "idle" | "saving" | "error"; text?: string }>({ state: "idle" });
   const [mySounds, setMySounds] = useState<FxSound[]>([]);
 
   const read = readS && readS.loopKey === loopKey ? readS : null;
   const readState: ReadState = state && state.loopKey === loopKey ? state.state : "idle";
   const plan: FxPlan | null = useMemo(() => (o.from !== null && o.loopBars ? fxPlan(o.from, o.loopBars, o.sectionStarts, perRow((r) => sounds[r].macros)) : null), [o.from, o.loopBars, o.sectionStarts, sounds]);
-  const mineKeyNow = read && plan ? `${read.loopKey}|${o.prepare ? "heard" : ""}${bed ? 1 : 0}|${FX_ROWS.map((r) => `${sounds[r].preset}:${FX_KNOBS[r].map((k) => (sounds[r].macros[k] ?? 0).toFixed(3)).join(",")}`).join("|")}` : null;
+  /** Effects you put in yourself on this loop: they count in the whole song even where Six AM heard none. */
+  const chosen = chosenS.loopKey === loopKey ? chosenS.rows : NONE;
+  const mineKeyNow = read && plan ? `${read.loopKey}|${o.prepare ? `heard${chosen.join("")}` : ""}${bed ? 1 : 0}|${FX_ROWS.map((r) => `${sounds[r].preset}:${FX_KNOBS[r].map((k) => (sounds[r].macros[k] ?? 0).toFixed(3)).join(",")}`).join("|")}` : null;
   const mine = mineS && read && mineS.key.startsWith(`${read.loopKey}|`) ? mineS : null;
 
   // Measure the drop once its loop is in memory: copies of its parts go to the worker, which zeroes them (C2).
@@ -106,7 +110,7 @@ export function useFx(o: FxOpts) {
         mixL = new Float32Array(read.samples); mixR = new Float32Array(read.samples);
         parts.forEach((p, i) => { if (i === 0 && !bed) return; for (let j = 0; j < read.samples; j++) { mixL![j] += p!.left[j]; mixR![j] += p!.right[j]; } });
       }
-      cl().fxRender({ plan, sounds: perRow((r) => { const x = fxRecipe(sounds[r].preset); return { ...sounds[r], on: !only || !!x, ...(x ? { levelDb: read.level.bed.rmsDb + x.level } : {}) }; }), built: FX_ROWS.flatMap((r) => fxRecipe(sounds[r].preset) ?? []), rootMidi: rootMidiOf(o.keyName || "A"), bpm: o.bpm, rate: read.rate, samples: read.samples, mixRmsDb: lv.rmsDb, blocksA: lv.blocks, mixL, mixR }).then(({ res, stale }) => {
+      cl().fxRender({ plan, sounds: perRow((r) => { const x = fxRecipe(sounds[r].preset); return { ...sounds[r], on: !only || !!x || chosen.includes(r), ...(x ? { levelDb: read.level.bed.rmsDb + x.level } : {}) }; }), built: Object.fromEntries(FX_ROWS.flatMap((r) => { const x = fxRecipe(sounds[r].preset); return x ? [[sounds[r].preset, x]] : []; })), rootMidi: rootMidiOf(o.keyName || "A"), bpm: o.bpm, rate: read.rate, samples: read.samples, mixRmsDb: lv.rmsDb, blocksA: lv.blocks, mixL, mixR }).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== read.loopKey) return;
         setOut({ key: mineKeyNow, loopKey: read.loopKey, left: res.left, right: res.right, rate: res.rate, gainDb: -res.partsDb });
         if (activeRef.current) tr.current?.setMine(res, "fx");
@@ -114,7 +118,7 @@ export function useFx(o: FxOpts) {
       }, (e) => console.warn("[make] fx render failed", e));
     }, 80);
     return () => clearTimeout(t);
-  }, [run, o.active, o.prepare, out?.key, read, plan, mineKeyNow, mineS?.key, sounds, bed, o.bpm, o.keyName, tr]);
+  }, [run, o.active, o.prepare, out?.key, read, plan, mineKeyNow, mineS?.key, sounds, chosen, bed, o.bpm, o.keyName, tr]);
 
   useEffect(() => {
     if (!o.code || !o.url) return;
@@ -123,13 +127,15 @@ export function useFx(o: FxOpts) {
     return () => { live = false; };
   }, [o.code, o.url]);
 
+  const choose = (row: FxRow) => setChosenS((c) => ({ loopKey, rows: [...(c.loopKey === loopKey ? c.rows.filter((r) => r !== row) : []), row] }));
   // Re-picking the current preset resets its knobs (N4).
-  const setPreset = (row: FxRow, p: FxPresetId) => setSounds((x) => ({ ...x, [row]: fresh(p) }));
+  const setPreset = (row: FxRow, p: FxPresetId) => { choose(row); setSounds((x) => ({ ...x, [row]: fresh(p) })); };
   /** FX-F3: a typical house-drop start for a row with nothing clear to aim at. */
-  const tryTypical = (row: FxRow) => setSounds((x) => ({ ...x, [row]: { preset: FX_TYPICAL[row].preset, macros: clampFxMacros(FX_TYPICAL[row].preset, FX_TYPICAL[row].macros) } }));
+  const tryTypical = (row: FxRow) => { choose(row); setSounds((x) => ({ ...x, [row]: { preset: FX_TYPICAL[row].preset, macros: clampFxMacros(FX_TYPICAL[row].preset, FX_TYPICAL[row].macros) } })); };
   const setKnob = (row: FxRow, id: FxKnobId, v: number) => setSounds((x) => (x[row].macros[id] === v ? x : { ...x, [row]: { ...x[row], macros: { ...x[row].macros, [id]: v } } }));
   const loadSound = (x: FxSound) => {
-    if (x.pattern.built) registerFx(x.pattern.built);
+    choose(fxRowOf(x.preset));
+    if (x.pattern.built) registerFx(x.pattern.built, x.preset);
     const row = fxRowOf(x.preset), snd = { preset: x.preset, macros: clampFxMacros(x.preset, x.macros) };
     setSounds((s0) => ({ ...s0, [row]: snd }));
     setNames((n) => ({ ...n, [row]: x.name }));
@@ -154,7 +160,7 @@ export function useFx(o: FxOpts) {
     const snd = sounds[row], id = soundId(snd.preset, snd.macros), lr = last[row];
     const nm = (nameOverride ?? (row === open ? nameNow : suggestFxName(snd.preset, snd.macros, o.title))).trim();
     const act = saveAction({ sound: id, name: nm }, lr);
-    if (act.kind === "none") return lr?.id ?? null;
+    if (act.kind === "none") return mySounds.find((x) => x.id === lr?.id) ?? null;
     setSaveState({ state: "saving" });
     try {
       const api = mentorApi(o.code), bars = fxPassBars(snd.preset, snd.macros);
@@ -168,7 +174,7 @@ export function useFx(o: FxOpts) {
       setNames((n) => ({ ...n, [row]: res.name }));
       if (isFxSound(res)) setMySounds((xs) => [res as FxSound, ...xs.filter((x) => x.id !== res.id)]);
       setSaveState({ state: "idle" });
-      return res.id;
+      return res;
     } catch (e) {
       setSaveState({ state: "error", text: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
       return null;
@@ -177,10 +183,12 @@ export function useFx(o: FxOpts) {
 
   const ticks = perRow((r) => (read ? read.measures[r].ticks : null));
   return {
-    open, setOpen, sounds, setPreset, tryTypical, setKnob, ticks, read, readState, readError: state?.error ?? null, plan,
+    chosen, open, setOpen, sounds, setPreset, tryTypical, setKnob, ticks, read, readState, readError: state?.error ?? null, plan,
     measures: read?.measures ?? null, loopBars: o.loopBars,
     out: out && out.loopKey === loopKey ? out : null,
     ab, setAb, bed, setBed, mineReady: !!mine && mine.key === mineKeyNow, mineAny: !!mine, partsDb: mine?.partsDb ?? 0,
+    /** A built effect's level while it sounds (dB), as measured in the song. */
+    rowDb: (r: FxRow) => { const x = fxRecipe(sounds[r].preset); return x && read ? read.level.bed.rmsDb + x.level : undefined; },
     mySounds, loadSound, name: nameField, setName: (v: string) => setNames((n) => ({ ...n, [open]: v })), tags, save, canSave, saveWhy, savedRows,
     saved: { state: saveState.state, text: saveState.text, savedAs: lastRow && lastRow.sound === sid ? lastRow.name : null, action: action.kind },
     /** What the Lab Mentor gets with a question asked in FX: the open row and what the original measured there. */

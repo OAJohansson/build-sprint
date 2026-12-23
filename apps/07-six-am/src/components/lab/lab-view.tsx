@@ -18,6 +18,7 @@ import type { OwnSource } from "@/lib/own/store";
 import type { EarsAnalysis } from "@/lib/ears/results";
 import { LiveError, PART_NAMES, type PartName } from "@/lib/lab/live";
 import { LOOP_CAP_BARS, barToMs, loopBars, msToBar } from "@/lib/lab/timing";
+import { midRmsDb } from "@/lib/make/lib-loop";
 import { LabTransport, type TransportState } from "@/lib/lab/transport";
 import { clockMs, labParts, labSections, sectionAt, type LabSection } from "@/lib/lab/view";
 import type { TrackMap } from "@/lib/map/types";
@@ -157,6 +158,7 @@ export type LocalLoop = { load: () => Promise<{ mix: Float32Array[]; drums?: Flo
 /** U8-11: the mode and Make family the page opens on, from the URL on the server (?mode=make&make=drums|melody|fx). */
 export type LabStart = { mode?: string; make?: string };
 
+const FAILED = "Six AM couldn’t build this one. Loop the section again to retry";
 /** Phase 8 slice 3 (H6): a song you own, played from its stored parts (no Deck); its drum parts' levels per bar. */
 export type OwnedSong = { src: OwnSource; subLevels: (number | null)[][] };
 
@@ -423,28 +425,28 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "",
   });
   useEffect(() => { makeRef.current = make; });
-  const bassState = make.readState === "nonotes" || make.readState === "error" ? "none" as const : make.out && !make.building ? "ready" as const : "working" as const;
+  const bassState = make.readState === "nonotes" || make.readState === "error" || make.words || make.failed ? "none" as const : make.out && !make.building ? "ready" as const : "working" as const;
   const drums = useDrums({
     tr, active: mode === "make" && family === "drums", prepare: allOn && bassState !== "working", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "", split: ts?.drums ?? null,
   });
   const loopBarsNow = ts?.loop ? { from: Math.round(msToBar(ts.loop.startMs, bpm, origin)), bars: Math.max(1, Math.round(msToBar(ts.loop.endMs, bpm, origin)) - Math.round(msToBar(ts.loop.startMs, bpm, origin))) } : null;
   const splitting = ts?.drums?.state === "model" || ts?.drums?.state === "splitting";
-  const drumsState = drums.readState === "nohits" || drums.readState === "error" ? "none" as const : drums.out && !drums.building && !splitting ? "ready" as const : "working" as const;
+  const drumsState = drums.readState === "nohits" || drums.readState === "error" || drums.failed ? "none" as const : drums.out && !drums.building && !splitting ? "ready" as const : "working" as const;
   const melody = useMelody({
     tr, active: MELODY_ON && mode === "make" && family === "melody", prepare: allOn && bassState !== "working" && drumsState !== "working", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "", fromBar: loopBarsNow?.from ?? null,
   });
-  const melodyState = melody.readState === "nonotes" || melody.readState === "error" ? "none" as const : melody.out && melody.buildDone ? "ready" as const : "working" as const;
+  const melodyState = melody.readState === "nonotes" || melody.readState === "error" || melody.failed ? "none" as const : melody.out && melody.buildDone ? "ready" as const : "working" as const;
   const sectionStarts = useMemo(() => sections.map((x) => x.from), [sections]);
   const fx = useFx({
     tr, active: mode === "make" && family === "fx", prepare: allOn && bassState !== "working" && drumsState !== "working" && melodyState !== "working", loop: ts?.loop ?? null, bpm, code, title, url: map.id,
     keyName: map.key || analysis?.key || "", scale: map.scale || analysis?.scale || "",
     from: loopBarsNow?.from ?? null, loopBars: loopBarsNow?.bars ?? null, sectionStarts,
   });
-  const fxHeard = FX_ROWS.filter((r) => isBuiltFx(fx.sounds[r].preset));
+  const fxHeard = FX_ROWS.filter((r) => isBuiltFx(fx.sounds[r].preset) || fx.chosen.includes(r));
   const fxState = fx.readState === "error" || (fx.readState === "ready" && !fxHeard.length) ? "none" as const : fx.readState === "ready" && fx.out ? "ready" as const : "working" as const;
-  const drumRows = MAKE_ROWS.filter((r) => drums.on[r]), melodyRows = MELODY_ROWS.filter((r) => melody.on[r]);
+  const drumRows = MAKE_ROWS.filter((r) => drums.on[r] && drums.heardRow[r]), melodyRows = MELODY_ROWS.filter((r) => melody.on[r]);
   const states = [bassState, drumsState, melodyState, fxState];
   /** The first layer still being built works; the ones after it wait. */
   const stateAt = (i: number) => (states[i] === "working" && states.slice(0, i).includes("working") ? "waiting" as const : states[i]);
@@ -452,10 +454,10 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
     tr, active: allOn, loop: ts?.loop ?? null, code, mapId: map.id, from: loopBarsNow?.from ?? null,
     loopKey: ts?.loop?.state === "memory" ? `${Math.round(ts.loop.startMs)}-${Math.round(ts.loop.endMs)}` : null,
     layers: [
-      { id: "bass", name: "Bass", color: "#ef5b37", out: make.out, state: stateAt(0), note: bassState === "none" ? make.readError ?? "No bass notes heard here" : bassPreset(make.preset).name + (make.saved.savedAs && make.saved.action === "none" ? " · saved" : ""), save: async () => [await make.save()] },
-      { id: "drums", name: "Drums", color: "#f2b134", out: drums.out, state: stateAt(1), note: drumsState === "none" ? drums.readError ?? "No drums heard here" : drumRows.map((r) => P7_ROW_NAMES[r] + (drums.savedRows[r] ? " · saved" : "")).join(", "), save: async () => { const ids = []; for (const r of drumRows) ids.push(await drums.save(r)); return ids; } },
-      { id: "melody", name: "Melody", color: "#4db6a6", out: melody.out, state: stateAt(2), note: melodyState === "none" ? melody.readError ?? "No chords heard here" : melodyRows.map((r) => MELODY_ROW_NAMES[r] + (melody.savedRows[r] ? " · saved" : "")).join(", "), save: async () => { const ids = []; for (const r of melodyRows) ids.push(await melody.save(r)); return ids; } },
-      { id: "fx", name: "FX", color: "#cfc4b4", out: fx.out, state: stateAt(3), note: fxState === "none" ? fx.readError ?? "No clear effect heard here" : fxHeard.map((r) => fxPreset(fx.sounds[r].preset).name + (fx.savedRows[r] ? " · saved" : "")).join(", "), save: async () => { const ids = []; for (const r of fxHeard) ids.push(await fx.save(r)); return ids; } },
+      { id: "bass", name: "Bass", color: "#ef5b37", out: make.out, state: stateAt(0), note: bassState === "none" ? make.words ? "Your described bass can’t be laid out: pick a sound in Adjust" : make.failed ? FAILED : make.readError ?? "No bass notes heard here" : bassPreset(make.preset).name + (make.saved.savedAs && make.saved.action === "none" ? " · saved" : ""), rows: [{ name: "bass", part: "bass", preset: make.preset, db: () => (make.out ? midRmsDb(make.out) + (make.out.gainDb ?? 0) : undefined), save: () => make.save() }] },
+      { id: "drums", name: "Drums", color: "#f2b134", out: drums.out, state: stateAt(1), note: drumsState === "none" ? drums.failed ? FAILED : drums.readError ?? "No drums heard here" : drumRows.map((r) => P7_ROW_NAMES[r] + (drums.savedRows[r] ? " · saved" : "")).join(", "), rows: drumRows.map((r) => ({ name: P7_ROW_NAMES[r].toLowerCase(), part: "drums" as const, preset: drums.sounds[r].preset, db: () => drums.rowsDb[r], save: () => drums.save(r) })) },
+      { id: "melody", name: "Melody", color: "#4db6a6", out: melody.out, state: stateAt(2), note: melodyState === "none" ? melody.failed ? FAILED : melody.readError ?? "No chords heard here" : melodyRows.map((r) => MELODY_ROW_NAMES[r] + (melody.savedRows[r] ? " · saved" : "")).join(", "), rows: melodyRows.map((r) => ({ name: MELODY_ROW_NAMES[r].toLowerCase(), part: "other" as const, preset: melody.sounds[r].preset, db: () => melody.rowsDb[r], save: () => melody.save(r) })) },
+      { id: "fx", name: "FX", color: "#cfc4b4", out: fx.out, state: stateAt(3), note: fxState === "none" ? fx.readError ?? "No clear effect heard here" : fxHeard.map((r) => fxPreset(fx.sounds[r].preset).name + (fx.savedRows[r] ? " · saved" : "")).join(", "), rows: fxHeard.map((r) => ({ name: fxPreset(fx.sounds[r].preset).name.toLowerCase(), part: "other" as const, preset: fx.sounds[r].preset, db: () => fx.rowDb(r), save: () => fx.save(r) })) },
     ],
   });
   useEffect(() => { allRef.current = all; });

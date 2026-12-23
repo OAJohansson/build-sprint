@@ -291,7 +291,7 @@ export type MelodyRowSound = { preset: MelodyPresetId; macros: PolyMacros; on: b
 /** Mine's rows over the loop (`samples` long), at their read times, each at the original row's level. */
 export function renderMelodyMine(d: MelodyReading, sounds: Record<MelodyRow, MelodyRowSound>, targets: Record<MelodyRow, MelodyTarget | null>, bpm: number, rate: number, samples: number) {
   const left = new Float32Array(samples), right = new Float32Array(samples);
-  const lenS = samples / rate, gains = {} as Record<MelodyRow, number | null>;
+  const lenS = samples / rate, gains = {} as Record<MelodyRow, number | null>, rowsDb: Partial<Record<MelodyRow, number>> = {};
   for (const row of MELODY_ROWS) {
     gains[row] = null;
     const s = sounds[row], notes = d.rows[row].notes;
@@ -309,9 +309,11 @@ export function renderMelodyMine(d: MelodyReading, sounds: Record<MelodyRow, Mel
       const mine = lv[Math.floor(lv.length / 2)];
       if (Number.isFinite(mine) && mine > -100) { const db = Math.max(-12, Math.min(12, target - mine)); g = Math.pow(10, db / 20); gains[row] = Math.round(db * 10) / 10; }
     }
-    for (let i = 0; i < samples; i++) { left[i] += r.left[i] * g; right[i] += r.right[i] * g; }
+    let e = 0;
+    for (let i = 0; i < samples; i++) { left[i] += r.left[i] * g; right[i] += r.right[i] * g; e += (((r.left[i] + r.right[i]) / 2) * g) ** 2; }
+    rowsDb[row] = dB(Math.sqrt(e / Math.max(1, samples)));
   }
-  return { left, right, rate, gains };
+  return { left, right, rate, gains, rowsDb };
 }
 
 // ── Saving a row (P9) ───────────────────────────────────────────────────────────────────────────

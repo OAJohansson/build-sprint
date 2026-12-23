@@ -1,3 +1,4 @@
+import { readDrumPart } from "./drums-read";
 import { describe, expect, it } from "vitest";
 import { readDrums } from "./drums-read";
 import { DRUM_SPECS, renderDrums, scoreDrums } from "./layers-bench";
@@ -39,3 +40,22 @@ describe("readDrums", () => {
     expect(r.rows.hats.length).toBeGreaterThanOrEqual(Math.floor(truth.length * 0.9));
   });
 });
+
+describe("one split part", () => {
+  const rate = 44100, bpm = 125, beat = 60 / bpm, n = Math.round(rate * beat * 32);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  const claps = (at: number[], db: (i: number) => number) => { const x = new Float32Array(n).map(() => rnd() * 0.0005); at.forEach((t, i) => { const a = Math.round(t * rate), g = Math.pow(10, db(i) / 20) * 0.5; for (let j = 0; j < 0.12 * rate; j++) x[(a + j) % n] += g * rnd() * Math.exp(-j / (0.03 * rate)); }); return x; };
+  it("hears every clap of the backbeat, soft ones too, and nothing between them", () => {
+    const at = Array.from({ length: 16 }, (_, i) => beat * (2 * i + 1)), x = claps(at, (i) => (i % 3 === 1 ? -12 : 0));
+    const hits = readDrumPart(x, x, rate, bpm, "clap");
+    expect(hits).toHaveLength(16);
+    hits.forEach((h, i) => expect(Math.abs(h.t - at[i])).toBeLessThan(0.012));
+    expect(hits[1].vel).toBeLessThan(0.45);
+  });
+  it("hears a hit on the loop's first sample, and none in silence", () => {
+    const x = claps([0, beat * 2], () => 0);
+    expect(readDrumPart(x, x, rate, bpm, "clap")).toHaveLength(2);
+    expect(readDrumPart(new Float32Array(n), undefined, rate, bpm, "hats")).toEqual([]);
+  });
+});
+

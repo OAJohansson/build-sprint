@@ -255,7 +255,7 @@ function parseFxSound(r: Record<string, unknown>, preset: FxPresetId): NewSound 
   if (r.part !== "other" || !scale || !key || bpm === null || !bars || !notes) return null;
   const built = isBuiltFx(preset) ? parseFxRecipe(pat.built) : null;
   if (isBuiltFx(preset) && !built) return null; // a built sound is nothing without its recipe
-  if (built) registerFx(built);
+  if (built) registerFx(built, preset);
   const source = sourceOf(r.source as Record<string, unknown> | null | undefined);
   const macros = clampFxMacros(preset, (r.macros ?? {}) as Record<string, unknown>);
   const name = cleanName(r.name) || suggestFxName(preset, macros, source?.title);

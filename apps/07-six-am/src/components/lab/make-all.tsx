@@ -5,11 +5,12 @@
 // (their models read, build and render while `prepare` is on); this only mixes what they made.
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { LabTransport, LoopState } from "@/lib/lab/transport";
-import { mixLayers, type LayerOut } from "@/lib/make/all";
+import { hasRoom, mixLayers, studioLevels, type BuiltPart, type LayerOut } from "@/lib/make/all";
+import type { LibrarySound } from "@/lib/make/library";
 import { loopScore } from "@/lib/make/heard";
 import { MakeClient } from "@/lib/make/make-client";
-import { mentorApi } from "@/lib/mentor/client";
-import { layOutRebuild } from "@/lib/rebuild-open";
+import { api } from "@/lib/api";
+import { layOutRebuild, openRebuild } from "@/lib/rebuild-open";
 import { InHead } from "./ab-slot";
 import { Guide } from "./guide";
 import s from "./lab.module.css";
@@ -22,8 +23,8 @@ export type AllLayer = {
   state: "waiting" | "working" | "ready" | "none";
   /** What plays, in a few words, or why there is nothing. */
   note: string;
-  /** Saves its sounds to the library; the saved sounds' ids. */
-  save: () => Promise<(string | null)[]>;
+  /** What it's made of; `save` puts one in the library, null when it couldn't. */
+  rows: { name: string; part: LibrarySound["part"]; preset: string; /** Its level in Mine (dB), when known. */ db: () => number | undefined; save: () => Promise<LibrarySound | null> }[];
 };
 type AllOpts = { tr: RefObject<LabTransport | null>; active: boolean; loop: LoopState | null; loopKey: string | null; code: string; mapId: string; /** The bar the loop starts on. */ from: number | null; layers: AllLayer[] };
 
@@ -38,13 +39,20 @@ export function useAll(o: AllOpts) {
   const [lay, setLay] = useState<{ state: "idle" | "saving" | "error"; text?: string }>({ state: "idle" });
   const playing = o.layers.filter((x) => x.state === "ready" && x.out && !muted.includes(x.id));
   const key = playing.length && o.loopKey ? `${o.loopKey}|${playing.map((x) => `${x.id}:${x.out!.key}`).join("|")}` : null;
-  const mine = mineS && mineS.loopKey === o.loopKey ? mineS : null;
+  const mine = key && mineS && mineS.loopKey === o.loopKey ? mineS : null;
   const busy = o.layers.some((x) => x.state === "waiting" || x.state === "working");
-  const playingRef = useRef(playing);
-  useEffect(() => { playingRef.current = playing; });
+  const playingRef = useRef(playing), nowRef = useRef<string | null>(null), silent = useRef(false);
+  useEffect(() => { playingRef.current = playing; nowRef.current = o.active ? o.loopKey : null; });
+  // Every layer turned off: B is silent too, not the last mix.
+  const allOff = !key && !!o.loopKey && muted.length > 0 && o.layers.some((x) => x.state === "ready");
+  useEffect(() => {
+    const p = allOff && o.active ? tr.current?.loopPart(0) : null;
+    if (p) tr.current?.setMine({ left: new Float32Array(p.left.length), right: new Float32Array(p.left.length), rate: p.rate }, "all");
+    if (p) silent.current = true;
+  }, [allOff, o.active, tr]);
 
   useEffect(() => {
-    if (!o.active || !key || !o.loopKey || (key === mineS?.key && tr.current?.mineOwner === "all")) return;
+    if (!o.active || !key || !o.loopKey || (key === mineS?.key && !silent.current && tr.current?.mineOwner === "all")) return;
     const loopKey = o.loopKey;
     const t = setTimeout(() => {
       const on = playingRef.current, parts = [0, 1, 2].map((p) => tr.current?.loopPart(p) ?? null);
@@ -53,8 +61,10 @@ export function useAll(o: AllOpts) {
       const part = { drums: 0, bass: 1, melody: 2 } as const, wants = (["drums", "bass", "melody"] as const).filter((id) => !muted.includes(id)).map((id) => parts[part[id]]!);
       const n = parts[0]!.left.length, orig = mixLayers(wants, n), mix = mixLayers(on.map((x) => x.out!), n);
       (client.current ??= new MakeClient()).allMix({ origL: orig.left, origR: orig.right, left: mix.left, right: mix.right, rate: parts[0]!.rate }).then(({ res, stale }) => {
-        if (stale) return;
+        // Another layer's tab or another loop may be open by now: B is theirs then.
+        if (stale || nowRef.current !== loopKey || !playingRef.current.length) return;
         console.info(`[make] all layers mixed in ${res.ms} ms (${on.map((x) => x.id).join(", ")}): distance ${res.distance}`);
+        silent.current = false;
         tr.current?.setMine(res, "all");
         setMine({ key, loopKey, distance: res.distance });
       }, (e) => console.warn("[make] mixing the layers failed", e));
@@ -65,12 +75,17 @@ export function useAll(o: AllOpts) {
   const layOut = async () => {
     setLay({ state: "saving" });
     try {
-      const ids: string[] = [];
-      for (const x of o.layers) if (x.state === "ready" && !muted.includes(x.id)) for (const id of await x.save()) if (id) ids.push(id);
-      if (!ids.length) throw new Error("There is nothing to save yet.");
-      const all = await mentorApi(o.code).sounds({ source: o.mapId });
-      const filled = await layOutRebuild(o.code, o.mapId, ids.flatMap((id) => all.find((x) => x.id === id) ?? []), o.from ?? undefined);
-      if (filled === null) throw new Error("This song isn't mapped yet, so there is nothing to lay the parts out on.");
+      const from = o.from ?? undefined, rows = o.layers.filter((x) => x.state === "ready" && !muted.includes(x.id)).flatMap((x) => x.rows);
+      if (!rows.length) throw new Error("There is nothing to save yet.");
+      const song = await openRebuild(api(o.code), o.code, o.mapId);
+      if (!song) throw new Error("This song isn't mapped yet, so there is nothing to lay the parts out on.");
+      // Only what still has an empty slot is saved, so pressing this again leaves no copies in the library.
+      const open = rows.filter((x) => hasRoom(song.doc, x, from));
+      if (!open.length) throw new Error("These parts are already in the song. To replace one, clear its slot in the Studio first.");
+      const parts: BuiltPart[] = [], lost: string[] = [], levels = studioLevels(rows.map((x) => ({ name: x.name, db: x.db() })));
+      for (const x of open) { const snd = await x.save(); if (snd) parts.push({ ...snd, level: levels[rows.indexOf(x)] }); else lost.push(x.name); }
+      if (lost.length) throw new Error(`Couldn't save the ${lost.join(", ")}, so nothing was laid out yet. Try again.`);
+      await layOutRebuild(o.code, o.mapId, parts, from);
       location.href = `/?rebuild=${encodeURIComponent(o.mapId)}`;
     } catch (e) {
       setLay({ state: "error", text: e instanceof Error ? e.message : "Couldn't lay it out. Try again." });

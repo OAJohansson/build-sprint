@@ -49,8 +49,9 @@ const BUILT_FX = /^fx-(impact|down|riser)-built[0-9a-f]{8}$/;
 export const isBuiltFx = (v: unknown): v is FxPresetId => typeof v === "string" && BUILT_FX.test(v);
 const recipes = new Map<string, FxRecipe>();
 export const fxRecipe = (id: string): FxRecipe | null => recipes.get(id) ?? null;
-/** Makes a built effect known here; its id. */
-export const registerFx = (r: FxRecipe): FxPresetId => { const id = `fx-${r.row}-built${hash8(r)}` as FxPresetId; recipes.set(id, r); return id; };
+/** Makes a built effect known here; its id. A saved one passes the id it was saved with: the database reorders a
+ *  recipe's fields, so hashing it again gives another id. */
+export const registerFx = (r: FxRecipe, saved?: string): FxPresetId => { const id = isBuiltFx(saved) ? saved : (`fx-${r.row}-built${hash8(r)}` as FxPresetId); recipes.set(id, r); return id; };
 const barsKnob = (bars: number) => Math.min(1, Math.max(0, (Math.log2(Math.max(0.5, bars)) + 1) / 4));
 /** Any FX preset: one of the eight, or a built one, which starts as measured. */
 export function fxPreset(id: FxPresetId): FxPreset {

@@ -16,13 +16,14 @@ import { fxFromSong, type FxRecipe } from "./built-fx";
 import { registerFx } from "./fx-synth";
 import { buildNotes } from "./built-note";
 import { buildPoly, type PolyRecipe } from "./built-poly";
-import { heardFrames, loopDistance, loopMiss } from "./heard";
-import { MAKE_ROWS, drumsCloseness, drumsFromReading, rowCloseness, splitOpenHats, suggestDrumRow, drumsReport, measureRows, renderDrumsMine, type DrumSuggestion, type DrumsCloseness, type DrumsReading, type DrumsReport, type MakeRow, type RowSound, type RowTarget } from "./drums-make";
-import { altStep, type DrumMacros, type DrumSoundId } from "./drum-synth";
-import { buildHit, hitLevels, heardDistance, originalLevels, renderHit, to441, type BuiltHit } from "./built-hit";
+import { heardFrames, loopDistance, loopMiss, loopScore } from "./heard";
+import { MAKE_ROWS, PART_ROWS, type PartHeard, drumsCloseness, drumsFromReading, rowCloseness, splitOpenHats, suggestDrumRow, drumsReport, measureRows, renderDrumsMine, type DrumSuggestion, type DrumsCloseness, type DrumsReading, type DrumsReport, type MakeRow, type RowSound, type RowTarget } from "./drums-make";
+import { altStep, clampDrumMacros, renderDrumHits, type DrumMacros, type DrumSoundId } from "./drum-synth";
+import { buildHit, hitLevels, heardDistance, originalLevels, to441, type BuiltHit } from "./built-hit";
+import { builtIdFor, registerBuilt } from "./built";
 import { classifyHats } from "./hats-split";
 import { getKitSample, setKitSample, type KitSample } from "./kit-samples";
-import { quantise, readDrums, type DrumHit, type DrumRow } from "./drums-read";
+import { quantise, readDrumPart, readDrums, type DrumHit, type DrumRow } from "./drums-read";
 import { readNotes, type NotesReading } from "./notes-read";
 import { readNotesBP } from "./notes-bp";
 import { MELODY_READER } from "./melody-reader";
@@ -51,7 +52,7 @@ export type MakeRequest = (
   | { type: "drums-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; openHats?: boolean; parts?: SplitParts; partDb?: Record<SplitPart, number> }
   /** One row's sound built from its split part: the copy is zeroed here, only numbers come back (C2). */
   | { type: "drums-build"; id: number; row: MakeRow; left: Float32Array; right: Float32Array; rate: number; hits: { t: number; step: number; vel: number }[]; candidates: DrumSoundId[] }
-  | { type: "drums-render"; id: number; reading: DrumsReading; sounds: Record<MakeRow, RowSound>; levels: Record<MakeRow, number | null>; report: DrumsReport; bpm: number; rate: number; samples: number; levelDb: number; lufs: number; targets?: Record<MakeRow, RowTarget | null> }
+  | { type: "drums-render"; id: number; reading: DrumsReading; sounds: Record<MakeRow, RowSound>; levels: Record<MakeRow, number | null>; report: DrumsReport; bpm: number; rate: number; samples: number; levelDb: number; lufs: number; targets?: Record<MakeRow, RowTarget | null>; heard?: PartHeard }
   | { type: "drums-suggest"; id: number; target: RowTarget; preset: DrumSoundId; start?: DrumMacros; candidates?: DrumSoundId[] }
   // Phase 5 slice 2, melody: read the looped "other" part, render Mine's rows, Suggest per row.
   | { type: "melody-read"; id: number; left: Float32Array; right: Float32Array; rate: number; bpm: number; key?: { key: string; scale: Scale } }
@@ -66,7 +67,7 @@ export type MakeRequest = (
   // Phase 5 slice 3, FX: measure the drop (its FX-carrying parts, its loudness), render Mine's FX.
   | { type: "fx-read"; id: number; fxL: Float32Array; fxR: Float32Array; mixL: Float32Array; mixR: Float32Array; drL: Float32Array; drR: Float32Array; rate: number; bpm: number; plan: FxPlan; loopBars: number; fromBar?: number }
   | { type: "all-mix"; id: number; origL: Float32Array; origR: Float32Array; left: Float32Array; right: Float32Array; rate: number }
-  | { type: "fx-render"; id: number; plan: FxPlan; sounds: Record<FxRow, FxRowSound>; built?: FxRecipe[]; rootMidi: number; bpm: number; rate: number; samples: number; mixRmsDb: number; blocksA: number[]; mixL?: Float32Array; mixR?: Float32Array }) & WithSamples;
+  | { type: "fx-render"; id: number; plan: FxPlan; sounds: Record<FxRow, FxRowSound>; built?: Record<string, FxRecipe>; rootMidi: number; bpm: number; rate: number; samples: number; mixRmsDb: number; blocksA: number[]; mixL?: Float32Array; mixR?: Float32Array }) & WithSamples;
 
 export type MakeResponse =
   | { type: "all-mix"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; distance: number; ms: number }
@@ -76,14 +77,14 @@ export type MakeResponse =
   | { type: "suggest"; id: number; suggestion: Suggestion; ms: number }
   | { type: "drums-read"; id: number; reading: DrumsReading; targets: Record<MakeRow, RowTarget | null>; report: DrumsReport; levelDb: number; lufs: number; ms: number;
       /** Phase 8 (L317, L318): read from the split parts, and each part's loudness (for B playing one row against A's part). */
-      fromParts?: boolean; partLevels?: Record<SplitPart, { levelDb: number; lufs: number }> }
+      fromParts?: boolean; /** How each split part is heard over the loop (numbers), for the row scores and levels. */ heard?: PartHeard; partLevels?: Record<SplitPart, { levelDb: number; lufs: number }> }
   | { type: "drums-build"; id: number; row: MakeRow; built: BuiltHit | null; heard: { levels: number[][]; ms: number } | null; /** Closeness of the built sound, and of the nearest library sound as it comes. */ distance: number | null; library: { id: DrumSoundId; distance: number } | null; ms: number }
-  | { type: "drums-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MakeRow, number | null>; closeness: DrumsCloseness; rowCloseness: Record<MakeRow, { score: number; distance: number } | null>; ms: number }
+  | { type: "drums-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MakeRow, number | null>; closeness: DrumsCloseness; /** Each row's level in Mine (mid RMS, dB). */ rowsDb: Partial<Record<MakeRow, number>>; rowCloseness: Record<MakeRow, { score: number; distance: number } | null>; ms: number }
   | { type: "drums-suggest"; id: number; suggestion: DrumSuggestion & { closer: { preset: DrumSoundId; macros: DrumMacros; distance: number } | null }; ms: number }
   | { type: "melody-read"; id: number; reading: MelodyReading; targets: Record<MelodyRow, MelodyTarget | null>; levelDb: number; lufs: number; reader: "dsp" | "basic-pitch"; ms: number }
   | { type: "chords-read"; id: number; chords: ChordsReading; lead: { from: "row" | "top-line"; notes: MelNote[] }; melody: MelodyReading; targets: Record<MelodyRow, MelodyTarget | null>; cellChroma: number[][]; levelDb: number; lufs: number; reader: ChordsReader; ms: number }
   | { type: "lead-read"; id: number; notes: MelNote[]; from: "row" | "top-line"; doubtful: boolean; why: string | null; chordTop: number; guards: { topLine: boolean; phase5: boolean; phase5Why: string | null; chordTone: boolean; chordToneShare: number; low: boolean; medianMidi: number | null; notes: number }; target: MelodyTarget | null; reader: "dsp" | "basic-pitch"; ms: number }
-  | { type: "melody-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; /** The whole of Mine against the original (heard.ts). */ distance?: number | null; ms: number }
+  | { type: "melody-render"; id: number; left: Float32Array<ArrayBuffer>; right: Float32Array<ArrayBuffer>; rate: number; gainDb: number; rowGainsDb: Record<MelodyRow, number | null>; rowsDb: Partial<Record<MelodyRow, number>>; rowCloseness: Record<MelodyRow, { score: number; distance: number } | null>; /** The whole of Mine against the original (heard.ts). */ distance?: number | null; ms: number }
   | { type: "melody-build"; id: number; built: Record<MelodyRow, PolyRecipe | null>; vels: Record<MelodyRow, number[]>; heard: Float32Array[]; distance: number | null; /** Where the built one misses, for finding out why. */ miss: ReturnType<typeof loopMiss> | null; library: { kind: StaticKind; macros: Record<MelodyRow, PolyMacros | null>; distance: number }[]; ms: number }
   | { type: "melody-suggest"; id: number; suggestion: MelodySuggestion; ms: number }
   | { type: "fx-read"; id: number; measures: Record<FxRow, FxMeasure>; /** The effects heard in the song, as numbers to build them from. */ built: Record<FxRow, FxRecipe | null>; level: { bed: { rmsDb: number; lufs: number; blocks: number[] }; noBed: { rmsDb: number; lufs: number; blocks: number[] } }; ms: number }
@@ -95,6 +96,8 @@ export type MakeResponse =
  * turned by `shiftMs` (the original's notes sit that late against the bar line), so Mine's notes
  * land where the original's do while both loop.
  */
+/** A row's level as the Studio sets it: RMS of the mid (dB). */
+const midDb = (l: Float32Array, r: Float32Array) => { let e = 0; for (let i = 0; i < l.length; i++) e += ((l[i] + r[i]) / 2) ** 2; return 10 * Math.log10(e / Math.max(1, l.length) + 1e-20); };
 export function fitLoop(x: Float32Array, samples: number, shiftMs: number, rate: number): Float32Array<ArrayBuffer> {
   const out = new Float32Array(samples);
   const n = Math.min(samples, x.length);
@@ -284,7 +287,6 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
     }
     if (m.type === "drums-build") {
       const x = to441(toMono(m.left, m.right), m.rate);
-      m.left.fill(0); m.right.fill(0);
       // The row's main sound: its strong hits (ghost notes and other drums in the same part are softer).
       const strong = m.hits.filter((h) => h.vel >= 0.5), use = strong.length >= 4 ? strong : m.hits;
       const starts = use.map((h) => Math.round(h.t * 44100));
@@ -292,24 +294,43 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
       const built = buildHit(x, starts, { pitched, alt: use.map((h) => altStep(h.step)) });
       const heard = built ? { levels: originalLevels(x, starts), ms: built.main.ms } : null;
       x.fill(0);
-      const dist = (y: Float32Array) => Math.round(heardDistance(heard!.levels, hitLevels(y), heard!.ms) * 100) / 100;
-      const library = heard ? m.candidates.map((id) => ({ id, s: getKitSample(id) })).filter((c) => c.s).map((c) => ({ id: c.id, distance: dist(c.s!.data) })).sort((a, b) => a.distance - b.distance)[0] ?? null : null;
-      return { res: { type: "drums-build", id: m.id, row: m.row, built, heard, distance: built ? dist(renderHit(built.main)) : null, library, ms: ms() }, transfer: [] };
+      // The nearest few library sounds by one hit, then every one of them (and the built one) playing this row's hits over
+      // the whole loop: a sound whose hit is near can still ring into the gaps (the independent check, 23 Dec).
+      const loop = heardFrames(m.left, m.right, m.rate), lenS = m.left.length / m.rate, times = m.hits.map((h) => ({ t: h.t, vel: h.vel, alt: altStep(h.step) }));
+      m.left.fill(0); m.right.fill(0); // C2: the copy is dropped here
+      const over = (id: DrumSoundId) => { const y = renderDrumHits(id, clampDrumMacros(id, undefined), times, { lenS, rate: m.rate, wrap: true }); return Math.round(loopDistance(loop, heardFrames(y.left, y.right, m.rate)) * 100) / 100; };
+      const dist = (y: Float32Array) => heardDistance(heard!.levels, hitLevels(y), heard!.ms);
+      const near = heard ? m.candidates.map((id) => ({ id, s: getKitSample(id) })).filter((c) => c.s).map((c) => ({ id: c.id, d: dist(c.s!.data) })).sort((a, b) => a.d - b.d).slice(0, 6) : [];
+      const library = near.map((c) => ({ id: c.id, distance: over(c.id) })).sort((a, b) => a.distance - b.distance)[0] ?? null;
+      let distance: number | null = null;
+      if (built) { const id = builtIdFor(m.row, built); registerBuilt(id, built); distance = over(id); }
+      return { res: { type: "drums-build", id: m.id, row: m.row, built, heard, distance, library, ms: ms() }, transfer: [] };
     }
     if (m.type === "drums-render") {
-      const r = renderDrumsMine(m.reading, m.sounds, m.levels, m.bpm, m.rate);
+      const r = renderDrumsMine(m.reading, m.sounds, m.levels, m.bpm, m.rate, m.heard);
       const left = fitLoop(r.left, m.samples, m.reading.gridMs, m.rate), right = fitLoop(r.right, m.samples, m.reading.gridMs, m.rate);
       // D-F5: drums match the original's perceived loudness (LUFS) outright. The bass's 0.9 dB leash to
       // the RMS match (abGain) left bright, short drum sets up to 2.4 LU off. RMS only when LUFS can't read.
       const g = m.lufs > -70 ? gainToLevel(m.lufs, { left, right, rate: m.rate }, "lufs") : gainToLevel(m.levelDb, { left, right, rate: m.rate });
       for (let i = 0; i < m.samples; i++) { left[i] *= g.gain; right[i] *= g.gain; }
       const closeness = drumsCloseness(m.report, drumsReport(left, right, m.rate, m.bpm));
+      const far = new Map<keyof PartHeard, number>(), partFar = (p: keyof PartHeard) => {
+        if (!far.has(p)) {
+          const sum = { left: new Float32Array(r.left.length), right: new Float32Array(r.left.length) };
+          for (const x of PART_ROWS[p]) { const y = r.rows[x]; if (y) for (let i = 0; i < y.left.length; i++) { sum.left[i] += y.left[i]; sum.right[i] += y.right[i]; } }
+          far.set(p, Math.round(loopDistance(m.heard![p].frames, heardFrames(fitLoop(sum.left, m.samples, m.reading.gridMs, m.rate), fitLoop(sum.right, m.samples, m.reading.gridMs, m.rate), m.rate)) * 100) / 100);
+        }
+        return far.get(p)!;
+      };
+      const rowsDb = Object.fromEntries(Object.entries(r.rows).map(([k, x]) => [k, midDb(x.left, x.right) + g.db]));
       // U1: each row's own closeness, on Suggest's measure (one hit rendered per row).
       const rowClose = Object.fromEntries(MAKE_ROWS.map((row) => {
-        const t = m.targets?.[row];
+        const t = m.targets?.[row], part = m.heard && (Object.keys(PART_ROWS) as (keyof PartHeard)[]).find((p) => PART_ROWS[p].includes(row));
+        // 23 Dec: against the whole split part over the whole loop, so a missing or doubled hit counts (one hit alone gave a row with half its claps 78).
+        if (t && part && r.rows[row]) { const d = partFar(part); return [row, { score: loopScore(d), distance: d }]; }
         return [row, t ? rowCloseness(t, m.sounds[row].preset, m.sounds[row].macros) : null];
       })) as Record<MakeRow, { score: number; distance: number } | null>;
-      return { res: { type: "drums-render", id: m.id, left, right, rate: m.rate, gainDb: g.db, rowGainsDb: r.gains, closeness, rowCloseness: rowClose, ms: ms() }, transfer: [left.buffer, right.buffer] };
+      return { res: { type: "drums-render", id: m.id, left, right, rate: m.rate, gainDb: g.db, rowGainsDb: r.gains, rowsDb, closeness, rowCloseness: rowClose, ms: ms() }, transfer: [left.buffer, right.buffer] };
     }
     if (m.type === "melody-read") return finishMelodyRead(m, readNotes(m.left, m.right, m.rate, m.bpm, m.key, 0), t0);
     // Without the model (unit tests): the DSP note reader.
@@ -366,7 +387,7 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
         const t = m.targets[row];
         return [row, t && m.reading.rows[row].notes.length ? melodyRowCloseness(t, m.sounds[row].preset, m.sounds[row].macros, m.bpm) : null];
       })) as Record<MelodyRow, { score: number; distance: number } | null>;
-      return { res: { type: "melody-render", id: m.id, left, right, rate: m.rate, gainDb: g.db, rowGainsDb: r.gains, rowCloseness: rowClose, distance: m.heard ? Math.round(loopDistance(m.heard, heardFrames(left, right, m.rate)) * 100) / 100 : null, ms: ms() }, transfer: [left.buffer, right.buffer] };
+      return { res: { type: "melody-render", id: m.id, left, right, rate: m.rate, gainDb: g.db, rowGainsDb: r.gains, rowsDb: Object.fromEntries(Object.entries(r.rowsDb).map(([k, v]) => [k, v + g.db])), rowCloseness: rowClose, distance: m.heard ? Math.round(loopDistance(m.heard, heardFrames(left, right, m.rate)) * 100) / 100 : null, ms: ms() }, transfer: [left.buffer, right.buffer] };
     }
     if (m.type === "fx-read") {
       const measures = measureFx(m.fxL, m.fxR, m.rate, m.bpm, m.plan, m.loopBars, m.fromBar ?? 1);
@@ -387,7 +408,7 @@ export function runMakeJob(m: MakeRequest): { res: MakeResponse; transfer: Array
       return { res: { type: "fx-read", id: m.id, measures, built, level, ms: ms() }, transfer: [] };
     }
     if (m.type === "fx-render") {
-      for (const r of m.built ?? []) registerFx(r);
+      for (const [id, r] of Object.entries(m.built ?? {})) registerFx(r, id);
       const r = renderFxMine(m.plan, m.sounds, { rootMidi: m.rootMidi, bpm: m.bpm, rate: m.rate, samples: m.samples, mixRmsDb: m.mixRmsDb, blocksA: m.blocksA, mix: m.mixL && m.mixR ? { left: m.mixL, right: m.mixR } : undefined });
       m.mixL?.fill(0); m.mixR?.fill(0); // the copy of the parts heard under B is dropped here (C2)
       const left = r.left as Float32Array<ArrayBuffer>, right = r.right as Float32Array<ArrayBuffer>;
@@ -424,7 +445,7 @@ function readFromParts(m: { left: Float32Array; right: Float32Array; rate: numbe
   const hits: DrumHit[] = [];
   for (const p of SPLIT_PARTS) {
     const row = PART_ROW[p];
-    const found = readDrums(parts[p][0], parts[p][1], m.rate, m.bpm, 0).hits.sort((a, b) => a.t - b.t);
+    const found = readDrumPart(parts[p][0], parts[p][1], m.rate, m.bpm, row);
     const kept: DrumHit[] = [];
     for (const h of found) {
       const size = h.db !== undefined ? Math.pow(10, h.db / 20) : h.vel;
@@ -448,7 +469,9 @@ function readFromParts(m: { left: Float32Array; right: Float32Array; rate: numbe
   const tk = measureRows(parts.kick[0], parts.kick[1], m.rate, reading), tc = measureRows(parts.claps[0], parts.claps[1], m.rate, reading), th = measureRows(parts.hats[0], parts.hats[1], m.rate, reading);
   const targets = Object.fromEntries(MAKE_ROWS.map((r) => [r, r === "kick" ? tk[r] : r === "clap" ? tc[r] : th[r]])) as Record<MakeRow, RowTarget | null>;
   const partLevels = Object.fromEntries(SPLIT_PARTS.map((p) => { const x = { left: parts[p][0], right: parts[p][1], rate: m.rate }; return [p, { levelDb: rmsDb(x), lufs: lufs(x) }]; })) as Record<SplitPart, { levelDb: number; lufs: number }>;
+  const heard = Object.fromEntries(SPLIT_PARTS.map((p) => [p, { frames: heardFrames(parts[p][0], parts[p][1], m.rate), levelDb: partLevels[p].levelDb, hits: Object.fromEntries(PART_ROWS[p].map((r) => [r, reading.rows[r].hits.length])) }])) as PartHeard;
   return {
+    heard,
     type: "drums-read" as const, reading, targets, report: drumsReport(m.left, m.right, m.rate, m.bpm), levelDb: rmsDb(m), lufs: lufs(m),
     fromParts: true, partLevels,
   };

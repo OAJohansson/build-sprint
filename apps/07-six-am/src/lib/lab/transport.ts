@@ -13,7 +13,7 @@ import { LoopBuffer } from "./loop-buffer";
 import { bandShareDb, StereoMeter } from "@/lib/make/meter";
 import { analyseLoop, band, closeness, stepEnergy, type Closeness, type LoopReport } from "@/lib/make/closeness";
 import { drumsCloseness, drumsReport, type DrumsCloseness } from "@/lib/make/drums-make";
-import { lufs, rmsDb } from "@/lib/make/level";
+import { limitPeaks, lufs, rmsDb } from "@/lib/make/level";
 import { RecentParts, faded } from "./recent";
 import { Separator, type Parts } from "./separator-client";
 import { DrumSplitter } from "./drumsplit-client";
@@ -684,8 +684,9 @@ export class LabTransport {
     const loopLen = this.loopS?.audio?.[0]?.length ?? 0;
     const n = loopLen && Math.abs(m.left.length - loopLen) <= loopLen * 0.01 ? loopLen : m.left.length;
     const buf = live.ctx.createBuffer(2, n, m.rate);
-    buf.copyToChannel(m.left.subarray(0, n) as Float32Array<ArrayBuffer>, 0);
-    buf.copyToChannel(m.right.subarray(0, n) as Float32Array<ArrayBuffer>, 1);
+    const safe = limitPeaks(m.left.subarray(0, n), m.right.subarray(0, n));
+    buf.copyToChannel(safe.left as Float32Array<ArrayBuffer>, 0);
+    buf.copyToChannel(safe.right as Float32Array<ArrayBuffer>, 1);
     this.mine = { buf, src: this.mine?.src ?? null, fade: this.mine?.fade ?? null };
     if (this.playingS && this.loopS?.state === "memory") this.startMine();
   }

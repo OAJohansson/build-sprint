@@ -108,6 +108,7 @@ export function useMake(o: MakeOpts) {
   const [name, setName] = useState<string | null>(null); // null = the suggested name
   // The last sound saved or loaded here (S5-1): a rename of it is a PATCH, not a second sound.
   const [last, setLast] = useState<{ id: string; sound: string; name: string } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<{ state: "idle" | "saving" | "error"; text?: string }>({ state: "idle" });
   // S5-2: this track's sounds in the library, for one quiet line in Make.
   const [sounds, setSounds] = useState<BassSound[]>([]);
@@ -209,7 +210,7 @@ export function useMake(o: MakeOpts) {
     void samplesV;
     const key = `${reading.loopKey}|${preset}|${MACRO_IDS.map((id) => macros[id].toFixed(3)).join(",")}`;
     // Phase 5: Mine is one buffer for every family; render again when another family took it meanwhile.
-    if (key === mineKey && (o.active ? (tr.current?.mineOwner ?? "bass") === "bass" : out?.key === key)) return;
+    if (key === mineKey && (o.active ? tr.current?.mineOwner === "bass" : out?.key === key)) return;
     // Phase 7: a sampled bass renders once its recordings are in (the first pick loads them).
     const need = isBuiltBass(preset) ? [] : bassSampleIds(preset).filter((id) => !hasKitSample(id));
     if (need.length) { void loadSamples(need).then(() => setSamplesV((v) => v + 1)); return; }
@@ -218,12 +219,13 @@ export function useMake(o: MakeOpts) {
       cl().render({ reading: reading.r, active: reading.active, preset, macros, bpm: o.bpm, rate: reading.rate, levelDb: reading.levelDb, lufs: reading.lufs, samples: reading.samples, built: isBuiltBass(preset) ? bassRecipe(preset) : null, heard: builtHere?.heard ?? null }, bassSampleIds(preset)).then(({ res, stale }) => {
         if (stale || loopKeyOf(tr.current?.state.loop ?? null) !== reading.loopKey) return;
         renderMs.current = Math.round(performance.now() - t0);
+        setFailed(null);
         setOut({ key, loopKey: reading.loopKey, left: res.left, right: res.right, rate: res.rate });
         if (activeRef.current) tr.current?.setMine(res);
         setMineKey(key);
         setDistance({ key, d: res.distance });
         setTap((x) => (x && x.id === preset && x.heardMs === null ? { ...x, heardMs: Math.round(performance.now() - x.at) } : x));
-      }, (e) => console.warn("[make] render failed", e));
+      }, (e) => { console.warn("[make] render failed", e); setFailed(key); });
     }, 60);
     return () => clearTimeout(t);
   }, [run, o.active, out?.key, reading, preset, macros, words, mineKey, o.bpm, tr, samplesV, builtHere]);
@@ -250,7 +252,7 @@ export function useMake(o: MakeOpts) {
     setPresetS(x.preset);
     setMacros(x.macros);
     setName(x.name);
-    setLast({ id: x.id, sound: soundId(x.preset, x.macros), name: x.name });
+    setLast({ id: x.id, sound: `${soundId(x.preset, x.macros)}|${loopKey}`, name: x.name });
     setTicks(null);
     setMoved(null);
     if (reading && !isBuiltBass(x.preset)) void suggest(reading, x.preset);
@@ -300,16 +302,18 @@ export function useMake(o: MakeOpts) {
   const tags = useMemo(() => (scale && o.keyName ? suggestTags("bass", preset, o.keyName, scale, o.bpm, o.title) : []), [scale, preset, o.keyName, o.bpm, o.title]);
   // S5-1: Save posts a new sound, renames the one saved here (PATCH), or rests when it's saved.
   const sound = soundId(preset, macros);
+  /** What is saved is the sound with this loop's notes: another loop's bass line is another part. */
+  const saveId = `${sound}|${loopKey}`;
   // A new sound after a save starts from the suggested name again, not the saved one's.
-  const nameField = name === null || (last && last.sound !== sound && name === last.name) ? suggested : name;
+  const nameField = name === null || (last && last.sound !== saveId && name === last.name) ? suggested : name;
   const nameNow = nameField.trim() || suggested;
-  const action = saveAction({ sound, name: nameNow }, last);
-  const savedAs = last && last.sound === sound ? last.name : null;
+  const action = saveAction({ sound: saveId, name: nameNow }, last);
+  const savedAs = last && last.sound === saveId ? last.name : null;
   /** U12-1: notes are saved in a key; without one Save rests and says why (never a silent no-op). */
   const keyOk = !!scale && !!o.keyName;
   const save = async () => {
     if (!reading || !scale || words) return null;
-    if (action.kind === "none") return last?.id ?? null;
+    if (action.kind === "none") return sounds.find((x) => x.id === last?.id) ?? null;
     setSaveState({ state: "saving" });
     try {
       const api = mentorApi(o.code);
@@ -320,11 +324,11 @@ export function useMake(o: MakeOpts) {
           pattern: { bars: reading.r.pattern.bars, notes: reading.r.pattern.notes, ...(isBuiltBass(preset) && bassRecipe(preset) ? { built: bassRecipe(preset)! } : {}) },
           key: o.keyName, scale, bpm: o.bpm, source: { title: o.title, url: o.url }, tags,
         });
-      setLast({ id: snd.id, sound, name: snd.name });
+      setLast({ id: snd.id, sound: saveId, name: snd.name });
       setName(snd.name);
       if (isBassSound(snd)) setSounds((xs) => [snd, ...xs.filter((x) => x.id !== snd.id)]);
       setSaveState({ state: "idle" });
-      return snd.id;
+      return snd;
     } catch (e) {
       setSaveState({ state: "error", text: e instanceof ApiError ? e.message : "Couldn't save. Try again." });
       return null;
@@ -337,6 +341,8 @@ export function useMake(o: MakeOpts) {
 
   return {
     out: out && out.loopKey === loopKey && !words ? out : null,
+    /** Mine couldn't be made, so nothing should wait for it. */
+    failed: !!failed && !!loopKey && failed.startsWith(`${loopKey}|`),
     keyOk, isBass, built: builtHere, building: !!buildingFor && buildingFor === loopKey, score: distance && distance.key === mineKey && distance.d !== null ? loopScore(distance.d) : null, preset, setPreset, pick, shelf, setShelf, macros, setMacro, ticks, ab, setAb, drums, setDrums, reading, readState, readError, suggesting,
     suggestAgain: () => { if (reading) void suggest(reading, preset, macros, ticks); },
     /** The ticks were worked out from exactly these knobs: nothing new to suggest (S3-2). */

@@ -32,3 +32,14 @@ never committed) for drums in Node. Bass, chords, lead and FX only exist inside 
 measured in the test Chrome's page memory (`/private/tmp/.../scratchpad/tempo/run.sh`, `drive.mjs`: no `--mute-audio`,
 which captures silence; `suppressLocalAudioPlayback` keeps it off the speakers). Bundle the module and inject it over CDP so the loop
 stays in memory while iterating.
+
+## As built (23 Dec)
+
+- **Whole-loop score** (`heard.ts`): distance between how two loops sound, per band and slice, weighted as the ear hears it. Closeness shown is `100·exp(−d/19)`; drums keep their per-hit score.
+- **Bass** (`built-bass.ts`): the real notes, their overtones over time, the noise with them, and the pumping.
+- **Chords and lead** (`built-poly.ts`): all notes solved together, each row with one shared set of overtones, how hard each note is played, and how the row ducks with the kick over a beat. The ducking is solved on its own turns: solved together with the note loudness, the two overshot each other.
+- **Effects**: noise as fresh noise with the song's shape (`built-fx.ts`), plus a note gliding up or down (`built-tone.ts`): its start, climb, curve and overtones.
+- **All** (`make-all.tsx`, `all.ts`): the layers are built one after another, mixed, and matched in loudness to the original's layers without vocals. "Build the whole song" saves every layer and fills the empty slots of the rebuild with them. The section it was built in, and its siblings, always get them; other sections follow the map's estimate.
+- **Switching back:** the usual sounds are still in each layer's list, and a saved part without a recipe behaves as before.
+
+**Known limits:** vocals aren't built; an open hat beside a closed one is saved but not laid out; one loop is used for the whole song, so a section with other chords gets the wrong ones; overtones of a square-like riser can be read as its main note.

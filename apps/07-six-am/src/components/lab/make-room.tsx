@@ -27,7 +27,7 @@ import { isBassSound, saveAction, soundId, suggestName, suggestTags, type BassSo
 import { BASS_FAMILIES, MACRO_IDS, MAKE_PRESETS, bassPreset, MAKE_PRESET_IDS, isBuiltBass, type BuiltBassId, type MacroId, type Macros, type MakePresetId } from "@/lib/make/presets";
 import { hasKitSample } from "@/lib/make/kit-samples";
 import { bassSampleIds, loadSamples, previewBass } from "@/lib/make/kit-load";
-import { InHead } from "./ab-slot";
+import { BLabel, InHead } from "./ab-slot";
 import { AllMiddle, AllSaveBar, type AllModel } from "./make-all";
 import type { LayerOut } from "@/lib/make/all";
 import { Tip } from "./lanes";
@@ -791,7 +791,7 @@ function SaveBar({ m, partName }: { m: MakeModel; partName: string }) {
       <InHead>
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
           <button aria-pressed={m.ab === "a"} onClick={() => m.setAb("a")} title="The original, at the same loudness as Mine">A · Original {partName}</button>
-          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineReady} title={m.mineReady ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>B · Mine</button>
+          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineReady} title={m.mineReady ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}><BLabel off={!m.mineReady}>B · Mine</BLabel></button>
         </div>
       </InHead>
       {m.score !== null && !m.words && <span className={s.drScore} title="How close your bass sounds to the original over the whole loop, moment by moment. Your ear has the last word.">closeness <b>{m.score}</b> / 100</span>}

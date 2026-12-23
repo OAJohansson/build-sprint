@@ -33,7 +33,7 @@ import { secondsPer16th } from "@/lib/make/render";
 import { ApiError, mentorApi } from "@/lib/mentor/client";
 import { Knob } from "@/components/ui/knob";
 import { Copy } from "lucide-react";
-import { InHead } from "./ab-slot";
+import { BLabel, InHead } from "./ab-slot";
 import type { LayerOut } from "@/lib/make/all";
 import { ShelfGroups } from "./shelf-groups";
 import s from "./lab.module.css";
@@ -1033,7 +1033,7 @@ export function DrumsSaveBar({ m }: { m: DrumsModel }) {
         <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff}
           title={m.rowMode && m.allOff ? "This row has nothing to play yet: tap its hits in, or turn on Whole kit" : allMuted ? "Every row is muted: unmute a row to hear Mine" : m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.rowMode ? "This row of Mine, at the loudness of the original part" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>
           {/* U8-13: B names what it plays, like A. */}
-          {m.rowMode ? `B · My ${rowName(row).toLowerCase()}` : "B · Mine"}</button>
+          <BLabel off={!m.mineAny}>{m.rowMode ? `B · My ${rowName(row).toLowerCase()}` : "B · Mine"}</BLabel></button>
       </div>
       </InHead>
       {/* U8-12: Whole kit sits by A / B, always in sight. */}

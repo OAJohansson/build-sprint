@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Logo } from "@/components/studio/logo";
 import { ViewsNav } from "@/components/views-nav";
 import { LabSettings } from "./lab-settings";
-import { AbSlot } from "./ab-slot";
+import { AbSlot, BWait } from "./ab-slot";
 import { RebuildLink } from "@/components/studio/rebuild-link";
 import Link from "next/link";
 import { JobChip } from "@/components/own/job-chip";
@@ -681,6 +681,11 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
   const model = ts?.model;
   const loading = starting && !!model && !model.ready;
   const pctLoaded = model && model.total ? Math.floor((model.loaded / model.total) * 100) : 0;
+  // Why B can't play yet, said on the button itself (owner, 23 Dec).
+  const lp = ts?.loop, tabState = allOn ? null : family === "drums" ? drums.readState : family === "melody" ? melody.readState : family === "fx" ? fx.readState : make.readState;
+  const nothing = allOn ? states.every((x) => x === "none") : tabState === "nohits" || tabState === "nonotes" || tabState === "error";
+  const bWait = lp?.state === "memory" ? (nothing ? "nothing to play" : "building…")
+    : !ts?.playing ? (ts?.phase === "starting" ? "starting…" : "press Play") : lp?.etaS != null ? `in ${Math.max(1, Math.round(lp.etaS))} s` : "filling the loop";
   const status = ts?.localPrep !== null && ts?.localPrep !== undefined
     ? `Splitting the test loop… ${Math.round(ts.localPrep * 100)}%`
     : loading
@@ -774,12 +779,12 @@ export function LabView({ map, analysis, code, quiet, local, roughSplit, start, 
             )} />
         </div>
       ) : (
-        <AbSlot.Provider value={abSlot}>
+        <AbSlot.Provider value={abSlot}><BWait.Provider value={bWait}>
         <MakeRoom song={{ sections, bars, onLoop: (x) => { const t = tr.current; if (!t) return; const r = loopBars({ from: x.from, to: x.to }, x.from); t.setLoop({ startMs: barToMs(r.from, bpm, origin), endMs: barToMs(r.to, bpm, origin) }); } }} view={{ value: aView, set: pickView, ready: aidsReady }} m={make} drums={drums} melody={melody} fx={fx} all={all} family={family} onFamily={onFamily} part={parts.find((x) => x.id === focus)!} loop={ts?.loop ?? null} section={loopSpans ? null : loopSec ?? here} bpm={bpm} originSec={origin}
           chords={chords} levels={levels} heardMs={heardMsFn} status={status} ready={ready} playing={!!ts?.playing}
           bar={pos.bar} turns={focusTurns} onAsk={onAsk} onRetry={onRetry} onSeek={onSeek} onJump={onJump} onLoopHere={loopHere} onBass={() => setFocus("bass")}
           busy={focusTurns.some((x) => !x.answer && !x.error)} note={usageNote} />
-        </AbSlot.Provider>
+        </BWait.Provider></AbSlot.Provider>
       )}
     </div>
   );

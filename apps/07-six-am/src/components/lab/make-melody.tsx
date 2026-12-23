@@ -28,7 +28,7 @@ import { JumpBars, Playhead, useShort } from "./make-drums";
 import { ChordPanel, ChordTiles } from "./make-chords";
 import { LeadBars, LeadPanel } from "./make-lead";
 import ch from "./chords.module.css";
-import { InHead } from "./ab-slot";
+import { BLabel, InHead } from "./ab-slot";
 import s from "./lab.module.css";
 
 const loopKeyOf = (l: LoopState | null) => (l?.state === "memory" ? `${Math.round(l.startMs)}-${Math.round(l.endMs)}` : null);
@@ -892,7 +892,7 @@ export function MelodyCheck({ m, view }: { m: MelodyModel; view: AViewProps }) {
         <div className={s.ab} role="group" aria-label="Compare at the same loudness">
           {/* Slice 2 (H4): A plays the chosen view of the original, from the menu by it. */}
           <AidMenu view={view.value} onView={view.set} ready={view.ready} whole="melody & FX" aWhole="A · Original melody" active={m.ab === "a"} onA={() => m.setAb("a")} />
-          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}>B · Mine</button>
+          <button aria-pressed={m.ab === "b"} onClick={() => m.setAb("b")} disabled={!m.mineAny || m.allOff} title={m.allOff ? "Every row is off: press Play anyway on a row to hear Mine" : m.mineAny ? "Mine, at the same loudness as the original" : "Mine plays once the loop is read"}><BLabel off={!m.mineAny}>B · Mine</BLabel></button>
         </div>
       </InHead>
       {/* M-F3: with every row off there is nothing to hear on B; say why (fidelity round: "same loudness" is in B's tip). */}

@@ -11,7 +11,7 @@ import { loopScore } from "@/lib/make/heard";
 import { MakeClient } from "@/lib/make/make-client";
 import { api } from "@/lib/api";
 import { layOutRebuild, openRebuild } from "@/lib/rebuild-open";
-import { InHead } from "./ab-slot";
+import { BLabel, InHead } from "./ab-slot";
 import { Guide } from "./guide";
 import s from "./lab.module.css";
 import a from "./all.module.css";
@@ -130,7 +130,7 @@ export function AllMiddle({ m, loop, playing, onOpen }: { m: AllModel; loop: Loo
         <InHead>
           <div className={s.ab} role="group" aria-label="Compare at the same loudness">
             <button aria-pressed={m.ab === "a" || !m.mineAny} onClick={() => m.setAb("a")} title="The song's own layers">A · Original</button>
-            <button aria-pressed={m.ab === "b" && m.mineAny} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? "Everything Six AM built, together" : "Plays once the first layer is built"}>B · Built</button>
+            <button aria-pressed={m.ab === "b" && m.mineAny} onClick={() => m.setAb("b")} disabled={!m.mineAny} title={m.mineAny ? "Everything Six AM built, together" : "Plays once the first layer is built"}><BLabel off={!m.mineAny}>B · Built</BLabel></button>
           </div>
         </InHead>
         <button type="button" className={s.ghost} aria-pressed={m.vocals} onClick={() => m.setVocals(!m.vocals)} title="Plays the song's own vocals under both A and B. Six AM can't build vocals yet.">{m.vocals ? "Vocals playing: on" : "Vocals playing: off"}</button>

@@ -89,3 +89,45 @@ not a blocker.
 
 **Guardrails:** no copyrighted audio hosted or embedded; no lyrics quoted; 0 model API calls;
 weekly usage stops new work at 70%.
+
+## Phase 5: a globe you spin (28 Nov, Founder mode, L61)
+
+Run by `user-tester`, `data-evals`, `design-critic` and independent graders; never by the
+builder. Laptop 1440×900 and phone 390×844.
+
+| # | Check | Run by | Bar | Result | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| S1 | Any genre or school reachable from first open (replaces M1's "all visible"), for the picked globe | user-tester | ≤ 2 actions, 5 of 5 sampled | **pass** (15 Dec) | 6 of 6 on the laptop at 69 genres, including 2 new (Trip hop, Minimalism); phone 1 tap plus a swipe; report-2026-12-15-new-genres.md |
+| S2 | Front-half labels: rim, overlap, dot and title checks across spun views (8 rotations per field) | script, run by PM | 0 problems | **pass** (15 Dec) | rim-spin 0 problems over all 69 focuses, 9 groups, 8 turns, hover and phone; ring-threads 0 over 69 rings; hover-lines 0 over 69 hovers |
+| S3 | Drag spins with inertia; a click turns the item to the front; keyboard arrows spin; reduced motion turns inertia off | user-tester | yes, laptop and phone | | |
+| S4 | Phone: dragging the globe never scrolls the page; targets ≥ 44 px | user-tester | yes | **pass** (15 Dec) | tap-phone: smallest music target 58×49, philosophy 57×69; reading links 44 px (T122) |
+| S5 | Calmer: labels on screen at once on the music globe | script | ≤ 60% of today's | | |
+| S6 | Coverage for the new genres and classical: M8 against at least three outside references | independent grader | no "must add" missing, or logged | **pass** (12 Dec) | 18 of 20 kept, 2 folded, both must-adds (bebop, French house) added, L77; `design/phase5/coverage-s6.md` |
+| S7 | New content: M2 shape and M5 accuracy | data-evals | 100%, 0 wrong, ≤ 2% unsupported | **pass** (12 Dec) | 20 of 20 new cards complete (ragtime 2 recordings, T104); 909 claims, 0 wrong, 2 unsupported (0.22%) after fixes and re-grades; 0 invented links; old afrobeat card still 2 recordings (L54). Grade files in git-ignored `.corpus/phase5/out/` |
+| S8 | Timeline from about 1600: pre-1900 band compressed, 1900 onwards as before, no label overlaps | script + user-tester | 0 problems | **pass** (15 Dec) | timeline-labels 0 over 21 views; 69 rows, pre-1900 13× compressed, break mark at 1900; user test 0 overlaps |
+| S9 | Philosophy on the new globe: tests pass, 3 schools spot-checked | PM + user-tester | yes | **pass** (15 Dec) | tests 39/39; PM opened Marxism, Stoicism and Socrates and Plato on the globe and timeline: neighbours and relation words correct, cards and "One thread away" right |
+
+**User test (job 1, reworded):** "Find pop and say what sits next to it", then "find a genre you
+haven't heard of and open it". Bar: under 30 s each, and the tester says whether the hidden back
+half cost them anything.
+
+**Design critic:** the picked globe, fixed five-point scorecard. Target 9/10, not a blocker.
+
+## Your thread: recall, not only progress (10 Dec, design workstream, L70)
+
+Proposed by `discovery` in `brief-your-thread.md` §5; the PM adopted them as written. Agent rows are
+run by `user-tester`, `data-evals` or an independent grader, never the builder. Owner rows come from
+the owner's own week of use, read from localStorage at the final review.
+
+| # | Check | Run by | Bar | Result |
+| --- | --- | --- | --- | --- |
+| T1 | Loop works: explore 2 schools, skip 3 days (test switch), answer a due question, see the answer | user-tester | 3 of 3 runs | pass: 3 of 3 runs (re-test 3, 12–15 Dec) |
+| T2 | Still play: tester never calls it homework, a test or a chore | user-tester | 3 of 3 runs | pass: 3 of 3; closest was "my two for the day" |
+| T3 | Never in the way: no question in front of the map, globe or a card; skip is one action | user-tester | every view | pass: every view; the line hides in the timeline, a school and an open card; Not now is one click |
+| T4 | Accuracy: every question and answer traces to a graded link, idea or thinker | independent grader | 100%, 0 invented | pass: 288 questions, 345 hallmark versions, 0 untraceable, 0 claims beyond the content (grade 3 re-check, 15 Dec) |
+| T5 | Honest progress: the groups (Fading / Still with you / Not asked yet) come from recall marks, not opens; no count of opens or a running total (reworded 12 Dec: the canvas dropped the top line, L76) | design-critic + user-tester | yes | pass on the reworded bar: groups follow the newest mark (L173), no counts; re-test 3 scored it partial on the old wording |
+| T6 | Time logic: due dates and gaps unit-tested (normal, midnight, month end, empty, long gap) | `pnpm -F 11-meander test` | all pass | pass: 56/56 (normal, midnight, month end, empty, long gap) |
+| T7 | Retention (owner): questions asked again ≥ 2 days later, self-marked "got it" | owner's use | ≥ 60% by day 7 | owner's final review |
+| T8 | Answered at all (owner, riskiest assumption): shown questions answered, not skipped | owner's use | ≥ 50%, on ≥ 3 days | owner's final review |
+
+**Design critic:** the picked Your thread screen, fixed five-point scorecard. Target 9/10, not a blocker.

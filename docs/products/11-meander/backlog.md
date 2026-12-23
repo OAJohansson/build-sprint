@@ -34,7 +34,21 @@
 | Timeline hover links: calmer or different (#45) | They look messy | Next phase |
 | A proper menu (#46) | Room for fields, settings, about | Next phase |
 
-## Next phase: a globe you spin (owner idea, 28 Nov)
+## Next iteration (from the 22 Dec wrap-up)
+
+The owner called this "a good first MVP" with "a lot of things we need to fix". **First step: collect the owner's own list**, then rank it with the known gaps below.
+
+- **Confirm or undo L78:** on the laptop, a picked group's name no longer shows over the globe.
+- **Check two late-2026 facts by hand:** La Monte Young's death (4 Dec 2026) and the dropped accusation against Julio Iglesias. Also decide whether a music card should mention the accusation at all.
+- **Search for a school or genre:** reaching something in another topic takes 3 actions (S1).
+- **Timeline with Jazz open:** its link curves vanish where they cross the earliest genre names.
+- **Timeline scrolled to the end:** the left side is empty.
+- **Phone globe:** some dots have no names.
+- **Accessibility:** 200% zoom and a real screen reader are unchecked.
+- **One week of use:** read T7 and T8 (recall answered, recall kept) before adding to Your thread.
+- **Your thread, "This week you recalled …":** progress over time (Y14).
+
+## Built in phase 5: a globe you spin (owner idea, 28 Nov)
 
 - **The idea:** draw the globe as a real sphere: the front half shows, you drag to spin it, and the back side waits round the curve. Calmer (about half the labels on screen at once) and more fun to wander. Wanted alongside classical, tech house and the other missing genres, so the extra room carries more genres without crowding.
 - **What it costs:** today `project()` in `src/lib/globe.ts` flattens the whole sphere onto one disc so every genre shows at once (job 1, eval M1). A real globe gives that up (Munzner's "no unjustified 3D": anything hidden is a cost). Ideas to keep an overview: the family list as the whole map, faint dots for the back side.
@@ -48,6 +62,10 @@
 ## From the coverage re-check (28 Nov)
 
 - **More genres (L59 backlog, plus the tester's gut check):** regional Mexican, cumbia and Latin pop, filmi / Bollywood, J-pop, drill, psychedelic and progressive rock, ragtime, swing, Eurodance, trip hop. Run M8 again before adding.
+- **Coverage nice-to-haves (S6, 11 Dec):** Christian music as "gospel (with CCM)", grunge named in alternative rock, early music (if the timeline goes before 1600), Afro house / gqom, garage house, bluegrass, tango, bachata, calypso / soca. Next merge candidate: indie into alternative rock.
+- **One-sided links (S7 final check):** 72 links between phase 4 cards sit on only one of their two cards (e.g. hip-hop → K-pop); the importer shows them on both, but the content breaks the both-ends rule. Add the missing ends with the next content pass.
+- **Softer relation words (user test 15 Dec, F3):** the ring word comes from the link kind, so precursor links read too strong ("reggae grew out of jazz", where the card says reggae's precursors drew on jazz), and one pair can hold only one relation (Romantic both grew out of and reacted against Classical). Needs a "drew on" kind or two relations per pair; Your thread's questions read the kinds too, so change both together.
+- **Trace back:** from any genre to its oldest ancestor, drawn on the timeline (tester's top idea, 15 Dec). Also a "groups explored" strip.
 - **Find a genre:** a search on the globe that also says "not on the map yet" (re-test F5).
 - **Side links lighter:** show minor fusions (grime with indie, K-pop with techno) fainter or folded into "N more" (F3).
 - **Reason next to the neighbour:** move the hover reason from the bottom edge to beside the hovered neighbour (F4).
@@ -56,6 +74,8 @@
 ## From the phase 4 planning (27 Nov)
 
 - More fields after music: architecture, fashion, political science (capitalism and others next to Marxism), the history of ideas.
+- **Field idea, needs research (owner, 29 Nov): mental models for high-level thinking.** Problem: someone who wants to think better hears names like Bayesian, dialectic or counterfactual thinking but has no map of how these ways of thinking relate, which grew from which, or when to reach for one. Candidates the owner named: causal, abstract, non-linear, recursive, epistemic, heuristic, Bayesian, dialectic, integrative, probabilistic, hypothetical, counterfactual and lateral thinking ("etc"). Before it's a field: the coverage check (M8) and a source base that can be graded, the way SEP serves philosophy.
+- **Field idea, needs research (owner, 29 Nov): the art of conversation.** Problem: conversations stay flat because people don't know how to move through feelings: "bring in emotions, introduce tension, move between emotions, don't just stay with sadness for example, include some laughter too". A map of conversational moves and how they lead into each other. Before it's a field: the coverage check (M8) and a source base that can be graded, the way SEP serves philosophy.
 - Learning depth: quizzes, spaced repetition, a Socratic AI that asks follow-up questions about what you just read (needs a cost-per-user estimate first).
 - Willingness to pay: put the product in front of real people with a pricing page or a waitlist.
 
